@@ -55,6 +55,8 @@ Tests use the separate `salon_test` database and need local Postgres running (`n
 - Connect an email provider in `src/lib/server/email.ts`. Until then, sending email in production fails, so password reset and invitations will not work.
 - Run migrations as the database owner, using `DATABASE_ADMIN_URL`.
 - Give the `salon_app` role a strong password (`ALTER ROLE salon_app LOGIN PASSWORD '...'`), and use it in `DATABASE_URL`. Never point `DATABASE_URL` at an owner or superuser, because row-level security does not apply to those.
-- Set `ORIGIN` to the public URL and generate a unique `BETTER_AUTH_SECRET`.
-- Behind a reverse proxy, set adapter-node's `ADDRESS_HEADER` and `XFF_DEPTH`. Otherwise all visitors share one rate limit bucket, keyed on the proxy's address.
+- Set `ORIGIN` to the public URL and generate a unique `BETTER_AUTH_SECRET`. The app uses `ORIGIN` for auth and for links in emails.
+- Set `BODY_SIZE_LIMIT=3M`. The server's default of 512K would reject CSV imports below the app's own 2 MB limit.
+- The server assumes HTTPS and reads the host from the `Host` header, and these must match `ORIGIN`, or sign-in returns 404 and forms return 403. If your proxy changes them, set `HOST_HEADER` and `PROTOCOL_HEADER`. Plain HTTP also needs `PROTOCOL_HEADER`.
+- Behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH`. Otherwise all visitors share one rate limit bucket, keyed on the proxy's address.
 - Never set `RATE_LIMIT_DISABLED` or `EMAIL_DEV_OUTBOX` in production.

@@ -188,3 +188,8 @@ Each phase ends with a review from you and its own git commit.
 - Time off is whole days in v1. Part-day absences are a later candidate.
 - Staff working hours are not checked against location opening hours or against each other. The double-booking rule in Phase 4 prevents actual clashes.
 - The services and staff lists always show the whole company, regardless of the location switcher.
+- Clients have a required first name and an optional last name, so single names work.
+- CSV imports skip duplicates, matched on name plus email, name plus phone, or name alone when there are no contact details. Families sharing an email or phone stay separate. Adding a client by hand does not check for duplicates.
+- CSV imports are limited to 2 MB and 20,000 rows.
+- Formula notes can be added and deleted, but not edited.
+- Search is case-insensitive, but accents must match: searching "Jose" won't find "José". Sorting does ignore accents.

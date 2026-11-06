@@ -8,7 +8,9 @@ const text = (max: number) =>
 	z
 		.string({ error: () => m.error_required() })
 		.trim()
-		.max(max, { error: () => m.error_too_long() });
+		.max(max, { error: () => m.error_too_long() })
+		// Postgres can't store NUL characters, so they would otherwise cause a server error.
+		.refine((value) => !value.includes('\0'), { error: () => m.error_invalid_text() });
 
 const required = (max = 200) => text(max).min(1, { error: () => m.error_required() });
 
@@ -87,6 +89,32 @@ export const timeOffSchema = z
 	.refine((value) => value.endDate >= value.startDate, {
 		path: ['endDate'],
 		error: () => m.error_date_order()
+	});
+
+export const clientSchema = z.object({
+	firstName: required(100),
+	lastName: text(100).default(''),
+	email: z
+		.string()
+		.trim()
+		.toLowerCase()
+		.pipe(z.union([z.literal(''), z.email({ error: () => m.error_email() })]))
+		.default(''),
+	phone: text(50).default(''),
+	preferences: text(5000).default(''),
+	allergies: text(2000).default('')
+});
+
+export const formulaNoteSchema = z
+	.object({
+		visitDate: dateField,
+		staffId: z.union([z.literal(''), z.uuid()]).default(''),
+		formula: text(5000).default(''),
+		notes: text(5000).default('')
+	})
+	.refine((value) => value.formula !== '' || value.notes !== '', {
+		path: ['formula'],
+		error: () => m.error_note_empty()
 	});
 
 export type FieldErrors = Record<string, string>;

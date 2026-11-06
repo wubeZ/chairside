@@ -13,6 +13,16 @@ import {
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
 import {
+	addFormulaNote,
+	createClient,
+	deleteFormulaNote,
+	getClient,
+	listClients,
+	listFormulaNotes,
+	setClientArchived,
+	updateClient
+} from '#lib/server/clients.ts';
+import {
 	createService,
 	getService,
 	setServiceActive,
@@ -30,7 +40,9 @@ import {
 } from '#lib/server/staff.ts';
 import { db } from './index';
 import {
+	client,
 	company,
+	formulaNote,
 	invitation,
 	location,
 	membership,
@@ -657,5 +669,130 @@ describe('staff and service rules', () => {
 		await withTenant(tenant.companyId, (tx) =>
 			tx.delete(company).where(eq(company.id, tenant.companyId))
 		);
+	});
+});
+
+describe('clients and formula notes isolation', () => {
+	let a: Awaited<ReturnType<typeof createClientData>>;
+	let b: Awaited<ReturnType<typeof createClientData>>;
+
+	const input = {
+		firstName: 'Secret',
+		lastName: 'Client',
+		email: 'secret@example.test',
+		phone: '555 0100',
+		preferences: '',
+		allergies: 'Peroxide'
+	};
+
+	async function createClientData(tenant: Tenant) {
+		const staffId = await createStaff(tenant.companyId, {
+			name: 'Stylist',
+			title: '',
+			email: '',
+			phone: ''
+		});
+		const clientId = await createClient(tenant.companyId, input);
+		await addFormulaNote(tenant.companyId, clientId, {
+			visitDate: '2026-01-01',
+			staffId,
+			formula: '7N',
+			notes: ''
+		});
+		const [note] = await listFormulaNotes(tenant.companyId, clientId);
+		return { ...tenant, staffId, clientId, noteId: note!.id };
+	}
+
+	beforeAll(async () => {
+		a = await createClientData(await createTenant('Company A'));
+		b = await createClientData(await createTenant('Company B'));
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+	});
+
+	it.each([
+		['client', client],
+		['formula_note', formulaNote]
+	])('returns no %s rows without a tenant context', async (_name, table) => {
+		expect(await db.select().from(table)).toEqual([]);
+	});
+
+	it('shows a company only its own clients and notes', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect((await tx.select().from(client)).map((row) => row.id)).toEqual([a.clientId]);
+			expect((await tx.select().from(formulaNote)).map((row) => row.id)).toEqual([a.noteId]);
+		});
+	});
+
+	it('does not find another company’s clients through search', async () => {
+		const { rows } = await listClients(a.companyId, { query: 'secret' });
+
+		expect(rows.map((row) => row.id)).toEqual([a.clientId]);
+	});
+
+	it('cannot change or delete another company’s rows directly', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect(
+				await tx.update(client).set({ allergies: '' }).where(eq(client.id, b.clientId)).returning()
+			).toEqual([]);
+			expect(await tx.delete(client).where(eq(client.id, b.clientId)).returning()).toEqual([]);
+			expect(await tx.delete(formulaNote).where(eq(formulaNote.id, b.noteId)).returning()).toEqual(
+				[]
+			);
+		});
+
+		expect((await getClient(b.companyId, b.clientId))?.allergies).toBe('Peroxide');
+		expect(await listFormulaNotes(b.companyId, b.clientId)).toHaveLength(1);
+	});
+
+	it('cannot insert a client into another company', async () => {
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(client).values({ companyId: b.companyId, firstName: 'X' })
+			)
+		);
+	});
+
+	it('rejects notes linking to another company’s client or stylist', async () => {
+		await expectForeignKeyRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(formulaNote).values({
+					companyId: a.companyId,
+					clientId: b.clientId,
+					visitDate: '2026-01-01'
+				})
+			)
+		);
+		await expectForeignKeyRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(formulaNote).values({
+					companyId: a.companyId,
+					clientId: a.clientId,
+					staffId: b.staffId,
+					visitDate: '2026-01-01'
+				})
+			)
+		);
+	});
+
+	it('treats another company’s client as not found in app services', async () => {
+		const note = { visitDate: '2026-01-01', staffId: '', formula: 'X', notes: '' };
+
+		expect(await getClient(a.companyId, b.clientId)).toBeNull();
+		expect(await updateClient(a.companyId, b.clientId, input)).toBe(false);
+		expect(await setClientArchived(a.companyId, b.clientId, true)).toBe(false);
+		expect(await addFormulaNote(a.companyId, b.clientId, note)).toBe(false);
+		expect(await addFormulaNote(a.companyId, a.clientId, { ...note, staffId: b.staffId })).toBe(
+			false
+		);
+		expect(await listFormulaNotes(a.companyId, b.clientId)).toEqual([]);
+
+		await deleteFormulaNote(a.companyId, b.clientId, b.noteId);
+		expect(await listFormulaNotes(b.companyId, b.clientId)).toHaveLength(1);
+		expect((await getClient(b.companyId, b.clientId))?.archivedAt).toBeNull();
 	});
 });

@@ -37,6 +37,14 @@ describe('locationSchema', () => {
 	});
 });
 
+describe('text fields', () => {
+	it('rejects NUL characters, which Postgres cannot store', () => {
+		const result = companySchema.safeParse({ ...validCompany, name: 'Sal\0on' });
+
+		expect(result.success).toBe(false);
+	});
+});
+
 describe('inviteSchema', () => {
 	it('normalizes email addresses', () => {
 		expect(inviteSchema.parse({ email: '  Person@Example.COM ' }).email).toBe('person@example.com');

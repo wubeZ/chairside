@@ -1,11 +1,12 @@
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import { redirect } from '@sveltejs/kit';
-import { type Handle, sequence } from '@sveltejs/kit/hooks';
+import { type Handle, type HandleServerError, sequence } from '@sveltejs/kit/hooks';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { auth, CLIENT_IP_HEADER } from '#lib/server/auth.ts';
 import { getMembership } from '#lib/server/company.ts';
+import { describeError } from '#lib/server/errors.ts';
 
 const AUTH_PATH = '/api/auth';
 
@@ -66,6 +67,18 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 	if (!membership) redirect(303, '/setup');
 
 	return resolve(event);
+};
+
+/**
+ * Replaces SvelteKit's default logging, which prints the whole error. Database error messages
+ * include query parameters, which can be client details. Development data is disposable, so
+ * full errors are still shown there.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	if (kind !== 'unknown') return;
+
+	if (dev) console.error(error);
+	else console.error(`Error on ${event.route.id ?? 'unknown route'}: ${describeError(error)}`);
 };
 
 export const handle: Handle = sequence(handleParaglide, handleAuth, handleRouteGuard);

@@ -1,0 +1,197 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import Field from '#lib/components/Field.svelte';
+	import SelectField from '#lib/components/SelectField.svelte';
+	import TextAreaField from '#lib/components/TextAreaField.svelte';
+	import { formatDate } from '#lib/dates.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const client = $derived(data.client);
+	const name = $derived(`${client.firstName} ${client.lastName}`.trim());
+	const locale = $derived(data.company.locale);
+	const stylistOptions = $derived([
+		{ value: '', label: m.note_stylist_none() },
+		...data.stylists.map((person) => ({ value: person.id, label: person.name }))
+	]);
+
+	// The visit is usually today, in the browser's own time zone.
+	let today = '';
+	let visitDate = $state('');
+	onMount(() => {
+		const now = new Date();
+		const pad = (value: number) => String(value).padStart(2, '0');
+		today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+		visitDate = today;
+	});
+</script>
+
+<svelte:head>
+	<title>{name} - {m.app_name()}</title>
+</svelte:head>
+
+<p class="mb-2 text-sm">
+	<a class="link" href={resolve('/(app)/clients')}>{m.client_back()}</a>
+</p>
+
+<div class="mb-4 flex max-w-3xl flex-wrap items-center justify-between gap-2">
+	<h1 class="page-title">{name}</h1>
+	<a class="btn btn-secondary" href={resolve('/(app)/clients/[id]/edit', { id: client.id })}>
+		{m.client_edit()}
+	</a>
+</div>
+
+<div class="max-w-3xl space-y-8">
+	{#if client.archivedAt}
+		<p class="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm">
+			{m.client_archived_notice()}
+		</p>
+	{/if}
+
+	{#if client.allergies}
+		<section
+			aria-labelledby="allergies-heading"
+			class="rounded-md border border-red-300 bg-red-50 px-4 py-3"
+		>
+			<h2 id="allergies-heading" class="font-semibold text-red-900">{m.client_allergies()}</h2>
+			<p class="mt-1 text-sm whitespace-pre-wrap text-red-900">{client.allergies}</p>
+		</section>
+	{/if}
+
+	<section aria-labelledby="contact-heading">
+		<h2 id="contact-heading" class="section-title mb-2">{m.client_contact()}</h2>
+		{#if client.email || client.phone}
+			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+				{#if client.email}
+					<dt class="text-neutral-700">{m.client_email()}</dt>
+					<dd>{client.email}</dd>
+				{/if}
+				{#if client.phone}
+					<dt class="text-neutral-700">{m.client_phone()}</dt>
+					<dd>{client.phone}</dd>
+				{/if}
+			</dl>
+		{:else}
+			<p class="text-sm text-neutral-700">{m.client_no_contact()}</p>
+		{/if}
+	</section>
+
+	{#if client.preferences}
+		<section aria-labelledby="preferences-heading">
+			<h2 id="preferences-heading" class="section-title mb-2">{m.client_preferences()}</h2>
+			<p class="text-sm whitespace-pre-wrap">{client.preferences}</p>
+		</section>
+	{/if}
+
+	<section aria-labelledby="history-heading">
+		<h2 id="history-heading" class="section-title mb-1">{m.history_title()}</h2>
+		<p class="mb-3 text-sm text-neutral-600">{m.history_appointments_soon()}</p>
+
+		{#if data.notes.length === 0}
+			<p class="text-sm text-neutral-700">{m.history_empty()}</p>
+		{:else}
+			<ul class="space-y-3">
+				{#each data.notes as note (note.id)}
+					{@const date = formatDate(note.visitDate, locale)}
+					<li class="rounded-md border border-neutral-200 p-4">
+						<div class="flex flex-wrap items-start justify-between gap-2">
+							<h3 class="font-medium">
+								{date}{#if note.staffName}<span class="font-normal text-neutral-700">
+										&nbsp;· {note.staffName}</span
+									>{/if}
+							</h3>
+							<form
+								method="POST"
+								action="?/deleteNote"
+								use:enhance={({ cancel }) => {
+									if (!confirm(m.note_delete_confirm({ date }))) cancel();
+								}}
+							>
+								<input type="hidden" name="id" value={note.id} />
+								<button
+									type="submit"
+									class="btn btn-secondary"
+									aria-label={m.note_delete_named({ date })}
+								>
+									{m.note_delete()}
+								</button>
+							</form>
+						</div>
+						{#if note.formula}
+							<h4 class="mt-2 text-sm font-medium text-neutral-800">{m.note_formula()}</h4>
+							<p class="text-sm whitespace-pre-wrap">{note.formula}</p>
+						{/if}
+						{#if note.notes}
+							<h4 class="mt-2 text-sm font-medium text-neutral-800">{m.note_notes()}</h4>
+							<p class="text-sm whitespace-pre-wrap">{note.notes}</p>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+
+	<section aria-labelledby="add-note-heading">
+		<h2 id="add-note-heading" class="section-title mb-3">{m.note_add_title()}</h2>
+		<form
+			method="POST"
+			action="?/addNote"
+			class="max-w-lg space-y-3"
+			use:enhance={() =>
+				async ({ result, update }) => {
+					await update();
+					if (result.type === 'success') visitDate = today;
+				}}
+		>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<Field
+					label={m.note_visit_date()}
+					name="visitDate"
+					type="date"
+					required
+					bind:value={visitDate}
+					error={form?.errors?.visitDate}
+				/>
+				<SelectField
+					label={m.note_stylist()}
+					name="staffId"
+					options={stylistOptions}
+					value={form?.values?.staffId ?? ''}
+					error={form?.errors?.staffId}
+				/>
+			</div>
+			<TextAreaField
+				label={m.note_formula()}
+				name="formula"
+				hint={m.note_formula_hint()}
+				value={form?.values?.formula ?? ''}
+				error={form?.errors?.formula}
+			/>
+			<TextAreaField
+				label={m.note_notes()}
+				name="notes"
+				value={form?.values?.notes ?? ''}
+				error={form?.errors?.notes}
+			/>
+			<button type="submit" class="btn btn-primary">{m.note_add()}</button>
+		</form>
+	</section>
+
+	<form
+		method="POST"
+		action="?/setArchived"
+		class="border-t border-neutral-200 pt-4"
+		use:enhance={({ cancel }) => {
+			if (!client.archivedAt && !confirm(m.client_archive_confirm({ name }))) cancel();
+		}}
+	>
+		<input type="hidden" name="archived" value={client.archivedAt ? 'false' : 'true'} />
+		<button type="submit" class={client.archivedAt ? 'btn btn-secondary' : 'btn btn-danger'}>
+			{client.archivedAt ? m.client_unarchive() : m.client_archive()}
+		</button>
+	</form>
+</div>

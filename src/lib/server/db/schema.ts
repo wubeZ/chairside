@@ -264,3 +264,56 @@ export const staffTimeOff = pgTable(
 		tenantPolicy('staff_time_off')
 	]
 );
+
+export const client = pgTable(
+	'client',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id')
+			.notNull()
+			.references(() => company.id, { onDelete: 'cascade' }),
+		firstName: text('first_name').notNull(),
+		lastName: text('last_name').notNull().default(''),
+		email: text('email').notNull().default(''),
+		phone: text('phone').notNull().default(''),
+		preferences: text('preferences').notNull().default(''),
+		allergies: text('allergies').notNull().default(''),
+		archivedAt: timestamp('archived_at', { withTimezone: true }),
+		...timestamps
+	},
+	(t) => [
+		unique('client_company_id_key').on(t.companyId, t.id),
+		index('client_company_idx').on(t.companyId),
+		tenantPolicy('client')
+	]
+);
+
+export const formulaNote = pgTable(
+	'formula_note',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id').notNull(),
+		clientId: uuid('client_id').notNull(),
+		// Optional: with a null staff_id the composite reference isn't checked.
+		staffId: uuid('staff_id'),
+		visitDate: date('visit_date', { mode: 'string' }).notNull(),
+		formula: text('formula').notNull().default(''),
+		notes: text('notes').notNull().default(''),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		foreignKey({
+			name: 'formula_note_client_fk',
+			columns: [t.companyId, t.clientId],
+			foreignColumns: [client.companyId, client.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'formula_note_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+			// Staff are deactivated, never deleted, so this only fires when a company is deleted.
+		}).onDelete('cascade'),
+		index('formula_note_client_idx').on(t.clientId, t.visitDate),
+		tenantPolicy('formula_note')
+	]
+);
