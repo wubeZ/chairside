@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+/* One accent colour. Use accent-600 or darker for text on white to meet WCAG AA. */
+@theme {
+	--color-accent-50: #f0fdfa;
+	--color-accent-100: #ccfbf1;
+	--color-accent-500: #14b8a6;
+	--color-accent-600: #0d9488;
+	--color-accent-700: #0f766e;
+	--color-accent-800: #115e59;
+}
+
+@layer base {
+	body {
+		@apply bg-white text-neutral-900 antialiased;
+	}
+
+	:focus-visible {
+		@apply outline-2 outline-offset-2 outline-accent-700;
+	}
+}

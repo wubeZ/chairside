@@ -1,0 +1,179 @@
+# Salon CRM: Requirements (v1)
+
+Status: approved 2026-11-06. "Salon CRM" is a placeholder name.
+
+## 1. Product summary
+
+A multi-tenant SaaS CRM that salon companies, from single salons to chains, sign up for
+themselves. Its first job is to **replace paper and spreadsheets**: client records, bookings,
+services, staff and basic revenue reporting in one place.
+
+The tenant is the **company**, which has one or more **locations**. A single salon is simply
+a company with one location, and the location controls stay out of its way.
+
+## 2. Scope
+
+### Users
+
+| Role          | v1 access                                                                         |
+| ------------- | --------------------------------------------------------------------------------- |
+| Owner / admin | Full access across all locations in their own company; the only role that logs in |
+| Stylists      | Records only, no login. They appear on the calendar and in reports                |
+| Clients       | Records only, no login or portal                                                  |
+
+### In scope
+
+**Accounts and tenancy**
+
+- Self-service signup: an owner registers and creates their company and first location
+- Email and password login, logout and password reset
+- Owners can invite more admins by email and remove them
+- Company settings: name, currency, date/time format
+- Location management: add, edit and deactivate locations, each with its own address, phone,
+  time zone and opening hours
+- A location switcher in the app, including an "all locations" view where it makes sense
+
+**Clients and history**
+
+- Clients belong to the company and are shared by all its locations
+- Create, edit, search and archive client profiles with contact details and preferences
+- Import existing client lists from a CSV file, with a preview and a report of rows that failed
+- Hair and colour formula notes, kept per visit
+- Visit history across all locations, showing past and upcoming appointments and amounts paid
+
+**Services and staff**
+
+- One company-wide service menu with name, category, price, duration and active/inactive status
+- Staff profiles, time off, and the services each person performs
+- Staff can work at more than one location, with weekly working hours set per location
+
+**Appointment calendar**
+
+- One calendar per location, shown in that location's time zone
+- Day and week views, with a column per stylist working at that location
+- Create, edit, reschedule and cancel appointments
+- Status flow: booked → completed, cancelled or no-show
+- Double-booking is blocked for a stylist across all locations; bookings outside working hours
+  or during time off are warned about
+
+**Recording payments**
+
+- Completing an appointment records the amount and method (cash, card, other)
+- No payment provider is involved; this is a manual record
+
+**Dashboard and reports**
+
+- Today's appointments and revenue at a glance
+- Revenue, booking counts, top services, revenue per stylist, and new vs returning clients
+- Filter by date range and by location, with a company-wide total and a comparison by location
+
+### Out of scope for v1
+
+Later candidates, in no fixed order:
+
+- Stylist logins and role-based permissions, including location-restricted managers
+- Different service prices per location
+- Multiple currencies within one company
+- Client portal and online booking
+- Email/SMS reminders and marketing
+- Real card payments and POS
+- SaaS subscription billing (free during the pilot; Stripe later)
+- Platform super-admin console
+- Inventory and product sales
+- Commission and payroll
+- Native mobile apps
+
+## 3. Non-functional requirements
+
+**Tenant isolation (critical)**
+
+- Every tenant-owned table carries `company_id`
+- Postgres row-level security enforces isolation, with the app connecting as a non-owner role
+- Automated tests prove one company cannot read or change another's data
+
+**Global readiness**
+
+- Currency and date/time format are set per company; time zone is set per location
+- Timestamps are stored in UTC and shown in the location's IANA time zone, correctly across DST
+- Reports count each sale on the local date of the location where it happened
+- Money is stored as integer minor units with an ISO 4217 currency code, never as floats
+- UI strings are kept in message files so translations can be added
+
+**Privacy**
+
+- An owner can export a client's data and permanently delete a client, to support GDPR-style requests
+- Client notes may include sensitive details such as allergies, so they are excluded from logs
+
+**Security**
+
+- Passwords hashed with Argon2id; secure, HTTP-only session cookies
+- Rate limiting on login and password reset
+- All input validated on the server
+
+**Devices and accessibility**
+
+- Designed for desktop and tablet, with a touch-friendly calendar; usable but not optimised on phones
+- WCAG 2.1 AA: keyboard navigation, form labels, visible focus and sufficient contrast
+
+**Design**
+
+- Clean, neutral SaaS look with one accent colour and a dense, fast calendar
+
+## 4. Technical stack
+
+| Area              | Choice                                                         |
+| ----------------- | -------------------------------------------------------------- |
+| Framework         | SvelteKit 3, Svelte 5, TypeScript strict                       |
+| Styling           | Tailwind CSS 4                                                 |
+| Database          | PostgreSQL with Drizzle ORM                                    |
+| Local development | Postgres in Docker                                             |
+| Deployment        | Node adapter; host to be decided later                         |
+| Email             | Dev-only logging at first; provider to be chosen before launch |
+| Testing           | Vitest (logic, tenant isolation) and Playwright (key flows)    |
+| Quality           | ESLint, Prettier                                               |
+
+The auth library will be chosen in Phase 1, after checking SvelteKit 3 compatibility.
+
+## 5. Core data model
+
+- `company`: name, currency, locale
+- `location`: company, name, address, phone, time zone, opening hours, active status
+- `user`, `session`, `membership`: login and link to a company, with a role field for later
+- `client`: contact details, preferences, archived status (company-wide)
+- `service`: name, category, price, duration, active status (company-wide)
+- `staff`, `staff_time_off`, `staff_service`
+- `staff_location_hours`: which locations a stylist works at, and their weekly hours at each
+- `appointment`: location, client, staff, start and end time, status, notes
+- `appointment_service`: services on the appointment, with price and duration captured at booking
+- `formula_note`: colour formula and visit notes, linked to client and appointment
+- `payment`: appointment, amount, currency, method, time recorded
+
+Double-booking is enforced in the database with an exclusion constraint on staff and time
+range, regardless of location, so it holds even when two people book at the same moment.
+
+## 6. Delivery plan
+
+Each phase ends with a review from you and its own git commit.
+
+| Phase                   | Delivers                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundation           | Project scaffold, Tailwind, Drizzle, Docker Postgres, lint and test tooling, README                                             |
+| 1. Accounts and tenancy | Signup, login, password reset, admin invites, company settings, locations and switcher, row-level security with isolation tests |
+| 2. Services and staff   | Service menu, staff profiles, per-location working hours, time off                                                              |
+| 3. Clients              | Profiles, search, CSV import, formula notes, history view                                                                       |
+| 4. Calendar             | Per-location day and week views, booking, rescheduling, conflict handling, status flow                                          |
+| 5. Payments and reports | Recording payments, dashboard, reports by location and company-wide                                                             |
+| 6. Hardening            | Client export and delete, accessibility pass, end-to-end coverage, seed demo data                                               |
+
+## 7. Working guidelines
+
+- TypeScript strict mode; lint and tests pass before each phase is handed over
+- Tests focus on what is costly to get wrong: isolation, booking conflicts, time zones, money
+- Keep to v1 scope; new ideas go on the out-of-scope list
+- Update these docs when a decision changes
+
+## 8. Decisions log
+
+- Chains are supported from the start: one company has one or more locations.
+- Owners can invite more admins. Every admin has full access across the company in v1.
+- v1 includes CSV import of existing client lists.
