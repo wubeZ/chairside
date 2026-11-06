@@ -1,6 +1,13 @@
-import type { Handle } from '@sveltejs/kit/hooks';
+import { building } from '$app/env';
+import { redirect } from '@sveltejs/kit';
+import { type Handle, sequence } from '@sveltejs/kit/hooks';
+import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { auth, CLIENT_IP_HEADER } from '#lib/server/auth.ts';
+import { getMembership } from '#lib/server/company.ts';
+
+const AUTH_PATH = '/api/auth';
 
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request, locale }) => {
@@ -15,4 +22,50 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		);
 	});
 
-export const handle: Handle = handleParaglide;
+const handleAuth: Handle = async ({ event, resolve }) => {
+	if (event.url.pathname.startsWith(AUTH_PATH)) {
+		// Replace any client-sent value, so rate limiting can't be dodged by spoofing the header.
+		const headers = new Headers(event.request.headers);
+		headers.set(CLIENT_IP_HEADER, event.getClientAddress());
+		const request = new Request(event.request, { headers });
+		return svelteKitHandler({ event: { ...event, request }, resolve, auth, building });
+	}
+
+	const session = await auth.api.getSession({ headers: event.request.headers });
+	if (session) {
+		event.locals.session = session.session;
+		event.locals.user = session.user;
+		event.locals.membership = (await getMembership(session.user.id)) ?? undefined;
+	}
+
+	return svelteKitHandler({ event, resolve, auth, building });
+};
+
+/** Default-deny: any route not explicitly allowed below requires a signed-in company member. */
+const handleRouteGuard: Handle = ({ event, resolve }) => {
+	const route = event.route.id;
+	const { user, membership } = event.locals;
+
+	// No matching route: let SvelteKit render its 404.
+	if (!route) return resolve(event);
+
+	if (route.startsWith('/invite/')) return resolve(event);
+
+	if (route.startsWith('/(auth)/')) {
+		if (user) redirect(303, '/');
+		return resolve(event);
+	}
+
+	if (!user) redirect(303, '/login');
+
+	if (route === '/setup') {
+		if (membership) redirect(303, '/dashboard');
+		return resolve(event);
+	}
+
+	if (!membership) redirect(303, '/setup');
+
+	return resolve(event);
+};
+
+export const handle: Handle = sequence(handleParaglide, handleAuth, handleRouteGuard);

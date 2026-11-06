@@ -20,3 +20,45 @@
 		@apply outline-2 outline-offset-2 outline-accent-700;
 	}
 }
+
+@layer components {
+	.btn {
+		@apply inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+	}
+
+	.btn-primary {
+		@apply bg-accent-700 text-white hover:bg-accent-800;
+	}
+
+	.btn-secondary {
+		@apply border border-neutral-400 bg-white text-neutral-800 hover:bg-neutral-100;
+	}
+
+	.btn-danger {
+		@apply border border-red-700 bg-white text-red-800 hover:bg-red-50;
+	}
+
+	.link {
+		@apply font-medium text-accent-700 underline underline-offset-2 hover:text-accent-800;
+	}
+
+	.page-title {
+		@apply text-2xl font-semibold tracking-tight;
+	}
+
+	.section-title {
+		@apply text-lg font-semibold;
+	}
+
+	.data-table {
+		@apply w-full border-collapse text-left text-sm;
+	}
+
+	.data-table th {
+		@apply border-b border-neutral-300 px-3 py-2 font-medium text-neutral-700;
+	}
+
+	.data-table td {
+		@apply border-b border-neutral-200 px-3 py-2;
+	}
+}

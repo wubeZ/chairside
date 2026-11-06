@@ -1,0 +1,63 @@
+import { hash, verify } from '@node-rs/argon2';
+import { betterAuth } from 'better-auth/minimal';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { sveltekitCookies } from 'better-auth/svelte-kit';
+import { BETTER_AUTH_SECRET, ORIGIN, RATE_LIMIT_DISABLED } from '$app/env/private';
+import { getRequestEvent } from '$app/server';
+import { db } from '#lib/server/db/index.ts';
+import { sendEmail } from '#lib/server/email.ts';
+import { m } from '#lib/paraglide/messages.js';
+
+/**
+ * Set by the auth hook from SvelteKit's resolved client address, replacing anything the
+ * client sent. Rate limiting keys on it, so it must not be spoofable.
+ */
+export const CLIENT_IP_HEADER = 'x-salon-client-ip';
+
+/**
+ * Better Auth's rate limiter only runs for requests through its HTTP handler, not for
+ * direct `auth.api.*` calls. Sign-in, sign-up and password reset must go through the handler.
+ */
+export const auth = betterAuth({
+	baseURL: ORIGIN,
+	secret: BETTER_AUTH_SECRET,
+	database: drizzleAdapter(db, { provider: 'pg' }),
+	emailAndPassword: {
+		enabled: true,
+		minPasswordLength: 10,
+		maxPasswordLength: 128,
+		revokeSessionsOnPasswordReset: true,
+		resetPasswordTokenExpiresIn: 60 * 60,
+		password: {
+			// @node-rs/argon2 defaults to Argon2id.
+			hash: (password) => hash(password),
+			verify: ({ hash: stored, password }) => verify(stored, password)
+		},
+		sendResetPassword: async ({ user, url }) => {
+			// Not awaited, so response time does not reveal whether an account exists.
+			sendEmail({
+				to: user.email,
+				subject: m.email_reset_subject(),
+				text: m.email_reset_body({ url })
+			}).catch(() => console.error('Failed to send password reset email'));
+		}
+	},
+	advanced: {
+		ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] }
+	},
+	rateLimit: {
+		enabled: !RATE_LIMIT_DISABLED,
+		storage: 'database',
+		window: 60,
+		max: 100,
+		customRules: {
+			'/sign-in/email': { window: 60, max: 10 },
+			'/sign-up/email': { window: 60, max: 5 },
+			'/request-password-reset': { window: 300, max: 3 },
+			'/reset-password': { window: 60, max: 5 }
+		}
+	},
+	plugins: [
+		sveltekitCookies(getRequestEvent) // must stay last
+	]
+});

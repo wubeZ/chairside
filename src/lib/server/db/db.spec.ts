@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { db } from './index';
 
 describe('database connection', () => {
-	it('runs a query against Postgres', async () => {
-		const rows = await db.execute<{ ok: number }>(sql`select 1 as ok`);
+	it('runs tests against the test database, never the development one', async () => {
+		const rows = await db.execute<{ name: string }>(sql`select current_database() as name`);
 
-		expect(rows[0]?.ok).toBe(1);
+		expect(rows[0]?.name).toBe('salon_test');
 	});
 });

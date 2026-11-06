@@ -1,0 +1,116 @@
+import { and, asc, eq, ne } from 'drizzle-orm';
+import { company, location, membership } from '#lib/server/db/schema.ts';
+import { withTenant, withUser } from '#lib/server/db/tenant.ts';
+import { defaultOpeningHours, type OpeningHours } from '#lib/opening-hours.ts';
+
+export const ACTIVE_LOCATION_COOKIE = 'active_location';
+
+export type CompanyInput = { name: string; currency: string; locale: string };
+export type LocationInput = {
+	name: string;
+	address: string;
+	phone: string;
+	timeZone: string;
+	openingHours: OpeningHours;
+};
+
+export async function getMembership(userId: string) {
+	return withUser(userId, async (tx) => {
+		const [row] = await tx
+			.select({ companyId: membership.companyId, role: membership.role })
+			.from(membership)
+			.where(eq(membership.userId, userId));
+		return row ?? null;
+	});
+}
+
+/** Creates a company, its first location and the owner's membership, all or nothing. */
+export async function createCompany(
+	userId: string,
+	input: CompanyInput & { locationName: string; timeZone: string }
+) {
+	const companyId = crypto.randomUUID();
+
+	await withTenant(companyId, async (tx) => {
+		await tx.insert(company).values({
+			id: companyId,
+			name: input.name,
+			currency: input.currency,
+			locale: input.locale
+		});
+		await tx.insert(location).values({
+			companyId,
+			name: input.locationName,
+			timeZone: input.timeZone,
+			openingHours: defaultOpeningHours()
+		});
+		await tx.insert(membership).values({ companyId, userId, role: 'owner' });
+	});
+
+	return companyId;
+}
+
+export async function getCompany(companyId: string) {
+	return withTenant(companyId, async (tx) => {
+		const [row] = await tx.select().from(company).where(eq(company.id, companyId));
+		if (!row) throw new Error('Company not found for an existing membership');
+		return row;
+	});
+}
+
+export async function updateCompany(companyId: string, input: CompanyInput) {
+	await withTenant(companyId, (tx) =>
+		tx.update(company).set(input).where(eq(company.id, companyId))
+	);
+}
+
+export async function listLocations(companyId: string) {
+	return withTenant(companyId, (tx) =>
+		tx.select().from(location).orderBy(asc(location.name), asc(location.id))
+	);
+}
+
+export async function getLocation(companyId: string, locationId: string) {
+	return withTenant(companyId, async (tx) => {
+		const [row] = await tx.select().from(location).where(eq(location.id, locationId));
+		return row ?? null;
+	});
+}
+
+export async function createLocation(companyId: string, input: LocationInput) {
+	await withTenant(companyId, (tx) => tx.insert(location).values({ companyId, ...input }));
+}
+
+export async function updateLocation(
+	companyId: string,
+	locationId: string,
+	input: LocationInput
+): Promise<boolean> {
+	const rows = await withTenant(companyId, (tx) =>
+		tx.update(location).set(input).where(eq(location.id, locationId)).returning({ id: location.id })
+	);
+	return rows.length > 0;
+}
+
+/** Returns false if this would leave the company with no active location. */
+export async function setLocationActive(
+	companyId: string,
+	locationId: string,
+	isActive: boolean
+): Promise<boolean> {
+	return withTenant(companyId, async (tx) => {
+		if (!isActive) {
+			// Lock the company row so two simultaneous deactivations can't both pass this check.
+			await tx.select({ id: company.id }).from(company).for('update');
+			const others = await tx
+				.select({ id: location.id })
+				.from(location)
+				.where(and(eq(location.isActive, true), ne(location.id, locationId)))
+				.limit(1);
+			if (others.length === 0) return false;
+		}
+
+		await tx.update(location).set({ isActive }).where(eq(location.id, locationId));
+		return true;
+	});
+}

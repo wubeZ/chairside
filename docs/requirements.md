@@ -132,7 +132,7 @@ Later candidates, in no fixed order:
 | Testing           | Vitest (logic, tenant isolation) and Playwright (key flows)    |
 | Quality           | ESLint, Prettier                                               |
 
-The auth library will be chosen in Phase 1, after checking SvelteKit 3 compatibility.
+Authentication uses Better Auth, with Argon2id password hashing and its database-backed rate limiter.
 
 ## 5. Core data model
 
@@ -177,3 +177,7 @@ Each phase ends with a review from you and its own git commit.
 - Chains are supported from the start: one company has one or more locations.
 - Owners can invite more admins. Every admin has full access across the company in v1.
 - v1 includes CSV import of existing client lists.
+- Only owners can invite or remove admins. Admins can otherwise manage all company settings and locations.
+- In v1 an account belongs to exactly one company. Someone invited with an email already tied to a company must use a different email.
+- Email addresses are not verified at sign-up until an email provider is chosen. Invitations prove ownership through the emailed link.
+- Sign-in, sign-up and password reset pages require JavaScript, so Better Auth's rate limiter applies to them.

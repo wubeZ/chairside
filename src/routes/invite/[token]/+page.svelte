@@ -1,0 +1,118 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { authClient, authErrorMessage } from '#lib/auth-client.ts';
+	import AuthSubmit from '#lib/components/AuthSubmit.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import FormMessage from '#lib/components/FormMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { PageProps } from './$types';
+
+	let { data, form, params }: PageProps = $props();
+
+	let name = $state('');
+	let password = $state('');
+	let pending = $state(false);
+	let errorMessage = $state<string>();
+	let acceptForm = $state<HTMLFormElement>();
+
+	const signInHref = $derived(
+		`${resolve('/(auth)/login')}?invite=${encodeURIComponent(params.token)}`
+	);
+
+	async function signUp(event: SubmitEvent) {
+		event.preventDefault();
+		if (data.state !== 'sign_up') return;
+		pending = true;
+		errorMessage = undefined;
+
+		const { error } = await authClient.signUp.email({ name, email: data.email, password });
+
+		if (error) {
+			errorMessage = authErrorMessage(error);
+			pending = false;
+			return;
+		}
+
+		// Refresh to pick up the new session; the page then shows the accept form.
+		await invalidateAll();
+		await tick();
+		acceptForm?.requestSubmit();
+	}
+
+	async function signOut() {
+		await authClient.signOut();
+		await invalidateAll();
+	}
+</script>
+
+<svelte:head>
+	<title>{m.app_name()}</title>
+</svelte:head>
+
+<div class="flex min-h-screen flex-col items-center bg-neutral-50 px-4 py-12">
+	<p class="mb-6 text-lg font-semibold text-accent-700">{m.app_name()}</p>
+	<main
+		class="w-full max-w-md space-y-4 rounded-lg border border-neutral-200 bg-white p-6 shadow-sm"
+	>
+		{#if data.state === 'invalid'}
+			<h1 class="page-title">{m.invite_invalid_title()}</h1>
+			<p class="text-sm text-neutral-700">{m.invite_invalid()}</p>
+		{:else}
+			<h1 class="page-title">{m.invite_title({ company: data.companyName })}</h1>
+			<p class="text-sm text-neutral-700">{m.invite_intro({ email: data.email })}</p>
+			<FormMessage kind="error" message={form?.message} />
+
+			{#if data.state === 'accept'}
+				<form method="POST" action="?/accept" bind:this={acceptForm}>
+					<button type="submit" class="btn btn-primary w-full">{m.invite_accept()}</button>
+				</form>
+			{:else if data.state === 'sign_up'}
+				<p class="text-sm text-neutral-700">{m.invite_create_account()}</p>
+				<form method="POST" onsubmit={signUp} class="space-y-4">
+					<FormMessage kind="error" message={errorMessage} />
+					<Field
+						label={m.field_name()}
+						name="name"
+						autocomplete="name"
+						required
+						bind:value={name}
+					/>
+					<Field
+						label={m.field_password()}
+						name="password"
+						type="password"
+						autocomplete="new-password"
+						required
+						minlength={10}
+						hint={m.field_password_hint()}
+						bind:value={password}
+					/>
+					<AuthSubmit label={m.invite_submit_signup()} {pending} />
+				</form>
+			{:else if data.state === 'sign_in'}
+				<p class="text-sm text-neutral-700">{m.invite_sign_in()}</p>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve above -->
+				<a class="btn btn-primary w-full" href={signInHref}>{m.invite_sign_in_link()}</a>
+			{:else if data.state === 'wrong_account'}
+				<FormMessage
+					kind="error"
+					message={m.invite_wrong_account({ current: data.current, email: data.email })}
+				/>
+				<button type="button" class="btn btn-secondary w-full" onclick={signOut}>
+					{m.nav_sign_out()}
+				</button>
+			{:else if data.state === 'already_member'}
+				<FormMessage kind="error" message={m.invite_already_member()} />
+				<button
+					type="button"
+					class="btn btn-secondary w-full"
+					onclick={() => goto(resolve('/(app)/dashboard'))}
+				>
+					{m.invite_go_home()}
+				</button>
+			{/if}
+		{/if}
+	</main>
+</div>

@@ -20,12 +20,18 @@ Paraglide (UI text), Vitest and Playwright.
 nvm use
 npm install
 cp .env.example .env
+# Set BETTER_AUTH_SECRET in .env: openssl rand -base64 32
 npx playwright install chromium
-npm run db:start
+npm run db:setup
 npm run dev
 ```
 
-The app runs at http://localhost:5173.
+The app runs at http://localhost:5173. No email provider is connected yet, so in development
+password reset and invitation links are printed in the dev server's terminal.
+
+`npm run db:setup` starts Postgres, creates the `salon_test` database, applies migrations to
+both databases and gives the `salon_app` role its development password. It is safe to re-run,
+and needed after pulling new migrations.
 
 ## Commands
 
@@ -42,4 +48,13 @@ The app runs at http://localhost:5173.
 | `npm run db:generate` / `npm run db:migrate` | Create / apply schema migrations           |
 | `npm run db:studio`                          | Browse the database in Drizzle Studio      |
 
-Database tests need local Postgres running.
+Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
+
+## Before deploying
+
+- Connect an email provider in `src/lib/server/email.ts`. Until then, sending email in production fails, so password reset and invitations will not work.
+- Run migrations as the database owner, using `DATABASE_ADMIN_URL`.
+- Give the `salon_app` role a strong password (`ALTER ROLE salon_app LOGIN PASSWORD '...'`), and use it in `DATABASE_URL`. Never point `DATABASE_URL` at an owner or superuser, because row-level security does not apply to those.
+- Set `ORIGIN` to the public URL and generate a unique `BETTER_AUTH_SECRET`.
+- Behind a reverse proxy, set adapter-node's `ADDRESS_HEADER` and `XFF_DEPTH`. Otherwise all visitors share one rate limit bucket, keyed on the proxy's address.
+- Never set `RATE_LIMIT_DISABLED` or `EMAIL_DEV_OUTBOX` in production.
