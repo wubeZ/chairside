@@ -394,3 +394,29 @@ export const appointmentService = pgTable(
 		tenantPolicy('appointment_service')
 	]
 );
+
+export const paymentMethod = pgEnum('payment_method', ['cash', 'card', 'other']);
+
+/** A manual record of what was paid. No payment provider is involved. One per appointment. */
+export const payment = pgTable(
+	'payment',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id').notNull(),
+		appointmentId: uuid('appointment_id').notNull(),
+		amountMinor: integer('amount_minor').notNull(),
+		currency: char('currency', { length: 3 }).notNull(),
+		method: paymentMethod('method').notNull(),
+		recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		unique('payment_appointment_key').on(t.appointmentId),
+		foreignKey({
+			name: 'payment_appointment_fk',
+			columns: [t.companyId, t.appointmentId],
+			foreignColumns: [appointment.companyId, appointment.id]
+		}).onDelete('cascade'),
+		check('payment_amount_not_negative', sql`amount_minor >= 0`),
+		tenantPolicy('payment')
+	]
+);

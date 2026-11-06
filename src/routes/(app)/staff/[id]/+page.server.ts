@@ -72,12 +72,15 @@ export const actions: Actions = {
 		const { companyId } = requireTenant(locals);
 		const data = await request.formData();
 
-		const changed = await setStaffActive(
+		const result = await setStaffActive(
 			companyId,
 			parseId(params.id),
 			data.get('isActive') === 'true'
 		);
-		if (!changed) error(404);
+		if (result === 'not_found') error(404);
+		if (result === 'has_bookings') {
+			return fail(400, { section: 'status', statusError: m.staff_has_bookings() });
+		}
 	},
 
 	saveServices: async ({ params, request, locals }) => {

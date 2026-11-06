@@ -242,34 +242,79 @@ test('an appointment is rescheduled, keeping the price it was booked at', async 
 	await expect(page.getByRole('link', { name: /Jane Doe/ })).toHaveCount(0);
 });
 
-test('status moves through completed and no-show, and can be undone', async ({ page }) => {
+test('completing records a payment, which must be removed before reopening', async ({ page }) => {
+	page.on('dialog', (dialog) => dialog.accept());
 	await createSalon(page);
 
 	// Past dates can be entered, for example from a paper diary.
 	await book(page, { date: PAST_MONDAY });
 	await page.getByRole('link', { name: /Jane Doe/ }).click();
+	await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);
+	await page.waitForLoadState('networkidle');
 
-	await page.getByRole('button', { name: 'Mark completed' }).click();
+	// The amount starts from the price, and the server checks what's typed.
+	const amount = page.getByLabel(/^Amount paid/);
+	await expect(amount).toHaveValue('40.00');
+	await amount.fill('abc');
+	await page.getByRole('button', { name: 'Complete and record payment' }).click();
+	await expect(page.getByText('Enter a valid price')).toBeVisible();
+
+	await amount.fill('35.50');
+	await page.getByLabel('Payment method').selectOption('cash');
+	await page.getByRole('button', { name: 'Complete and record payment' }).click();
+
 	const status = page.getByRole('region', { name: 'When' });
 	await expect(status).toContainText('Completed');
+	await expect(page.getByText('$35.50 by Cash')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Mark no-show' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Reopen appointment' })).toHaveCount(0);
 
+	await page.getByRole('button', { name: 'Remove payment' }).click();
+	await expect(page.getByText('No payment recorded')).toBeVisible();
 	await page.getByRole('button', { name: 'Reopen appointment' }).click();
 	await expect(status).toContainText('Booked');
 
 	await page.getByRole('button', { name: 'Mark no-show' }).click();
 	await expect(status).toContainText('No-show');
+	await expect(page.getByRole('button', { name: /record payment/i })).toHaveCount(0);
 });
 
 test('an appointment in the future can’t be completed', async ({ page }) => {
 	await createSalon(page);
 	await book(page);
 	await page.getByRole('link', { name: /Jane Doe/ }).click();
+	await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);
 
-	await page.getByRole('button', { name: 'Mark completed' }).click();
+	await page.getByRole('button', { name: 'Complete and record payment' }).click();
 
 	await expect(page.getByRole('alert').filter({ hasText: "hasn't started yet" })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'When' })).toContainText('Booked');
+});
+
+test('a location or stylist with upcoming appointments can’t be deactivated', async ({ page }) => {
+	page.on('dialog', (dialog) => dialog.accept());
+	await createSalon(page);
+
+	await page.goto('/settings/locations/new');
+	await page.getByLabel('Location name').fill('Uptown');
+	await page.getByRole('button', { name: 'Create location' }).click();
+	await expect(page).toHaveURL('/settings/locations');
+
+	await page.goto('/dashboard');
+	await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Downtown' });
+	await expect(page.getByLabel('Location', { exact: true })).toHaveValue(/[0-9a-f-]{36}/);
+	await book(page);
+
+	await page.goto('/settings/locations');
+	await page.getByRole('link', { name: 'Edit Downtown' }).click();
+	await page.getByRole('button', { name: 'Deactivate location' }).click();
+	await expect(page.getByRole('alert').filter({ hasText: 'upcoming appointments' })).toBeVisible();
+
+	await page.goto('/staff');
+	await page.getByRole('link', { name: 'Edit Sam Rivera' }).click();
+	await page.getByRole('button', { name: 'Deactivate staff member' }).click();
+	await expect(page.getByRole('alert').filter({ hasText: 'upcoming appointments' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Deactivate staff member' })).toBeVisible();
 });
 
 test('week view shows the week, and days link to the day view', async ({ page }) => {

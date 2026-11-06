@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import {
+	appointment,
 	location,
 	service,
 	staff,
@@ -84,15 +85,36 @@ export async function updateStaff(
 	return rows.length > 0;
 }
 
+/** Refuses to deactivate someone with upcoming appointments, which would need a new stylist. */
 export async function setStaffActive(
 	companyId: string,
 	staffId: string,
-	isActive: boolean
-): Promise<boolean> {
-	const rows = await withTenant(companyId, (tx) =>
-		tx.update(staff).set({ isActive }).where(eq(staff.id, staffId)).returning({ id: staff.id })
-	);
-	return rows.length > 0;
+	isActive: boolean,
+	now: Date = new Date()
+): Promise<'ok' | 'not_found' | 'has_bookings'> {
+	return withTenant(companyId, async (tx) => {
+		if (!isActive) {
+			const upcoming = await tx
+				.select({ id: appointment.id })
+				.from(appointment)
+				.where(
+					and(
+						eq(appointment.staffId, staffId),
+						eq(appointment.status, 'booked'),
+						gt(appointment.startsAt, now)
+					)
+				)
+				.limit(1);
+			if (upcoming.length > 0) return 'has_bookings';
+		}
+
+		const rows = await tx
+			.update(staff)
+			.set({ isActive })
+			.where(eq(staff.id, staffId))
+			.returning({ id: staff.id });
+		return rows.length > 0 ? 'ok' : 'not_found';
+	});
 }
 
 /** Replaces the services someone performs. Returns false if any ID isn't this company's. */

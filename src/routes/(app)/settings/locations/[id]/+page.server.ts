@@ -48,8 +48,9 @@ export const actions: Actions = {
 		const id = parseId(params.id);
 		const data = await request.formData();
 
-		const changed = await setLocationActive(companyId, id, data.get('isActive') === 'true');
-		if (!changed) return fail(400, { statusError: m.locations_last_active() });
+		const result = await setLocationActive(companyId, id, data.get('isActive') === 'true');
+		if (result === 'last_active') return fail(400, { statusError: m.locations_last_active() });
+		if (result === 'has_bookings') return fail(400, { statusError: m.locations_has_bookings() });
 
 		redirect(303, '/settings/locations');
 	}

@@ -12,11 +12,14 @@ import {
 } from '#lib/server/company.ts';
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
+import { getReport } from '#lib/server/reports.ts';
 import {
+	completeAppointment,
 	createAppointment,
 	getAppointment,
 	getCalendarData,
 	listClientAppointments,
+	removePayment,
 	setAppointmentStatus,
 	updateAppointment
 } from '#lib/server/appointments.ts';
@@ -56,6 +59,7 @@ import {
 	invitation,
 	location,
 	membership,
+	payment,
 	service,
 	staff,
 	staffLocationHours,
@@ -990,5 +994,131 @@ describe('appointments isolation', () => {
 			expect(appointments).toEqual([]);
 			expect(assigned).toEqual([]);
 		});
+	});
+});
+
+describe('payments and reports isolation', () => {
+	const DATE = '2026-01-12';
+	let a: Awaited<ReturnType<typeof createPaid>>;
+	let b: Awaited<ReturnType<typeof createPaid>>;
+
+	async function createPaid(tenant: Tenant, amountMinor: number) {
+		await createService(tenant.companyId, serviceInput);
+		const [row] = await withTenant(tenant.companyId, (tx) => tx.select().from(service));
+		const staffId = await createStaff(tenant.companyId, {
+			name: 'Stylist',
+			title: '',
+			email: '',
+			phone: ''
+		});
+		const clientId = await createClient(tenant.companyId, {
+			firstName: 'Client',
+			lastName: '',
+			email: '',
+			phone: '',
+			preferences: '',
+			allergies: ''
+		});
+		const booking = {
+			client: { id: clientId },
+			staffId,
+			serviceIds: [row!.id],
+			date: DATE,
+			time: '10:00',
+			notes: '',
+			confirmed: true
+		};
+		const result = await createAppointment(tenant.companyId, tenant.locationId, booking);
+		if (result.status !== 'saved') throw new Error(result.status);
+		await completeAppointment(tenant.companyId, result.id, { amountMinor, method: 'card' });
+
+		const unpaid = await createAppointment(tenant.companyId, tenant.locationId, {
+			...booking,
+			time: '12:00'
+		});
+		if (unpaid.status !== 'saved') throw new Error(unpaid.status);
+
+		return { ...tenant, appointmentId: result.id, unpaidId: unpaid.id };
+	}
+
+	beforeAll(async () => {
+		a = await createPaid(await createTenant('Company A'), 1000);
+		b = await createPaid(await createTenant('Company B'), 2500);
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+	});
+
+	it('returns no payments without a tenant context', async () => {
+		expect(await db.select().from(payment)).toEqual([]);
+	});
+
+	it('cannot read, change or delete another company’s payments', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect((await tx.select().from(payment)).map((row) => row.appointmentId)).toEqual([
+				a.appointmentId
+			]);
+			expect(
+				await tx
+					.update(payment)
+					.set({ amountMinor: 1 })
+					.where(eq(payment.appointmentId, b.appointmentId))
+					.returning()
+			).toEqual([]);
+			expect(
+				await tx.delete(payment).where(eq(payment.appointmentId, b.appointmentId)).returning()
+			).toEqual([]);
+		});
+
+		await removePayment(a.companyId, b.appointmentId);
+		expect((await getAppointment(b.companyId, b.appointmentId))?.payment?.amountMinor).toBe(2500);
+	});
+
+	it('rejects a payment for another company’s appointment', async () => {
+		await expectForeignKeyRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(payment).values({
+					companyId: a.companyId,
+					appointmentId: b.unpaidId,
+					amountMinor: 1,
+					currency: 'USD',
+					method: 'cash'
+				})
+			)
+		);
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(payment).values({
+					companyId: b.companyId,
+					appointmentId: b.unpaidId,
+					amountMinor: 1,
+					currency: 'USD',
+					method: 'cash'
+				})
+			)
+		);
+	});
+
+	it('won’t complete another company’s appointment', async () => {
+		expect(
+			await completeAppointment(a.companyId, b.appointmentId, { amountMinor: 1, method: 'card' })
+		).toBe('not_found');
+	});
+
+	it('reports only count the company’s own revenue', async () => {
+		const report = await getReport(a.companyId, { from: DATE, to: DATE, locationId: null });
+
+		expect(report.totals.revenueMinor).toBe(1000);
+		expect(report.byLocation.map((row) => row.id)).toEqual([a.locationId]);
+	});
+
+	it('reports nothing when filtered to another company’s location', async () => {
+		const report = await getReport(a.companyId, { from: DATE, to: DATE, locationId: b.locationId });
+
+		expect(report.totals.revenueMinor).toBe(0);
+		expect(report.byStylist).toEqual([]);
 	});
 });

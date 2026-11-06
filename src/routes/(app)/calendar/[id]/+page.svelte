@@ -2,8 +2,10 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import AppointmentForm from '#lib/components/AppointmentForm.svelte';
+	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
-	import { formatMoney } from '#lib/money.ts';
+	import SelectField from '#lib/components/SelectField.svelte';
+	import { formatMoney, minorToInput } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -16,6 +18,12 @@
 		completed: () => m.status_completed(),
 		cancelled: () => m.status_cancelled(),
 		no_show: () => m.status_no_show()
+	};
+
+	const methodLabels = {
+		cash: () => m.payment_method_cash(),
+		card: () => m.payment_method_card(),
+		other: () => m.payment_method_other()
 	};
 
 	const price = (minor: number) => formatMoney(minor, data.company.currency, data.company.locale);
@@ -69,13 +77,75 @@
 		</dl>
 	</section>
 
-	<section class="space-y-2" aria-label={m.appointment_status()}>
+	<section class="space-y-3" aria-label={m.appointment_status()}>
 		<FormMessage kind="error" message={form?.statusMessage} />
+
+		{#if appointment.payment}
+			<div class="rounded-md border border-neutral-300 p-4 text-sm">
+				<h2 class="font-medium">{m.payment_title()}</h2>
+				<p class="mt-1">
+					{m.payment_summary({
+						amount: price(appointment.payment.amountMinor),
+						method: methodLabels[appointment.payment.method]()
+					})}
+				</p>
+				<p class="text-neutral-700">
+					{m.payment_recorded({ when: appointment.paymentRecordedLabel ?? '' })}
+				</p>
+				<form
+					method="POST"
+					action="?/removePayment"
+					class="mt-2"
+					use:enhance={({ cancel }) => {
+						if (!confirm(m.payment_remove_confirm())) cancel();
+					}}
+				>
+					<button type="submit" class="btn btn-secondary">{m.payment_remove()}</button>
+				</form>
+			</div>
+		{:else if appointment.status === 'booked' || appointment.status === 'completed'}
+			<form
+				method="POST"
+				action="?/complete"
+				class="rounded-md border border-neutral-300 p-4"
+				use:enhance={() =>
+					({ update }) =>
+						update({ reset: false })}
+			>
+				<h2 class="mb-2 text-sm font-medium">
+					{appointment.status === 'booked' ? m.payment_complete_title() : m.payment_missing()}
+				</h2>
+				<div class="grid gap-3 sm:grid-cols-2">
+					<Field
+						label={m.payment_amount({ currency: data.company.currency })}
+						name="amount"
+						inputmode="decimal"
+						required
+						value={form?.paymentValues?.amount ??
+							minorToInput(appointment.totalMinor, data.company.currency)}
+						error={form?.paymentErrors?.amount}
+					/>
+					<SelectField
+						label={m.payment_method()}
+						name="method"
+						required
+						options={[
+							{ value: 'card', label: m.payment_method_card() },
+							{ value: 'cash', label: m.payment_method_cash() },
+							{ value: 'other', label: m.payment_method_other() }
+						]}
+						value={form?.paymentValues?.method ?? 'card'}
+						error={form?.paymentErrors?.method}
+					/>
+				</div>
+				<button type="submit" class="btn btn-primary mt-3">
+					{appointment.status === 'booked' ? m.appointment_complete() : m.payment_record()}
+				</button>
+			</form>
+		{/if}
+
 		<form method="POST" action="?/setStatus" use:enhance class="flex flex-wrap gap-2">
 			{#if appointment.status === 'booked'}
-				<button type="submit" name="status" value="completed" class="btn btn-primary">
-					{m.appointment_complete()}
-				</button>
 				<button type="submit" name="status" value="no_show" class="btn btn-secondary">
 					{m.appointment_no_show()}
 				</button>
@@ -90,10 +160,12 @@
 				>
 					{m.appointment_cancel()}
 				</button>
-			{:else}
+			{:else if !appointment.payment}
 				<button type="submit" name="status" value="booked" class="btn btn-secondary">
 					{m.appointment_reopen()}
 				</button>
+			{:else}
+				<p class="text-sm text-neutral-700">{m.appointment_reopen_paid()}</p>
 			{/if}
 		</form>
 	</section>
@@ -117,7 +189,7 @@
 				/>
 			{/key}
 		</section>
-	{:else}
+	{:else if !appointment.payment}
 		<p class="text-sm text-neutral-700">{m.appointment_locked()}</p>
 	{/if}
 </div>

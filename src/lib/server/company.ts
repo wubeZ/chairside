@@ -1,5 +1,5 @@
-import { and, asc, eq, ne } from 'drizzle-orm';
-import { company, location, membership, service } from '#lib/server/db/schema.ts';
+import { and, asc, eq, gt, ne } from 'drizzle-orm';
+import { appointment, company, location, membership, service } from '#lib/server/db/schema.ts';
 import { withTenant, withUser } from '#lib/server/db/tenant.ts';
 import { defaultOpeningHours, type OpeningHours } from '#lib/opening-hours.ts';
 
@@ -109,12 +109,18 @@ export async function updateLocation(
 	return rows.length > 0;
 }
 
-/** Returns false if this would leave the company with no active location. */
+export type DeactivateResult = 'ok' | 'last_active' | 'has_bookings';
+
+/**
+ * Refuses to leave the company with no active location, or to hide a location with upcoming
+ * appointments, whose calendar would become unreachable.
+ */
 export async function setLocationActive(
 	companyId: string,
 	locationId: string,
-	isActive: boolean
-): Promise<boolean> {
+	isActive: boolean,
+	now: Date = new Date()
+): Promise<DeactivateResult> {
 	return withTenant(companyId, async (tx) => {
 		if (!isActive) {
 			// Lock the company row so two simultaneous deactivations can't both pass this check.
@@ -124,10 +130,23 @@ export async function setLocationActive(
 				.from(location)
 				.where(and(eq(location.isActive, true), ne(location.id, locationId)))
 				.limit(1);
-			if (others.length === 0) return false;
+			if (others.length === 0) return 'last_active';
+
+			const upcoming = await tx
+				.select({ id: appointment.id })
+				.from(appointment)
+				.where(
+					and(
+						eq(appointment.locationId, locationId),
+						eq(appointment.status, 'booked'),
+						gt(appointment.startsAt, now)
+					)
+				)
+				.limit(1);
+			if (upcoming.length > 0) return 'has_bookings';
 		}
 
 		await tx.update(location).set({ isActive }).where(eq(location.id, locationId));
-		return true;
+		return 'ok';
 	});
 }

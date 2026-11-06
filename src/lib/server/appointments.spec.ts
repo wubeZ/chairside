@@ -3,7 +3,12 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { createClient, setClientArchived } from '#lib/server/clients.ts';
-import { createCompany, createLocation, listLocations } from '#lib/server/company.ts';
+import {
+	createCompany,
+	createLocation,
+	listLocations,
+	setLocationActive
+} from '#lib/server/company.ts';
 import { db } from '#lib/server/db/index.ts';
 import { appointment, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
@@ -21,15 +26,18 @@ import {
 	setStaffServices
 } from '#lib/server/staff.ts';
 import {
+	completeAppointment,
 	createAppointment,
 	getAppointment,
 	listClientAppointments,
+	removePayment,
 	setAppointmentStatus,
 	updateAppointment,
 	type BookingInput
 } from './appointments';
 
 const MONDAY = '2030-01-07';
+const PAID = { amountMinor: 4000, method: 'card' as const };
 const userIds: string[] = [];
 const companyIds: string[] = [];
 
@@ -311,7 +319,7 @@ describe('double booking', () => {
 		const setup = await createSetup();
 		const past = '2026-01-12';
 		const id = await book(setup, { date: past });
-		await setAppointmentStatus(setup.companyId, id, 'completed');
+		await completeAppointment(setup.companyId, id, PAID);
 
 		const result = await createAppointment(
 			setup.companyId,
@@ -429,7 +437,7 @@ describe('updateAppointment', () => {
 		const setup = await createSetup();
 		const id = await book(setup);
 		await setServiceActive(setup.companyId, setup.cut, false);
-		await setStaffActive(setup.companyId, setup.staffId, false);
+		await setStaffActive(setup.companyId, setup.staffId, false, new Date('2031-01-01T00:00:00Z'));
 		await setClientArchived(setup.companyId, setup.clientId, true);
 
 		const result = await updateAppointment(setup.companyId, id, setup.booking({ time: '11:00' }));
@@ -448,16 +456,65 @@ describe('updateAppointment', () => {
 	});
 });
 
-describe('setAppointmentStatus', () => {
+describe('setAppointmentStatus and completeAppointment', () => {
 	const NOW = new Date('2030-01-07T02:00:00Z');
 
 	it('won’t complete or no-show an appointment that hasn’t started', async () => {
 		const setup = await createSetup();
 		const id = await book(setup, { time: '12:00' });
 
-		expect(await setAppointmentStatus(setup.companyId, id, 'completed', NOW)).toBe('too_early');
+		expect(await completeAppointment(setup.companyId, id, PAID, NOW)).toBe('too_early');
 		expect(await setAppointmentStatus(setup.companyId, id, 'no_show', NOW)).toBe('too_early');
+		expect((await getAppointment(setup.companyId, id))?.payment).toBeNull();
 		expect(await setAppointmentStatus(setup.companyId, id, 'cancelled', NOW)).toBe('ok');
+	});
+
+	it('records the payment with the company’s currency when completing', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+
+		expect(
+			await completeAppointment(setup.companyId, id, { amountMinor: 3500, method: 'cash' }, NOW)
+		).toBe('ok');
+
+		const saved = await getAppointment(setup.companyId, id);
+		expect(saved?.status).toBe('completed');
+		expect(saved?.payment).toMatchObject({ amountMinor: 3500, method: 'cash', currency: 'USD' });
+	});
+
+	it('won’t record a second payment', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+		await completeAppointment(setup.companyId, id, PAID, NOW);
+
+		expect(await completeAppointment(setup.companyId, id, PAID, NOW)).toBe('not_allowed');
+	});
+
+	it('won’t take a payment on a cancelled appointment or a no-show', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+		await setAppointmentStatus(setup.companyId, id, 'no_show', NOW);
+
+		expect(await completeAppointment(setup.companyId, id, PAID, NOW)).toBe('not_allowed');
+	});
+
+	it('won’t reopen a paid appointment until the payment is removed', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+		await completeAppointment(setup.companyId, id, PAID, NOW);
+
+		expect(await setAppointmentStatus(setup.companyId, id, 'booked', NOW)).toBe('has_payment');
+		expect((await getAppointment(setup.companyId, id))?.status).toBe('completed');
+
+		await removePayment(setup.companyId, id);
+		const unpaid = await getAppointment(setup.companyId, id);
+		expect(unpaid?.status).toBe('completed');
+		expect(unpaid?.payment).toBeNull();
+
+		// Either correct the payment, or reopen.
+		expect(await completeAppointment(setup.companyId, id, PAID, NOW)).toBe('ok');
+		await removePayment(setup.companyId, id);
+		expect(await setAppointmentStatus(setup.companyId, id, 'booked', NOW)).toBe('ok');
 	});
 
 	it('moves only from booked, and back to booked', async () => {
@@ -465,7 +522,7 @@ describe('setAppointmentStatus', () => {
 		const id = await book(setup, { time: '10:00' });
 
 		expect(await setAppointmentStatus(setup.companyId, id, 'booked', NOW)).toBe('not_allowed');
-		expect(await setAppointmentStatus(setup.companyId, id, 'completed', NOW)).toBe('ok');
+		expect(await setAppointmentStatus(setup.companyId, id, 'no_show', NOW)).toBe('ok');
 		expect(await setAppointmentStatus(setup.companyId, id, 'cancelled', NOW)).toBe('not_allowed');
 		expect(await setAppointmentStatus(setup.companyId, id, 'booked', NOW)).toBe('ok');
 		expect(await setAppointmentStatus(setup.companyId, id, 'cancelled', NOW)).toBe('ok');
@@ -487,6 +544,47 @@ describe('setAppointmentStatus', () => {
 		expect(await setAppointmentStatus(setup.companyId, randomUUID(), 'cancelled')).toBe(
 			'not_found'
 		);
+		expect(await completeAppointment(setup.companyId, randomUUID(), PAID)).toBe('not_found');
+	});
+});
+
+describe('deactivating with upcoming appointments', () => {
+	const BEFORE = new Date('2030-01-01T00:00:00Z');
+	const AFTER = new Date('2030-02-01T00:00:00Z');
+
+	it('blocks a stylist until the appointment is cancelled or has passed', async () => {
+		const setup = await createSetup();
+		const id = await book(setup);
+
+		expect(await setStaffActive(setup.companyId, setup.staffId, false, BEFORE)).toBe(
+			'has_bookings'
+		);
+		expect(await setStaffActive(setup.companyId, setup.staffId, false, AFTER)).toBe('ok');
+		await setStaffActive(setup.companyId, setup.staffId, true, BEFORE);
+
+		await setAppointmentStatus(setup.companyId, id, 'cancelled');
+		expect(await setStaffActive(setup.companyId, setup.staffId, false, BEFORE)).toBe('ok');
+	});
+
+	it('blocks a location until the appointment is cancelled or has passed', async () => {
+		const setup = await createSetup();
+		await createLocation(setup.companyId, {
+			name: 'Other',
+			address: '',
+			phone: '',
+			timeZone: 'UTC',
+			openingHours: defaultOpeningHours()
+		});
+		const id = await book(setup);
+
+		expect(await setLocationActive(setup.companyId, setup.locationId, false, BEFORE)).toBe(
+			'has_bookings'
+		);
+		expect(await setLocationActive(setup.companyId, setup.locationId, false, AFTER)).toBe('ok');
+		await setLocationActive(setup.companyId, setup.locationId, true, BEFORE);
+
+		await setAppointmentStatus(setup.companyId, id, 'cancelled');
+		expect(await setLocationActive(setup.companyId, setup.locationId, false, BEFORE)).toBe('ok');
 	});
 });
 

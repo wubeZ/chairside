@@ -197,8 +197,13 @@ Each phase ends with a review from you and its own git commit.
 - Rescheduling uses the appointment form rather than drag and drop. An appointment's location can't change: cancel it and book at the other location.
 - Cancelled appointments and no-shows free the stylist's time. They're listed below the day view rather than on the grid.
 - Appointments can't be completed or marked a no-show before they start, but past dates can be booked, for entering history from paper.
-- Any status can be undone by reopening the appointment. Phase 5 will need to decide how this interacts with recorded payments.
+- A cancelled appointment or no-show can be reopened. A paid appointment can't: its payment must be removed first, so reports always match the appointments.
 - When clocks go forward, a time that doesn't exist is rejected. When clocks go back, a repeated time means its first occurrence.
 - The week view has one row per stylist and one column per day. The week runs Monday to Sunday everywhere.
 - Formula notes aren't linked to a specific appointment in v1. They carry their own date and stylist.
-- Deactivating a location or stylist doesn't touch their future appointments, which must be moved by hand.
+- A location or stylist with upcoming booked appointments can't be deactivated until those are moved or cancelled.
+- Each appointment has one payment: one amount and one method, with no split payments, tips or partial payments. The amount starts from the booked price and can be changed, including to zero.
+- Completing an appointment requires recording its payment. A payment can be removed to correct it, with no audit trail of who did so yet.
+- Revenue counts on the local date of the visit at its location, not the date the payment was recorded, so entering old paper records places them correctly.
+- Reports follow the location switcher, except the comparison by location, which always shows every location. Top services are valued at booked prices, not amounts paid.
+- A client counts as new in a period if they had no completed visit, at any location, before it began.

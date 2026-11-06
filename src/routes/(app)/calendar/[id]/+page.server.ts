@@ -1,16 +1,19 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import {
+	completeAppointment,
 	getAppointment,
+	removePayment,
 	setAppointmentStatus,
 	updateAppointment,
 	type AppointmentStatus
 } from '#lib/server/appointments.ts';
 import { bookingFailure, parseBookingForm } from '#lib/server/booking-form.ts';
+import { getCompany } from '#lib/server/company.ts';
 import { requireTenant } from '#lib/server/guards.ts';
 import { listServices } from '#lib/server/services.ts';
 import { listStaff } from '#lib/server/staff.ts';
 import { formatInstant, formatTime, toLocal } from '#lib/server/time.ts';
-import { uuidSchema } from '#lib/server/validation.ts';
+import { fieldErrors, formValues, paymentSchema, uuidSchema } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,7 +24,7 @@ function parseId(id: string): string {
 	return parsed.data;
 }
 
-const STATUSES: AppointmentStatus[] = ['booked', 'completed', 'cancelled', 'no_show'];
+const STATUSES: Exclude<AppointmentStatus, 'completed'>[] = ['booked', 'cancelled', 'no_show'];
 
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
 	const { companyId } = requireTenant(locals);
@@ -40,6 +43,9 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
 			...appointment,
 			clientName,
 			date: start.date,
+			paymentRecordedLabel: appointment.payment
+				? formatInstant(appointment.payment.recordedAt, company.locale, appointment.timeZone)
+				: null,
 			whenLabel: `${formatInstant(appointment.startsAt, company.locale, appointment.timeZone)} – ${formatTime(appointment.endsAt, company.locale, appointment.timeZone)}`
 		},
 		// Whatever is already on the appointment stays available, even if since deactivated.
@@ -94,7 +100,7 @@ export const actions: Actions = {
 		const { companyId } = requireTenant(locals);
 		const data = await request.formData();
 
-		const status = data.get('status') as AppointmentStatus;
+		const status = data.get('status') as Exclude<AppointmentStatus, 'completed'>;
 		if (!STATUSES.includes(status)) error(400);
 
 		const result = await setAppointmentStatus(companyId, parseId(params.id), status);
@@ -108,8 +114,46 @@ export const actions: Actions = {
 				return fail(400, { statusMessage: m.appointment_too_early() });
 			case 'conflict':
 				return fail(409, { statusMessage: m.appointment_conflict() });
+			case 'has_payment':
+				return fail(400, { statusMessage: m.appointment_reopen_paid() });
 			case 'not_allowed':
 				return fail(400, { statusMessage: m.appointment_invalid() });
 		}
+	},
+
+	complete: async ({ params, request, locals }) => {
+		const { companyId } = requireTenant(locals);
+		const id = parseId(params.id);
+		const data = await request.formData();
+		const { currency } = await getCompany(companyId);
+
+		const parsed = paymentSchema(currency).safeParse(Object.fromEntries(data));
+		if (!parsed.success) {
+			return fail(400, {
+				paymentErrors: fieldErrors(parsed.error),
+				paymentValues: formValues(data)
+			});
+		}
+
+		const result = await completeAppointment(companyId, id, {
+			amountMinor: parsed.data.amount,
+			method: parsed.data.method
+		});
+		switch (result) {
+			case 'ok':
+				return;
+			case 'not_found':
+				error(404);
+				break;
+			case 'too_early':
+				return fail(400, { statusMessage: m.appointment_too_early() });
+			case 'not_allowed':
+				return fail(400, { statusMessage: m.appointment_invalid() });
+		}
+	},
+
+	removePayment: async ({ params, locals }) => {
+		const { companyId } = requireTenant(locals);
+		await removePayment(companyId, parseId(params.id));
 	}
 };

@@ -1,0 +1,246 @@
+import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import {
+	appointment,
+	appointmentService,
+	client,
+	location,
+	payment,
+	service,
+	staff
+} from '#lib/server/db/schema.ts';
+import { withTenant } from '#lib/server/db/tenant.ts';
+import { addDays, weekDates } from '#lib/server/time.ts';
+
+export type ReportFilter = { from: string; to: string; locationId: string | null };
+
+/** The appointment's calendar date at its own location, so each branch uses its own "today". */
+const localDate = sql`(${appointment.startsAt} at time zone ${location.timeZone})::date`;
+
+const sumOf = (column: typeof payment.amountMinor | typeof appointmentService.priceMinor) =>
+	sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
+
+export async function getReport(companyId: string, filter: ReportFilter) {
+	const inPeriod = sql`${localDate} between ${filter.from}::date and ${filter.to}::date`;
+	const inScope = (...more: (SQL | undefined)[]) =>
+		and(
+			inPeriod,
+			filter.locationId ? eq(appointment.locationId, filter.locationId) : undefined,
+			...more
+		);
+	const isCompleted = eq(appointment.status, 'completed');
+
+	return withTenant(companyId, async (tx) => {
+		const statusRows = await tx
+			.select({ status: appointment.status, total: count() })
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(inScope())
+			.groupBy(appointment.status);
+
+		const revenueRows = await tx
+			.select({
+				date: sql<string>`${localDate}::text`,
+				amountMinor: sumOf(payment.amountMinor)
+			})
+			.from(payment)
+			.innerJoin(appointment, eq(appointment.id, payment.appointmentId))
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(inScope(isCompleted))
+			.groupBy(localDate);
+
+		// Ignores the location filter: comparing locations is the point of this table.
+		const locations = await tx
+			.select({ id: location.id, name: location.name, isActive: location.isActive })
+			.from(location)
+			.orderBy(location.name, location.id);
+		const locationRows = await tx
+			.select({
+				id: appointment.locationId,
+				completed: count(),
+				revenueMinor: sumOf(payment.amountMinor)
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.where(and(inPeriod, isCompleted))
+			.groupBy(appointment.locationId);
+
+		const byStylist = await tx
+			.select({
+				id: staff.id,
+				name: staff.name,
+				completed: count(),
+				revenueMinor: sumOf(payment.amountMinor)
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.where(inScope(isCompleted))
+			.groupBy(staff.id, staff.name)
+			.orderBy(desc(sumOf(payment.amountMinor)), staff.name);
+
+		const topServices = await tx
+			.select({
+				id: service.id,
+				name: service.name,
+				performed: count(),
+				valueMinor: sumOf(appointmentService.priceMinor)
+			})
+			.from(appointmentService)
+			.innerJoin(appointment, eq(appointment.id, appointmentService.appointmentId))
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(service, eq(service.id, appointmentService.serviceId))
+			.where(inScope(isCompleted))
+			.groupBy(service.id, service.name)
+			.orderBy(desc(count()), service.name)
+			.limit(10);
+
+		// New means no completed visit at any location before this period began.
+		const clients = await tx
+			.selectDistinct({
+				id: client.id,
+				isNew: sql<boolean>`not exists (
+					select 1 from appointment earlier
+					join location earlier_location on earlier_location.id = earlier.location_id
+					where earlier.client_id = ${client.id}
+						and earlier.status = 'completed'
+						and (earlier.starts_at at time zone earlier_location.time_zone)::date < ${filter.from}::date
+				)`
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(client, eq(client.id, appointment.clientId))
+			.where(inScope(isCompleted));
+
+		const statusCount = (status: string) =>
+			statusRows.find((row) => row.status === status)?.total ?? 0;
+		const revenueMinor = revenueRows.reduce((sum, row) => sum + row.amountMinor, 0);
+		const completed = statusCount('completed');
+
+		return {
+			totals: {
+				revenueMinor,
+				completed,
+				// Rounded only for display; it's never stored or added to anything.
+				averageMinor: completed > 0 ? Math.round(revenueMinor / completed) : 0,
+				booked: statusCount('booked'),
+				cancelled: statusCount('cancelled'),
+				noShows: statusCount('no_show'),
+				newClients: clients.filter((row) => row.isNew).length,
+				returningClients: clients.filter((row) => !row.isNew).length
+			},
+			revenueByDay: revenueRows,
+			byLocation: locations
+				.map(({ id, name, isActive }) => {
+					const row = locationRows.find((candidate) => candidate.id === id);
+					return {
+						id,
+						name,
+						isActive,
+						completed: row?.completed ?? 0,
+						revenueMinor: row?.revenueMinor ?? 0
+					};
+				})
+				.filter((row) => row.isActive || row.completed > 0),
+			byStylist,
+			topServices
+		};
+	});
+}
+
+export type Granularity = 'day' | 'week' | 'month';
+
+const DAILY_LIMIT = 45;
+const WEEKLY_LIMIT = 200;
+
+/**
+ * Revenue per period across the whole range, including periods with none, so the chart's
+ * spacing is honest. Longer ranges group by week or month to stay readable.
+ */
+export function revenueSeries(
+	byDay: { date: string; amountMinor: number }[],
+	from: string,
+	to: string
+) {
+	const days: string[] = [];
+	for (let date = from; date <= to; date = addDays(date, 1)) days.push(date);
+
+	const granularity: Granularity =
+		days.length <= DAILY_LIMIT ? 'day' : days.length <= WEEKLY_LIMIT ? 'week' : 'month';
+
+	const keyFor = (date: string) => {
+		if (granularity === 'day') return date;
+		if (granularity === 'week') return weekDates(date)[0] as string;
+		return `${date.slice(0, 7)}-01`;
+	};
+
+	const amounts = new Map(byDay.map((row) => [row.date, row.amountMinor]));
+	const buckets = new Map<string, number>();
+	for (const date of days) {
+		const key = keyFor(date);
+		buckets.set(key, (buckets.get(key) ?? 0) + (amounts.get(date) ?? 0));
+	}
+
+	return {
+		granularity,
+		points: [...buckets].map(([date, amountMinor]) => ({ date, amountMinor }))
+	};
+}
+
+/** Headlines and upcoming work for today, where "today" is local to each location. */
+export async function getDashboard(
+	companyId: string,
+	locationId: string | null,
+	now: Date = new Date()
+) {
+	const nowText = now.toISOString();
+	const isToday = sql`${localDate} = (${nowText}::timestamptz at time zone ${location.timeZone})::date`;
+	const where = and(isToday, locationId ? eq(appointment.locationId, locationId) : undefined);
+
+	return withTenant(companyId, async (tx) => {
+		const statusRows = await tx
+			.select({ status: appointment.status, total: count() })
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(where)
+			.groupBy(appointment.status);
+
+		const [revenue] = await tx
+			.select({ amountMinor: sumOf(payment.amountMinor) })
+			.from(payment)
+			.innerJoin(appointment, eq(appointment.id, payment.appointmentId))
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(where);
+
+		const next = await tx
+			.select({
+				id: appointment.id,
+				startsAt: appointment.startsAt,
+				timeZone: location.timeZone,
+				locationName: location.name,
+				staffName: staff.name,
+				clientFirstName: client.firstName,
+				clientLastName: client.lastName
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.innerJoin(client, eq(client.id, appointment.clientId))
+			.where(and(where, eq(appointment.status, 'booked')))
+			.orderBy(appointment.startsAt)
+			.limit(8);
+
+		const statusCount = (status: string) =>
+			statusRows.find((row) => row.status === status)?.total ?? 0;
+
+		return {
+			revenueMinor: revenue?.amountMinor ?? 0,
+			// Everything still expected or done; cancellations and no-shows aren't "today's work".
+			total: statusCount('booked') + statusCount('completed'),
+			stillToCome: statusCount('booked'),
+			completed: statusCount('completed'),
+			next
+		};
+	});
+}

@@ -4,7 +4,9 @@ import {
 	appointment,
 	appointmentService,
 	client,
+	company,
 	location,
+	payment,
 	service,
 	staff,
 	staffLocationHours,
@@ -256,16 +258,18 @@ export async function updateAppointment(
 	}
 }
 
-export type StatusResult = 'ok' | 'not_found' | 'not_allowed' | 'too_early' | 'conflict';
+export type StatusResult =
+	'ok' | 'not_found' | 'not_allowed' | 'too_early' | 'conflict' | 'has_payment';
 
 /**
- * booked -> completed, no_show or cancelled, and back to booked to undo a mistake. An
- * appointment can't be completed or marked a no-show before it starts.
+ * booked -> no_show or cancelled, and back to booked to undo a mistake. Completing goes through
+ * `completeAppointment`, because it records a payment. An appointment with a recorded payment
+ * can't be reopened until the payment is removed, so reports always match the appointments.
  */
 export async function setAppointmentStatus(
 	companyId: string,
 	appointmentId: string,
-	status: AppointmentStatus,
+	status: Exclude<AppointmentStatus, 'completed'>,
 	now: Date = new Date()
 ): Promise<StatusResult> {
 	try {
@@ -281,8 +285,14 @@ export async function setAppointmentStatus(
 				status === 'booked' ? current.status !== 'booked' : current.status === 'booked';
 			if (!allowed) return 'not_allowed';
 
-			if ((status === 'completed' || status === 'no_show') && current.startsAt > now) {
-				return 'too_early';
+			if (status === 'no_show' && current.startsAt > now) return 'too_early';
+
+			if (status === 'booked') {
+				const [paid] = await tx
+					.select({ id: payment.id })
+					.from(payment)
+					.where(eq(payment.appointmentId, appointmentId));
+				if (paid) return 'has_payment';
 			}
 
 			await tx.update(appointment).set({ status }).where(eq(appointment.id, appointmentId));
@@ -293,6 +303,60 @@ export async function setAppointmentStatus(
 		if (isOverlapError(error)) return 'conflict';
 		throw error;
 	}
+}
+
+export type PaymentMethod = 'cash' | 'card' | 'other';
+export type PaymentInput = { amountMinor: number; method: PaymentMethod };
+
+/**
+ * Completes a booked appointment and records its payment together. Also records a payment on an
+ * appointment that's already completed but has none, such as after a payment was removed.
+ */
+export async function completeAppointment(
+	companyId: string,
+	appointmentId: string,
+	input: PaymentInput,
+	now: Date = new Date()
+): Promise<'ok' | 'not_found' | 'not_allowed' | 'too_early'> {
+	return withTenant(companyId, async (tx) => {
+		const [current] = await tx
+			.select()
+			.from(appointment)
+			.where(eq(appointment.id, appointmentId))
+			.for('update');
+		if (!current) return 'not_found';
+		if (current.status !== 'booked' && current.status !== 'completed') return 'not_allowed';
+
+		if (current.status === 'booked' && current.startsAt > now) return 'too_early';
+
+		const [paid] = await tx
+			.select({ id: payment.id })
+			.from(payment)
+			.where(eq(payment.appointmentId, appointmentId));
+		if (paid) return 'not_allowed';
+
+		const [owner] = await tx.select({ currency: company.currency }).from(company);
+
+		await tx
+			.update(appointment)
+			.set({ status: 'completed' })
+			.where(eq(appointment.id, appointmentId));
+		await tx.insert(payment).values({
+			companyId,
+			appointmentId,
+			amountMinor: input.amountMinor,
+			currency: (owner as { currency: string }).currency,
+			method: input.method
+		});
+		return 'ok';
+	});
+}
+
+/** Removes a recorded payment so it can be corrected, or the appointment reopened. */
+export async function removePayment(companyId: string, appointmentId: string): Promise<void> {
+	await withTenant(companyId, (tx) =>
+		tx.delete(payment).where(eq(payment.appointmentId, appointmentId))
+	);
 }
 
 async function withLines<T extends { id: string }>(tx: Tx, rows: T[]) {
@@ -355,7 +419,13 @@ export async function getAppointment(companyId: string, appointmentId: string) {
 			.where(eq(appointment.id, appointmentId));
 
 		const [row] = await withLines(tx, rows);
-		return row ?? null;
+		if (!row) return null;
+
+		const [recorded] = await tx
+			.select()
+			.from(payment)
+			.where(eq(payment.appointmentId, appointmentId));
+		return { ...row, payment: recorded ?? null };
 	});
 }
 
@@ -419,11 +489,14 @@ export async function listClientAppointments(companyId: string, clientId: string
 				status: appointment.status,
 				staffName: staff.name,
 				locationName: location.name,
-				timeZone: location.timeZone
+				timeZone: location.timeZone,
+				paidMinor: payment.amountMinor,
+				paidMethod: payment.method
 			})
 			.from(appointment)
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.innerJoin(location, eq(location.id, appointment.locationId))
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
 			.where(eq(appointment.clientId, clientId))
 			.orderBy(desc(appointment.startsAt))
 			.limit(limit);

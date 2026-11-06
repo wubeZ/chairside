@@ -19,6 +19,12 @@
 		no_show: () => m.status_no_show()
 	};
 
+	const methodLabels = {
+		cash: () => m.payment_method_cash(),
+		card: () => m.payment_method_card(),
+		other: () => m.payment_method_other()
+	};
+
 	const client = $derived(data.client);
 	const name = $derived(`${client.firstName} ${client.lastName}`.trim());
 	const locale = $derived(data.company.locale);
@@ -104,8 +110,7 @@
 	{/if}
 
 	<section aria-labelledby="history-heading">
-		<h2 id="history-heading" class="section-title mb-1">{m.history_title()}</h2>
-		<p class="mb-3 text-sm text-neutral-600">{m.history_payments_soon()}</p>
+		<h2 id="history-heading" class="section-title mb-3">{m.history_title()}</h2>
 
 		{#if data.appointments.length === 0 && data.notes.length === 0}
 			<p class="text-sm text-neutral-700">{m.history_empty()}</p>
@@ -122,6 +127,7 @@
 							<th scope="col">{m.history_stylist()}</th>
 							<th scope="col">{m.history_services()}</th>
 							<th scope="col">{m.history_price()}</th>
+							<th scope="col">{m.history_paid()}</th>
 							<th scope="col">{m.appointment_status()}</th>
 						</tr>
 					</thead>
@@ -137,6 +143,12 @@
 								<td>{appointment.staffName}</td>
 								<td>{appointment.serviceNames}</td>
 								<td>{formatMoney(appointment.totalMinor, data.company.currency, locale)}</td>
+								<td>
+									{#if appointment.paidMinor !== null && appointment.paidMethod}
+										{formatMoney(appointment.paidMinor, data.company.currency, locale)}
+										({methodLabels[appointment.paidMethod]()})
+									{/if}
+								</td>
 								<td>{statusLabels[appointment.status]?.()}</td>
 							</tr>
 						{/each}

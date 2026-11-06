@@ -43,6 +43,13 @@
       "when": 1793998456543,
       "tag": "0005_no_double_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793999907570,
+      "tag": "0006_payments",
+      "breakpoints": true
     }
   ]
 }

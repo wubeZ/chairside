@@ -151,6 +151,20 @@ export function bookingFields(data: FormData) {
 	return { ...Object.fromEntries(data), serviceIds: data.getAll('serviceId') };
 }
 
+export function paymentSchema(currencyCode: string) {
+	return z.object({
+		amount: z.string({ error: () => m.error_price() }).transform((value, ctx) => {
+			const minor = parseMoney(value, currencyCode);
+			if (minor === null) {
+				ctx.addIssue({ code: 'custom', message: m.error_price() });
+				return z.NEVER;
+			}
+			return minor;
+		}),
+		method: z.enum(['cash', 'card', 'other'], { error: () => m.error_payment_method() })
+	});
+}
+
 export type FieldErrors = Record<string, string>;
 
 /** Flattens a Zod error to the first message for each field. */

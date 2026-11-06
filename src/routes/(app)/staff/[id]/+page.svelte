@@ -234,6 +234,7 @@
 		</form>
 	</section>
 
+	<FormMessage kind="error" message={form?.section === 'status' ? form.statusError : undefined} />
 	<form
 		method="POST"
 		action="?/setActive"
