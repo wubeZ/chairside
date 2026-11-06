@@ -1,0 +1,514 @@
+import { randomUUID } from 'node:crypto';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { defaultOpeningHours } from '#lib/opening-hours.ts';
+import { createClient, setClientArchived } from '#lib/server/clients.ts';
+import { createCompany, createLocation, listLocations } from '#lib/server/company.ts';
+import { db } from '#lib/server/db/index.ts';
+import { appointment, company, user } from '#lib/server/db/schema.ts';
+import { withTenant } from '#lib/server/db/tenant.ts';
+import {
+	createService,
+	listServices,
+	setServiceActive,
+	updateService
+} from '#lib/server/services.ts';
+import {
+	addStaffToLocation,
+	addTimeOff,
+	createStaff,
+	setStaffActive,
+	setStaffServices
+} from '#lib/server/staff.ts';
+import {
+	createAppointment,
+	getAppointment,
+	listClientAppointments,
+	setAppointmentStatus,
+	updateAppointment,
+	type BookingInput
+} from './appointments';
+
+const MONDAY = '2030-01-07';
+const userIds: string[] = [];
+const companyIds: string[] = [];
+
+type Setup = Awaited<ReturnType<typeof createSetup>>;
+
+async function createSetup(timeZone = 'Asia/Tokyo') {
+	const ownerId = randomUUID();
+	await db.insert(user).values({ id: ownerId, name: 'O', email: `${ownerId}@example.test` });
+	userIds.push(ownerId);
+
+	const companyId = await createCompany(ownerId, {
+		name: 'Salon',
+		currency: 'USD',
+		locale: 'en-US',
+		locationName: 'Main',
+		timeZone
+	});
+	companyIds.push(companyId);
+
+	const [place] = await listLocations(companyId);
+	const locationId = place!.id;
+
+	await createService(companyId, {
+		name: 'Cut',
+		category: 'Cuts',
+		priceMinor: 4000,
+		durationMinutes: 30
+	});
+	await createService(companyId, {
+		name: 'Colour',
+		category: 'Colour',
+		priceMinor: 9000,
+		durationMinutes: 60
+	});
+	const services = await listServices(companyId);
+	const cut = services.find((row) => row.name === 'Cut')!.id;
+	const colour = services.find((row) => row.name === 'Colour')!.id;
+
+	const profile = { title: '', email: '', phone: '' };
+	const staffId = await createStaff(companyId, { name: 'Sam', ...profile });
+	await addStaffToLocation(companyId, staffId, locationId);
+	await setStaffServices(companyId, staffId, [cut, colour]);
+
+	const clientId = await createClient(companyId, {
+		firstName: 'Jane',
+		lastName: 'Doe',
+		email: '',
+		phone: '',
+		preferences: '',
+		allergies: ''
+	});
+
+	const booking = (overrides: Partial<BookingInput> = {}): BookingInput => ({
+		client: { id: clientId },
+		staffId,
+		serviceIds: [cut],
+		date: MONDAY,
+		time: '10:00',
+		notes: '',
+		confirmed: false,
+		...overrides
+	});
+
+	return { companyId, locationId, staffId, clientId, cut, colour, booking };
+}
+
+async function book(setup: Setup, overrides: Partial<BookingInput> = {}) {
+	const result = await createAppointment(
+		setup.companyId,
+		setup.locationId,
+		setup.booking(overrides)
+	);
+	if (result.status !== 'saved') throw new Error(`Booking failed: ${result.status}`);
+	return result.id;
+}
+
+afterAll(async () => {
+	for (const id of companyIds) {
+		await withTenant(id, (tx) => tx.delete(company).where(eq(company.id, id)));
+	}
+	await db.delete(user).where(inArray(user.id, userIds));
+});
+
+describe('createAppointment', () => {
+	let setup: Setup;
+
+	beforeAll(async () => {
+		setup = await createSetup();
+	});
+
+	it('stores the location’s local time as UTC, ending after the total duration', async () => {
+		const id = await book(setup, { serviceIds: [setup.cut, setup.colour], time: '09:00' });
+
+		const saved = await getAppointment(setup.companyId, id);
+		expect(saved?.startsAt.toISOString()).toBe('2030-01-07T00:00:00.000Z');
+		expect(saved?.endsAt.toISOString()).toBe('2030-01-07T01:30:00.000Z');
+		expect(saved?.status).toBe('booked');
+		expect(saved?.totalMinor).toBe(13000);
+	});
+
+	it('rejects a time skipped by daylight saving', async () => {
+		const newYork = await createSetup('America/New_York');
+
+		const result = await createAppointment(
+			newYork.companyId,
+			newYork.locationId,
+			newYork.booking({ date: '2030-03-10', time: '02:30', confirmed: true })
+		);
+
+		expect(result.status).toBe('time_gap');
+	});
+
+	it('keeps the same local time either side of a daylight saving change', async () => {
+		const paris = await createSetup('Europe/Paris');
+		const before = await book(paris, { date: '2030-03-30', time: '10:00', confirmed: true });
+		const after = await book(paris, { date: '2030-04-01', time: '10:00' });
+
+		const utc = async (id: string) =>
+			(await getAppointment(paris.companyId, id))?.startsAt.toISOString();
+		expect(await utc(before)).toBe('2030-03-30T09:00:00.000Z');
+		expect(await utc(after)).toBe('2030-04-01T08:00:00.000Z');
+	});
+
+	it('can create a new client as part of the booking, or neither', async () => {
+		const own = await createSetup();
+		const newClient = { firstName: 'Walk', lastName: 'In', phone: '555 0100' };
+
+		const id = await book(own, { client: newClient });
+		expect((await getAppointment(own.companyId, id))?.clientFirstName).toBe('Walk');
+
+		// A blocked booking must not leave a stray client behind.
+		const blocked = await createAppointment(
+			own.companyId,
+			own.locationId,
+			own.booking({ client: { ...newClient, firstName: 'Stray' } })
+		);
+		expect(blocked.status).toBe('conflict');
+		const names = await withTenant(own.companyId, (tx) =>
+			tx.execute<{ first_name: string }>(sql`select first_name from client`)
+		);
+		expect(names.map((row) => row.first_name)).not.toContain('Stray');
+	});
+
+	it('refuses inactive or unknown stylists, services and locations, and archived clients', async () => {
+		const own = await createSetup();
+		const attempt = (overrides: Partial<BookingInput>) =>
+			createAppointment(own.companyId, own.locationId, own.booking(overrides));
+
+		expect((await attempt({ serviceIds: [randomUUID()] })).status).toBe('invalid');
+		expect((await attempt({ staffId: randomUUID() })).status).toBe('invalid');
+		expect((await attempt({ client: { id: randomUUID() } })).status).toBe('invalid');
+
+		await setServiceActive(own.companyId, own.cut, false);
+		expect((await attempt({})).status).toBe('invalid');
+		await setServiceActive(own.companyId, own.cut, true);
+
+		await setClientArchived(own.companyId, own.clientId, true);
+		expect((await attempt({})).status).toBe('invalid');
+		await setClientArchived(own.companyId, own.clientId, false);
+
+		await setStaffActive(own.companyId, own.staffId, false);
+		expect((await attempt({})).status).toBe('invalid');
+	});
+});
+
+describe('double booking', () => {
+	it('allows back-to-back appointments, but not overlapping ones', async () => {
+		const setup = await createSetup();
+		await book(setup, { time: '10:00' });
+
+		const attempt = (time: string) =>
+			createAppointment(setup.companyId, setup.locationId, setup.booking({ time }));
+
+		expect((await attempt('10:00')).status).toBe('conflict');
+		expect((await attempt('10:15')).status).toBe('conflict');
+		expect((await attempt('09:45')).status).toBe('conflict');
+		expect((await attempt('09:30')).status).toBe('saved');
+		expect((await attempt('10:30')).status).toBe('saved');
+	});
+
+	it('lets only one of many simultaneous requests win', async () => {
+		const setup = await createSetup();
+
+		const results = await Promise.all(
+			Array.from({ length: 20 }, () =>
+				createAppointment(setup.companyId, setup.locationId, setup.booking())
+			)
+		);
+
+		const statuses = results.map((result) => result.status);
+		expect(statuses.filter((status) => status === 'saved')).toHaveLength(1);
+		expect(statuses.filter((status) => status === 'conflict')).toHaveLength(19);
+	});
+
+	it('applies across the stylist’s locations, even in different time zones', async () => {
+		const setup = await createSetup('Asia/Tokyo');
+		await createLocation(setup.companyId, {
+			name: 'Seoul',
+			address: '',
+			phone: '',
+			timeZone: 'UTC',
+			openingHours: defaultOpeningHours()
+		});
+		const second = (await listLocations(setup.companyId)).find((row) => row.name === 'Seoul')!.id;
+		await addStaffToLocation(setup.companyId, setup.staffId, second);
+
+		// 10:00 in Tokyo is 01:00 UTC, so they overlap despite different local times.
+		await book(setup, { time: '10:00' });
+
+		const clash = await createAppointment(
+			setup.companyId,
+			second,
+			setup.booking({ time: '01:00', confirmed: true })
+		);
+		const free = await createAppointment(
+			setup.companyId,
+			second,
+			setup.booking({ time: '10:00', confirmed: true })
+		);
+
+		expect(clash.status).toBe('conflict');
+		expect(free.status).toBe('saved');
+	});
+
+	it('is enforced by the database itself, not just by the app', async () => {
+		const setup = await createSetup();
+		const id = await book(setup);
+		const saved = await getAppointment(setup.companyId, id);
+
+		await expect(
+			withTenant(setup.companyId, (tx) =>
+				tx.insert(appointment).values({
+					companyId: setup.companyId,
+					locationId: setup.locationId,
+					clientId: setup.clientId,
+					staffId: setup.staffId,
+					startsAt: saved!.startsAt,
+					endsAt: saved!.endsAt
+				})
+			)
+		).rejects.toMatchObject({ cause: { code: '23P01' } });
+	});
+
+	it('does not block other stylists', async () => {
+		const setup = await createSetup();
+		const other = await createStaff(setup.companyId, {
+			name: 'Alex',
+			title: '',
+			email: '',
+			phone: ''
+		});
+		await book(setup);
+
+		const result = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ staffId: other, confirmed: true })
+		);
+
+		expect(result.status).toBe('saved');
+	});
+
+	it.each(['cancelled', 'no_show'] as const)('frees the slot when %s', async (status) => {
+		const setup = await createSetup();
+		const past = '2026-01-12';
+		const id = await book(setup, { date: past });
+		await setAppointmentStatus(setup.companyId, id, status);
+
+		const result = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ date: past })
+		);
+
+		expect(result.status).toBe('saved');
+	});
+
+	it('keeps the slot taken once completed', async () => {
+		const setup = await createSetup();
+		const past = '2026-01-12';
+		const id = await book(setup, { date: past });
+		await setAppointmentStatus(setup.companyId, id, 'completed');
+
+		const result = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ date: past })
+		);
+
+		expect(result.status).toBe('conflict');
+	});
+});
+
+describe('warnings', () => {
+	it('warns about each problem, and books once confirmed', async () => {
+		const setup = await createSetup();
+		await addTimeOff(setup.companyId, setup.staffId, {
+			startDate: MONDAY,
+			endDate: MONDAY,
+			note: ''
+		});
+
+		const warned = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ time: '20:00' })
+		);
+		expect(warned).toEqual({
+			status: 'warnings',
+			warnings: ['time_off', 'outside_staff_hours', 'outside_opening']
+		});
+		expect(await listClientAppointments(setup.companyId, setup.clientId)).toEqual([]);
+
+		const confirmed = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ time: '20:00', confirmed: true })
+		);
+		expect(confirmed.status).toBe('saved');
+	});
+
+	it('checks for clashes first, since confirming can’t override one', async () => {
+		const setup = await createSetup();
+		await book(setup, { time: '20:00', confirmed: true });
+
+		const result = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ time: '20:00' })
+		);
+
+		expect(result.status).toBe('conflict');
+	});
+
+	it('warns about services the stylist doesn’t perform', async () => {
+		const setup = await createSetup();
+		await setStaffServices(setup.companyId, setup.staffId, [setup.colour]);
+
+		const result = await createAppointment(setup.companyId, setup.locationId, setup.booking());
+
+		expect(result).toEqual({ status: 'warnings', warnings: ['service_not_performed'] });
+	});
+});
+
+describe('updateAppointment', () => {
+	it('reschedules, without clashing with itself', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00', serviceIds: [setup.colour] });
+
+		// Overlaps its own old time, which is fine.
+		const moved = await updateAppointment(
+			setup.companyId,
+			id,
+			setup.booking({ time: '10:30', serviceIds: [setup.colour] })
+		);
+		expect(moved.status).toBe('saved');
+
+		const saved = await getAppointment(setup.companyId, id);
+		expect(saved?.startsAt.toISOString()).toBe('2030-01-07T01:30:00.000Z');
+	});
+
+	it('refuses to move onto another appointment', async () => {
+		const setup = await createSetup();
+		await book(setup, { time: '10:00' });
+		const id = await book(setup, { time: '12:00' });
+
+		const result = await updateAppointment(setup.companyId, id, setup.booking({ time: '10:00' }));
+
+		expect(result.status).toBe('conflict');
+		expect((await getAppointment(setup.companyId, id))?.startsAt.toISOString()).toBe(
+			'2030-01-07T03:00:00.000Z'
+		);
+	});
+
+	it('keeps captured prices for existing services, and uses current ones for new services', async () => {
+		const setup = await createSetup();
+		const id = await book(setup);
+		const change = { category: 'x', durationMinutes: 120 };
+		await updateService(setup.companyId, setup.cut, { name: 'Cut', priceMinor: 9999, ...change });
+
+		const unchanged = await getAppointment(setup.companyId, id);
+		expect(unchanged?.totalMinor).toBe(4000);
+		expect(unchanged?.endsAt.getTime()).toBe(unchanged!.startsAt.getTime() + 30 * 60_000);
+
+		await updateAppointment(
+			setup.companyId,
+			id,
+			setup.booking({ serviceIds: [setup.cut, setup.colour] })
+		);
+
+		const updated = await getAppointment(setup.companyId, id);
+		expect(updated?.totalMinor).toBe(4000 + 9000);
+		expect(updated?.endsAt.getTime()).toBe(updated!.startsAt.getTime() + 90 * 60_000);
+	});
+
+	it('lets existing appointments keep things deactivated since booking', async () => {
+		const setup = await createSetup();
+		const id = await book(setup);
+		await setServiceActive(setup.companyId, setup.cut, false);
+		await setStaffActive(setup.companyId, setup.staffId, false);
+		await setClientArchived(setup.companyId, setup.clientId, true);
+
+		const result = await updateAppointment(setup.companyId, id, setup.booking({ time: '11:00' }));
+
+		expect(result.status).toBe('saved');
+	});
+
+	it('only changes appointments that are still booked', async () => {
+		const setup = await createSetup();
+		const id = await book(setup);
+		await setAppointmentStatus(setup.companyId, id, 'cancelled');
+
+		const result = await updateAppointment(setup.companyId, id, setup.booking({ time: '11:00' }));
+
+		expect(result.status).toBe('invalid');
+	});
+});
+
+describe('setAppointmentStatus', () => {
+	const NOW = new Date('2030-01-07T02:00:00Z');
+
+	it('won’t complete or no-show an appointment that hasn’t started', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '12:00' });
+
+		expect(await setAppointmentStatus(setup.companyId, id, 'completed', NOW)).toBe('too_early');
+		expect(await setAppointmentStatus(setup.companyId, id, 'no_show', NOW)).toBe('too_early');
+		expect(await setAppointmentStatus(setup.companyId, id, 'cancelled', NOW)).toBe('ok');
+	});
+
+	it('moves only from booked, and back to booked', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+
+		expect(await setAppointmentStatus(setup.companyId, id, 'booked', NOW)).toBe('not_allowed');
+		expect(await setAppointmentStatus(setup.companyId, id, 'completed', NOW)).toBe('ok');
+		expect(await setAppointmentStatus(setup.companyId, id, 'cancelled', NOW)).toBe('not_allowed');
+		expect(await setAppointmentStatus(setup.companyId, id, 'booked', NOW)).toBe('ok');
+		expect(await setAppointmentStatus(setup.companyId, id, 'cancelled', NOW)).toBe('ok');
+	});
+
+	it('won’t reopen an appointment whose slot has since been taken', async () => {
+		const setup = await createSetup();
+		const id = await book(setup);
+		await setAppointmentStatus(setup.companyId, id, 'cancelled');
+		await book(setup);
+
+		expect(await setAppointmentStatus(setup.companyId, id, 'booked')).toBe('conflict');
+		expect((await getAppointment(setup.companyId, id))?.status).toBe('cancelled');
+	});
+
+	it('reports unknown appointments', async () => {
+		const setup = await createSetup();
+
+		expect(await setAppointmentStatus(setup.companyId, randomUUID(), 'cancelled')).toBe(
+			'not_found'
+		);
+	});
+});
+
+describe('listClientAppointments', () => {
+	it('returns all of a client’s appointments, newest first, across locations', async () => {
+		const setup = await createSetup();
+		await createLocation(setup.companyId, {
+			name: 'Second',
+			address: '',
+			phone: '',
+			timeZone: 'Asia/Tokyo',
+			openingHours: defaultOpeningHours()
+		});
+		const second = (await listLocations(setup.companyId)).find((row) => row.name === 'Second')!.id;
+		await addStaffToLocation(setup.companyId, setup.staffId, second);
+
+		await book(setup, { date: '2030-01-07' });
+		await createAppointment(setup.companyId, second, setup.booking({ date: '2030-01-08' }));
+
+		const rows = await listClientAppointments(setup.companyId, setup.clientId);
+
+		expect(rows.map((row) => row.locationName)).toEqual(['Second', 'Main']);
+		expect(rows[0]).toMatchObject({ staffName: 'Sam', totalMinor: 4000, status: 'booked' });
+	});
+});

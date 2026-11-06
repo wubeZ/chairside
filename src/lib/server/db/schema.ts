@@ -317,3 +317,80 @@ export const formulaNote = pgTable(
 		tenantPolicy('formula_note')
 	]
 );
+
+export const appointmentStatus = pgEnum('appointment_status', [
+	'booked',
+	'completed',
+	'cancelled',
+	'no_show'
+]);
+
+/**
+ * A database exclusion constraint, added by hand in a migration because Drizzle can't express
+ * it, stops a stylist having two booked or completed appointments that overlap at any location.
+ * The foreign keys cascade only for deleting a whole company or client: locations, staff and
+ * services are deactivated rather than deleted.
+ */
+export const appointment = pgTable(
+	'appointment',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id').notNull(),
+		locationId: uuid('location_id').notNull(),
+		clientId: uuid('client_id').notNull(),
+		staffId: uuid('staff_id').notNull(),
+		startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+		endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+		status: appointmentStatus('status').notNull().default('booked'),
+		notes: text('notes').notNull().default(''),
+		...timestamps
+	},
+	(t) => [
+		unique('appointment_company_id_key').on(t.companyId, t.id),
+		foreignKey({
+			name: 'appointment_location_fk',
+			columns: [t.companyId, t.locationId],
+			foreignColumns: [location.companyId, location.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'appointment_client_fk',
+			columns: [t.companyId, t.clientId],
+			foreignColumns: [client.companyId, client.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'appointment_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+		}).onDelete('cascade'),
+		index('appointment_location_start_idx').on(t.locationId, t.startsAt),
+		index('appointment_client_start_idx').on(t.clientId, t.startsAt),
+		check('appointment_ends_after_start', sql`ends_at > starts_at`),
+		tenantPolicy('appointment')
+	]
+);
+
+/** Price and duration are captured at booking, so later menu changes don't rewrite history. */
+export const appointmentService = pgTable(
+	'appointment_service',
+	{
+		companyId: uuid('company_id').notNull(),
+		appointmentId: uuid('appointment_id').notNull(),
+		serviceId: uuid('service_id').notNull(),
+		priceMinor: integer('price_minor').notNull(),
+		durationMinutes: integer('duration_minutes').notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.appointmentId, t.serviceId] }),
+		foreignKey({
+			name: 'appointment_service_appointment_fk',
+			columns: [t.companyId, t.appointmentId],
+			foreignColumns: [appointment.companyId, appointment.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'appointment_service_service_fk',
+			columns: [t.companyId, t.serviceId],
+			foreignColumns: [service.companyId, service.id]
+		}).onDelete('cascade'),
+		tenantPolicy('appointment_service')
+	]
+);

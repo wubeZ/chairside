@@ -1,0 +1,432 @@
+import { and, desc, eq, gt, inArray, lt, ne } from 'drizzle-orm';
+import { bookingWarnings, type BookingWarning } from '#lib/server/availability.ts';
+import {
+	appointment,
+	appointmentService,
+	client,
+	location,
+	service,
+	staff,
+	staffLocationHours,
+	staffService,
+	staffTimeOff
+} from '#lib/server/db/schema.ts';
+import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
+import { dayOfWeek, localToUtc, toLocal } from '#lib/server/time.ts';
+
+export type AppointmentStatus = 'booked' | 'completed' | 'cancelled' | 'no_show';
+
+export type BookingInput = {
+	client: { id: string } | { firstName: string; lastName: string; phone: string };
+	staffId: string;
+	serviceIds: string[];
+	date: string;
+	time: string;
+	notes: string;
+	/** The person booking has seen the warnings and wants to go ahead. */
+	confirmed: boolean;
+};
+
+export type BookingResult =
+	| { status: 'saved'; id: string; date: string }
+	| { status: 'warnings'; warnings: BookingWarning[] }
+	| { status: 'conflict' }
+	| { status: 'time_gap' }
+	| { status: 'invalid' };
+
+/** Statuses that occupy the stylist's time. Must match the exclusion constraint's condition. */
+const BLOCKING: AppointmentStatus[] = ['booked', 'completed'];
+
+const MS_PER_MINUTE = 60_000;
+
+/** Postgres error 23P01: the exclusion constraint rejected an overlapping appointment. */
+function isOverlapError(error: unknown): boolean {
+	return (error as { cause?: { code?: unknown } })?.cause?.code === '23P01';
+}
+
+async function hasOverlap(
+	tx: Tx,
+	staffId: string,
+	startsAt: Date,
+	endsAt: Date,
+	excludeId?: string
+): Promise<boolean> {
+	const rows = await tx
+		.select({ id: appointment.id })
+		.from(appointment)
+		.where(
+			and(
+				eq(appointment.staffId, staffId),
+				inArray(appointment.status, BLOCKING),
+				lt(appointment.startsAt, endsAt),
+				gt(appointment.endsAt, startsAt),
+				excludeId ? ne(appointment.id, excludeId) : undefined
+			)
+		)
+		.limit(1);
+	return rows.length > 0;
+}
+
+type Existing = {
+	id: string;
+	staffId: string;
+	clientId: string;
+	captured: { serviceId: string; priceMinor: number; durationMinutes: number }[];
+};
+
+/**
+ * Checks a booking against everything except the database's own overlap protection, and
+ * returns what to save. When editing, `existing` lets things that have since been deactivated
+ * stay on the appointment, and keeps the prices and durations captured when it was booked.
+ */
+async function planBooking(tx: Tx, locationId: string, input: BookingInput, existing?: Existing) {
+	const [place] = await tx.select().from(location).where(eq(location.id, locationId));
+	if (!place || (!existing && !place.isActive)) return { status: 'invalid' as const };
+
+	const [stylist] = await tx.select().from(staff).where(eq(staff.id, input.staffId));
+	if (!stylist || (!stylist.isActive && existing?.staffId !== stylist.id)) {
+		return { status: 'invalid' as const };
+	}
+
+	if ('id' in input.client) {
+		const [person] = await tx.select().from(client).where(eq(client.id, input.client.id));
+		if (!person || (person.archivedAt && existing?.clientId !== person.id)) {
+			return { status: 'invalid' as const };
+		}
+	}
+
+	const serviceIds = [...new Set(input.serviceIds)];
+	const menu = await tx.select().from(service).where(inArray(service.id, serviceIds));
+	if (menu.length !== serviceIds.length) return { status: 'invalid' as const };
+
+	const lines = [];
+	for (const item of menu) {
+		const captured = existing?.captured.find((line) => line.serviceId === item.id);
+		if (!captured && !item.isActive) return { status: 'invalid' as const };
+		lines.push({
+			serviceId: item.id,
+			priceMinor: captured?.priceMinor ?? item.priceMinor,
+			durationMinutes: captured?.durationMinutes ?? item.durationMinutes
+		});
+	}
+
+	const startsAt = localToUtc(input.date, input.time, place.timeZone);
+	if (!startsAt) return { status: 'time_gap' as const };
+
+	const minutes = lines.reduce((total, line) => total + line.durationMinutes, 0);
+	const endsAt = new Date(startsAt.getTime() + minutes * MS_PER_MINUTE);
+
+	if (await hasOverlap(tx, stylist.id, startsAt, endsAt, existing?.id)) {
+		return { status: 'conflict' as const };
+	}
+
+	if (!input.confirmed) {
+		const [[assignment], timeOff, skills] = await Promise.all([
+			tx
+				.select({ hours: staffLocationHours.hours })
+				.from(staffLocationHours)
+				.where(
+					and(
+						eq(staffLocationHours.staffId, stylist.id),
+						eq(staffLocationHours.locationId, place.id)
+					)
+				),
+			tx.select().from(staffTimeOff).where(eq(staffTimeOff.staffId, stylist.id)),
+			tx
+				.select({ serviceId: staffService.serviceId })
+				.from(staffService)
+				.where(eq(staffService.staffId, stylist.id))
+		]);
+
+		const warnings = bookingWarnings({
+			start: toLocal(startsAt, place.timeZone),
+			end: toLocal(endsAt, place.timeZone),
+			day: dayOfWeek(input.date),
+			locationHours: place.openingHours,
+			staffHours: assignment?.hours ?? null,
+			timeOff,
+			serviceIds,
+			performedServiceIds: skills.map((row) => row.serviceId)
+		});
+		if (warnings.length > 0) return { status: 'warnings' as const, warnings };
+	}
+
+	return { status: 'ok' as const, startsAt, endsAt, lines };
+}
+
+async function resolveClientId(tx: Tx, companyId: string, input: BookingInput): Promise<string> {
+	if ('id' in input.client) return input.client.id;
+
+	const [created] = await tx
+		.insert(client)
+		.values({ companyId, ...input.client })
+		.returning({ id: client.id });
+	return (created as { id: string }).id;
+}
+
+/** Books an appointment. Simultaneous requests for the same slot can't both succeed. */
+export async function createAppointment(
+	companyId: string,
+	locationId: string,
+	input: BookingInput
+): Promise<BookingResult> {
+	try {
+		return await withTenant(companyId, async (tx) => {
+			const plan = await planBooking(tx, locationId, input);
+			if (plan.status !== 'ok') return plan;
+
+			const clientId = await resolveClientId(tx, companyId, input);
+			const [created] = await tx
+				.insert(appointment)
+				.values({
+					companyId,
+					locationId,
+					clientId,
+					staffId: input.staffId,
+					startsAt: plan.startsAt,
+					endsAt: plan.endsAt,
+					notes: input.notes
+				})
+				.returning({ id: appointment.id });
+			const id = (created as { id: string }).id;
+
+			await tx
+				.insert(appointmentService)
+				.values(plan.lines.map((line) => ({ companyId, appointmentId: id, ...line })));
+
+			return { status: 'saved' as const, id, date: input.date };
+		});
+	} catch (error) {
+		if (isOverlapError(error)) return { status: 'conflict' };
+		throw error;
+	}
+}
+
+/** Changes or reschedules a booked appointment. Its location can't change. */
+export async function updateAppointment(
+	companyId: string,
+	appointmentId: string,
+	input: BookingInput
+): Promise<BookingResult> {
+	try {
+		return await withTenant(companyId, async (tx) => {
+			const [current] = await tx
+				.select()
+				.from(appointment)
+				.where(eq(appointment.id, appointmentId))
+				.for('update');
+			if (!current || current.status !== 'booked') return { status: 'invalid' as const };
+
+			const captured = await tx
+				.select()
+				.from(appointmentService)
+				.where(eq(appointmentService.appointmentId, appointmentId));
+
+			const plan = await planBooking(tx, current.locationId, input, {
+				id: current.id,
+				staffId: current.staffId,
+				clientId: current.clientId,
+				captured
+			});
+			if (plan.status !== 'ok') return plan;
+
+			await tx
+				.update(appointment)
+				.set({
+					clientId: await resolveClientId(tx, companyId, input),
+					staffId: input.staffId,
+					startsAt: plan.startsAt,
+					endsAt: plan.endsAt,
+					notes: input.notes
+				})
+				.where(eq(appointment.id, appointmentId));
+
+			await tx
+				.delete(appointmentService)
+				.where(eq(appointmentService.appointmentId, appointmentId));
+			await tx
+				.insert(appointmentService)
+				.values(plan.lines.map((line) => ({ companyId, appointmentId, ...line })));
+
+			return { status: 'saved' as const, id: appointmentId, date: input.date };
+		});
+	} catch (error) {
+		if (isOverlapError(error)) return { status: 'conflict' };
+		throw error;
+	}
+}
+
+export type StatusResult = 'ok' | 'not_found' | 'not_allowed' | 'too_early' | 'conflict';
+
+/**
+ * booked -> completed, no_show or cancelled, and back to booked to undo a mistake. An
+ * appointment can't be completed or marked a no-show before it starts.
+ */
+export async function setAppointmentStatus(
+	companyId: string,
+	appointmentId: string,
+	status: AppointmentStatus,
+	now: Date = new Date()
+): Promise<StatusResult> {
+	try {
+		return await withTenant(companyId, async (tx) => {
+			const [current] = await tx
+				.select()
+				.from(appointment)
+				.where(eq(appointment.id, appointmentId))
+				.for('update');
+			if (!current) return 'not_found';
+
+			const allowed =
+				status === 'booked' ? current.status !== 'booked' : current.status === 'booked';
+			if (!allowed) return 'not_allowed';
+
+			if ((status === 'completed' || status === 'no_show') && current.startsAt > now) {
+				return 'too_early';
+			}
+
+			await tx.update(appointment).set({ status }).where(eq(appointment.id, appointmentId));
+			return 'ok';
+		});
+	} catch (error) {
+		// Reopening can clash with a booking made after this one was cancelled.
+		if (isOverlapError(error)) return 'conflict';
+		throw error;
+	}
+}
+
+async function withLines<T extends { id: string }>(tx: Tx, rows: T[]) {
+	if (rows.length === 0) return [];
+
+	const lines = await tx
+		.select({
+			appointmentId: appointmentService.appointmentId,
+			serviceId: appointmentService.serviceId,
+			name: service.name,
+			priceMinor: appointmentService.priceMinor,
+			durationMinutes: appointmentService.durationMinutes
+		})
+		.from(appointmentService)
+		.innerJoin(service, eq(service.id, appointmentService.serviceId))
+		.where(
+			inArray(
+				appointmentService.appointmentId,
+				rows.map((row) => row.id)
+			)
+		);
+
+	return rows.map((row) => {
+		const own = lines.filter((line) => line.appointmentId === row.id);
+		return {
+			...row,
+			services: own,
+			totalMinor: own.reduce((total, line) => total + line.priceMinor, 0)
+		};
+	});
+}
+
+const summaryFields = {
+	id: appointment.id,
+	locationId: appointment.locationId,
+	clientId: appointment.clientId,
+	staffId: appointment.staffId,
+	startsAt: appointment.startsAt,
+	endsAt: appointment.endsAt,
+	status: appointment.status,
+	notes: appointment.notes,
+	clientFirstName: client.firstName,
+	clientLastName: client.lastName,
+	staffName: staff.name
+};
+
+export async function getAppointment(companyId: string, appointmentId: string) {
+	return withTenant(companyId, async (tx) => {
+		const rows = await tx
+			.select({
+				...summaryFields,
+				clientAllergies: client.allergies,
+				locationName: location.name,
+				timeZone: location.timeZone
+			})
+			.from(appointment)
+			.innerJoin(client, eq(client.id, appointment.clientId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(eq(appointment.id, appointmentId));
+
+		const [row] = await withLines(tx, rows);
+		return row ?? null;
+	});
+}
+
+/** Everything a location's calendar needs for a period, including stylists' hours and time off. */
+export async function getCalendarData(
+	companyId: string,
+	locationId: string,
+	range: { start: Date; end: Date; firstDate: string; lastDate: string }
+) {
+	return withTenant(companyId, async (tx) => {
+		const rows = await tx
+			.select(summaryFields)
+			.from(appointment)
+			.innerJoin(client, eq(client.id, appointment.clientId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.where(
+				and(
+					eq(appointment.locationId, locationId),
+					lt(appointment.startsAt, range.end),
+					gt(appointment.endsAt, range.start)
+				)
+			)
+			.orderBy(appointment.startsAt);
+		const appointments = await withLines(tx, rows);
+
+		const assigned = await tx
+			.select({
+				id: staff.id,
+				name: staff.name,
+				isActive: staff.isActive,
+				hours: staffLocationHours.hours
+			})
+			.from(staffLocationHours)
+			.innerJoin(staff, eq(staff.id, staffLocationHours.staffId))
+			.where(eq(staffLocationHours.locationId, locationId))
+			.orderBy(staff.name, staff.id);
+
+		const staffIds = assigned.map((person) => person.id);
+		const timeOff =
+			staffIds.length === 0
+				? []
+				: await tx.select().from(staffTimeOff).where(inArray(staffTimeOff.staffId, staffIds));
+
+		return {
+			appointments,
+			assigned,
+			timeOff: timeOff.filter(
+				(entry) => entry.startDate <= range.lastDate && entry.endDate >= range.firstDate
+			)
+		};
+	});
+}
+
+/** A client's most recent appointments at any location, newest first. */
+export async function listClientAppointments(companyId: string, clientId: string, limit = 100) {
+	return withTenant(companyId, async (tx) => {
+		const rows = await tx
+			.select({
+				id: appointment.id,
+				startsAt: appointment.startsAt,
+				status: appointment.status,
+				staffName: staff.name,
+				locationName: location.name,
+				timeZone: location.timeZone
+			})
+			.from(appointment)
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(eq(appointment.clientId, clientId))
+			.orderBy(desc(appointment.startsAt))
+			.limit(limit);
+		return withLines(tx, rows);
+	});
+}

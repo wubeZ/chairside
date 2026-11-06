@@ -29,6 +29,20 @@
       "when": 1793997431507,
       "tag": "0003_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793998456218,
+      "tag": "0004_appointments",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793998456543,
+      "tag": "0005_no_double_booking",
+      "breakpoints": true
     }
   ]
 }

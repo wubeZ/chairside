@@ -13,6 +13,14 @@ import {
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
 import {
+	createAppointment,
+	getAppointment,
+	getCalendarData,
+	listClientAppointments,
+	setAppointmentStatus,
+	updateAppointment
+} from '#lib/server/appointments.ts';
+import {
 	addFormulaNote,
 	createClient,
 	deleteFormulaNote,
@@ -40,6 +48,8 @@ import {
 } from '#lib/server/staff.ts';
 import { db } from './index';
 import {
+	appointment,
+	appointmentService,
 	client,
 	company,
 	formulaNote,
@@ -794,5 +804,191 @@ describe('clients and formula notes isolation', () => {
 		await deleteFormulaNote(a.companyId, b.clientId, b.noteId);
 		expect(await listFormulaNotes(b.companyId, b.clientId)).toHaveLength(1);
 		expect((await getClient(b.companyId, b.clientId))?.archivedAt).toBeNull();
+	});
+});
+
+describe('appointments isolation', () => {
+	type Booked = Awaited<ReturnType<typeof createBooked>>;
+	let a: Booked;
+	let b: Booked;
+
+	const DATE = '2030-01-07';
+
+	async function createBooked(tenant: Tenant) {
+		await createService(tenant.companyId, serviceInput);
+		const [row] = await withTenant(tenant.companyId, (tx) => tx.select().from(service));
+		const serviceId = row!.id;
+		const staffId = await createStaff(tenant.companyId, {
+			name: 'Stylist',
+			title: '',
+			email: '',
+			phone: ''
+		});
+		const clientId = await createClient(tenant.companyId, {
+			firstName: 'Secret',
+			lastName: 'Client',
+			email: '',
+			phone: '',
+			preferences: '',
+			allergies: ''
+		});
+
+		const booking = {
+			client: { id: clientId },
+			staffId,
+			serviceIds: [serviceId],
+			date: DATE,
+			time: '10:00',
+			notes: '',
+			confirmed: true
+		};
+		const result = await createAppointment(tenant.companyId, tenant.locationId, booking);
+		if (result.status !== 'saved') throw new Error(result.status);
+
+		return { ...tenant, serviceId, staffId, clientId, booking, appointmentId: result.id };
+	}
+
+	beforeAll(async () => {
+		a = await createBooked(await createTenant('Company A'));
+		b = await createBooked(await createTenant('Company B'));
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+	});
+
+	it.each([
+		['appointment', appointment],
+		['appointment_service', appointmentService]
+	])('returns no %s rows without a tenant context', async (_name, table) => {
+		expect(await db.select().from(table)).toEqual([]);
+	});
+
+	it('shows a company only its own appointments', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect((await tx.select().from(appointment)).map((row) => row.id)).toEqual([a.appointmentId]);
+			expect((await tx.select().from(appointmentService)).map((row) => row.appointmentId)).toEqual([
+				a.appointmentId
+			]);
+		});
+	});
+
+	it('cannot change or delete another company’s appointments directly', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect(
+				await tx
+					.update(appointment)
+					.set({ status: 'cancelled' })
+					.where(eq(appointment.id, b.appointmentId))
+					.returning()
+			).toEqual([]);
+			expect(
+				await tx.delete(appointment).where(eq(appointment.id, b.appointmentId)).returning()
+			).toEqual([]);
+			expect(
+				await tx
+					.delete(appointmentService)
+					.where(eq(appointmentService.appointmentId, b.appointmentId))
+					.returning()
+			).toEqual([]);
+		});
+
+		expect((await getAppointment(b.companyId, b.appointmentId))?.status).toBe('booked');
+	});
+
+	it('cannot insert an appointment into another company', async () => {
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(appointment).values({
+					companyId: b.companyId,
+					locationId: b.locationId,
+					clientId: b.clientId,
+					staffId: b.staffId,
+					startsAt: new Date('2031-01-01T10:00:00Z'),
+					endsAt: new Date('2031-01-01T11:00:00Z')
+				})
+			)
+		);
+	});
+
+	describe('links between companies', () => {
+		const slot = {
+			startsAt: new Date('2031-01-01T10:00:00Z'),
+			endsAt: new Date('2031-01-01T11:00:00Z')
+		};
+
+		it.each([
+			['location', { locationId: () => b.locationId }],
+			['client', { clientId: () => b.clientId }],
+			['stylist', { staffId: () => b.staffId }]
+		])('rejects an appointment using another company’s %s', async (_name, override) => {
+			const [key, value] = Object.entries(override)[0] as [string, () => string];
+
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(appointment).values({
+						companyId: a.companyId,
+						locationId: a.locationId,
+						clientId: a.clientId,
+						staffId: a.staffId,
+						...slot,
+						[key]: value()
+					})
+				)
+			);
+		});
+
+		it('rejects another company’s service on an appointment', async () => {
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(appointmentService).values({
+						companyId: a.companyId,
+						appointmentId: a.appointmentId,
+						serviceId: b.serviceId,
+						priceMinor: 1,
+						durationMinutes: 5
+					})
+				)
+			);
+		});
+	});
+
+	describe('app services', () => {
+		it('treats another company’s appointment as not found', async () => {
+			expect(await getAppointment(a.companyId, b.appointmentId)).toBeNull();
+			expect(await setAppointmentStatus(a.companyId, b.appointmentId, 'cancelled')).toBe(
+				'not_found'
+			);
+			expect((await updateAppointment(a.companyId, b.appointmentId, b.booking)).status).toBe(
+				'invalid'
+			);
+			expect(await listClientAppointments(a.companyId, b.clientId)).toEqual([]);
+		});
+
+		it('refuses bookings using another company’s records', async () => {
+			const attempt = (changes: object) =>
+				createAppointment(a.companyId, a.locationId, { ...a.booking, time: '15:00', ...changes });
+
+			expect((await attempt({ staffId: b.staffId })).status).toBe('invalid');
+			expect((await attempt({ serviceIds: [b.serviceId] })).status).toBe('invalid');
+			expect((await attempt({ client: { id: b.clientId } })).status).toBe('invalid');
+			expect(
+				(await createAppointment(a.companyId, b.locationId, { ...a.booking, time: '15:00' })).status
+			).toBe('invalid');
+		});
+
+		it('shows nothing on a calendar for another company’s location', async () => {
+			const { appointments, assigned } = await getCalendarData(a.companyId, b.locationId, {
+				start: new Date('2030-01-01T00:00:00Z'),
+				end: new Date('2030-02-01T00:00:00Z'),
+				firstDate: '2030-01-01',
+				lastDate: '2030-02-01'
+			});
+
+			expect(appointments).toEqual([]);
+			expect(assigned).toEqual([]);
+		});
 	});
 });

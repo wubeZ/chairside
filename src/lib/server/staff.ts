@@ -18,7 +18,11 @@ export async function listStaff(companyId: string) {
 		const [people, assignments, skills] = await Promise.all([
 			tx.select().from(staff).orderBy(asc(staff.name), asc(staff.id)),
 			tx
-				.select({ staffId: staffLocationHours.staffId, name: location.name })
+				.select({
+					staffId: staffLocationHours.staffId,
+					locationId: location.id,
+					name: location.name
+				})
 				.from(staffLocationHours)
 				.innerJoin(location, eq(location.id, staffLocationHours.locationId))
 				.orderBy(asc(location.name)),
@@ -27,6 +31,9 @@ export async function listStaff(companyId: string) {
 
 		return people.map((person) => ({
 			...person,
+			locationIds: assignments
+				.filter((row) => row.staffId === person.id)
+				.map((row) => row.locationId),
 			locationNames: assignments.filter((row) => row.staffId === person.id).map((row) => row.name),
 			serviceCount: skills.filter((row) => row.staffId === person.id).length
 		}));

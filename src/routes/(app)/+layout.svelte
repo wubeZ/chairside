@@ -10,6 +10,7 @@
 
 	const nav = $derived([
 		{ href: resolve('/(app)/dashboard'), label: m.nav_dashboard() },
+		{ href: resolve('/(app)/calendar'), label: m.nav_calendar() },
 		{ href: resolve('/(app)/clients'), label: m.nav_clients() },
 		{ href: resolve('/(app)/services'), label: m.nav_services() },
 		{ href: resolve('/(app)/staff'), label: m.nav_staff() },

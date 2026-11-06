@@ -193,3 +193,12 @@ Each phase ends with a review from you and its own git commit.
 - CSV imports are limited to 2 MB and 20,000 rows.
 - Formula notes can be added and deleted, but not edited.
 - Search is case-insensitive, but accents must match: searching "Jose" won't find "José". Sorting does ignore accents.
+- An appointment's length is the total of its services' durations, with no manual override.
+- Rescheduling uses the appointment form rather than drag and drop. An appointment's location can't change: cancel it and book at the other location.
+- Cancelled appointments and no-shows free the stylist's time. They're listed below the day view rather than on the grid.
+- Appointments can't be completed or marked a no-show before they start, but past dates can be booked, for entering history from paper.
+- Any status can be undone by reopening the appointment. Phase 5 will need to decide how this interacts with recorded payments.
+- When clocks go forward, a time that doesn't exist is rejected. When clocks go back, a repeated time means its first occurrence.
+- The week view has one row per stylist and one column per day. The week runs Monday to Sunday everywhere.
+- Formula notes aren't linked to a specific appointment in v1. They carry their own date and stylist.
+- Deactivating a location or stylist doesn't touch their future appointments, which must be moved by hand.

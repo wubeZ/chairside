@@ -117,6 +117,40 @@ export const formulaNoteSchema = z
 		error: () => m.error_note_empty()
 	});
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** The whole booking form. New clients are only checked when that option was chosen. */
+export const bookingSchema = z
+	.object({
+		clientMode: z.enum(['existing', 'new']).default('existing'),
+		clientId: z.string().default(''),
+		newFirstName: text(100).default(''),
+		newLastName: text(100).default(''),
+		newPhone: text(50).default(''),
+		serviceIds: z
+			.array(z.uuid({ error: () => m.error_services() }))
+			.min(1, { error: () => m.error_services() }),
+		staffId: z.uuid({ error: () => m.error_stylist() }),
+		date: dateField,
+		time: z.string({ error: () => m.error_time() }).regex(TIME, { error: () => m.error_time() }),
+		notes: text(2000).default(''),
+		confirmed: z.string().default('')
+	})
+	.superRefine((value, ctx) => {
+		if (value.clientMode === 'new') {
+			if (!value.newFirstName) {
+				ctx.addIssue({ code: 'custom', path: ['newFirstName'], message: m.error_required() });
+			}
+		} else if (!uuidSchema.safeParse(value.clientId).success) {
+			ctx.addIssue({ code: 'custom', path: ['clientId'], message: m.error_client() });
+		}
+	});
+
+/** The booking form as plain values, since services arrive as repeated fields. */
+export function bookingFields(data: FormData) {
+	return { ...Object.fromEntries(data), serviceIds: data.getAll('serviceId') };
+}
+
 export type FieldErrors = Record<string, string>;
 
 /** Flattens a Zod error to the first message for each field. */

@@ -1,0 +1,158 @@
+import type { OpeningHours } from '#lib/opening-hours.ts';
+import type { AppointmentStatus } from '#lib/server/appointments.ts';
+import { dayOfWeek, formatTime, toLocal } from '#lib/server/time.ts';
+
+/** Shown when nothing on the day says otherwise, such as a closed location. */
+const DEFAULT_START = 9 * 60;
+const DEFAULT_END = 18 * 60;
+const MINUTES_PER_DAY = 24 * 60;
+const SLOT_MINUTES = 30;
+
+type SourceAppointment = {
+	id: string;
+	staffId: string;
+	staffName: string;
+	startsAt: Date;
+	endsAt: Date;
+	status: AppointmentStatus;
+	clientFirstName: string;
+	clientLastName: string;
+	services: { name: string }[];
+};
+
+type SourceStaff = { id: string; name: string; isActive: boolean; hours: OpeningHours };
+type SourceTimeOff = { staffId: string; startDate: string; endDate: string };
+
+export type CalendarInput = {
+	zone: string;
+	locale: string;
+	locationHours: OpeningHours;
+	appointments: SourceAppointment[];
+	assigned: SourceStaff[];
+	timeOff: SourceTimeOff[];
+};
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+function card(appointment: SourceAppointment, input: CalendarInput) {
+	return {
+		id: appointment.id,
+		status: appointment.status,
+		timeLabel: formatTime(appointment.startsAt, input.locale, input.zone),
+		clientName: `${appointment.clientFirstName} ${appointment.clientLastName}`.trim(),
+		serviceNames: appointment.services.map((service) => service.name).join(', ')
+	};
+}
+
+const isOnGrid = (appointment: SourceAppointment) =>
+	appointment.status === 'booked' || appointment.status === 'completed';
+
+/**
+ * Cancelled appointments and no-shows don't occupy the stylist's time, so a new booking can
+ * overlap them. They're listed separately, which means grid cards in a column never overlap.
+ */
+export function buildDayView(date: string, input: CalendarInput) {
+	const day = dayOfWeek(date);
+	const onGrid = input.appointments.filter(isOnGrid);
+
+	const positioned = onGrid.map((appointment) => {
+		const start = toLocal(appointment.startsAt, input.zone);
+		const end = toLocal(appointment.endsAt, input.zone);
+		return {
+			appointment,
+			// Clipped to this day, for appointments crossing midnight.
+			startMinute: start.date < date ? 0 : start.minutes,
+			endMinute: end.date > date ? MINUTES_PER_DAY : end.minutes
+		};
+	});
+
+	const dayHours = [input.locationHours[day], ...input.assigned.map((person) => person.hours[day])]
+		.filter((hours) => hours !== null)
+		.map((hours) => ({ start: toMinutes(hours.open), end: toMinutes(hours.close) }));
+
+	const starts = [...dayHours.map((h) => h.start), ...positioned.map((p) => p.startMinute)];
+	const ends = [...dayHours.map((h) => h.end), ...positioned.map((p) => p.endMinute)];
+
+	const startMinute = starts.length ? Math.floor(Math.min(...starts) / 60) * 60 : DEFAULT_START;
+	const endMinute = ends.length ? Math.ceil(Math.max(...ends) / 60) * 60 : DEFAULT_END;
+
+	// Everyone assigned here who's still active, plus anyone with an appointment on this day.
+	const people = input.assigned
+		.filter((person) => person.isActive)
+		.map(({ id, name, hours }) => ({ id, name, hours: hours as OpeningHours | null }));
+	for (const { appointment } of positioned) {
+		if (!people.some((person) => person.id === appointment.staffId)) {
+			const assignment = input.assigned.find((person) => person.id === appointment.staffId);
+			people.push({
+				id: appointment.staffId,
+				name: appointment.staffName,
+				hours: assignment?.hours ?? null
+			});
+		}
+	}
+
+	const columns = people.map((person) => {
+		const hours = person.hours?.[day] ?? null;
+		return {
+			id: person.id,
+			name: person.name,
+			isOff: input.timeOff.some(
+				(entry) => entry.staffId === person.id && entry.startDate <= date && entry.endDate >= date
+			),
+			working: hours ? { start: toMinutes(hours.open), end: toMinutes(hours.close) } : null,
+			appointments: positioned
+				.filter(({ appointment }) => appointment.staffId === person.id)
+				.map(({ appointment, startMinute: start, endMinute: end }) => ({
+					...card(appointment, input),
+					startMinute: start,
+					endMinute: end
+				}))
+		};
+	});
+
+	const slots: number[] = [];
+	for (let minute = startMinute; minute < endMinute; minute += SLOT_MINUTES) slots.push(minute);
+
+	return {
+		startMinute,
+		endMinute,
+		slots,
+		slotMinutes: SLOT_MINUTES,
+		columns,
+		offGrid: input.appointments
+			.filter((appointment) => !isOnGrid(appointment))
+			.map((appointment) => ({ ...card(appointment, input), staffName: appointment.staffName }))
+	};
+}
+
+/** One row per stylist and one column per day. */
+export function buildWeekView(dates: string[], input: CalendarInput) {
+	const people = input.assigned
+		.filter((person) => person.isActive)
+		.map(({ id, name }) => ({ id, name }));
+	for (const appointment of input.appointments.filter(isOnGrid)) {
+		if (!people.some((person) => person.id === appointment.staffId)) {
+			people.push({ id: appointment.staffId, name: appointment.staffName });
+		}
+	}
+
+	return {
+		rows: people.map((person) => ({
+			...person,
+			days: dates.map((date) => ({
+				date,
+				isOff: input.timeOff.some(
+					(entry) => entry.staffId === person.id && entry.startDate <= date && entry.endDate >= date
+				),
+				appointments: input.appointments
+					.filter(
+						(appointment) =>
+							isOnGrid(appointment) &&
+							appointment.staffId === person.id &&
+							toLocal(appointment.startsAt, input.zone).date === date
+					)
+					.map((appointment) => card(appointment, input))
+			}))
+		}))
+	};
+}

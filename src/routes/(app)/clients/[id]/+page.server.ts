@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { listClientAppointments } from '#lib/server/appointments.ts';
 import {
 	addFormulaNote,
 	deleteFormulaNote,
@@ -8,6 +9,7 @@ import {
 } from '#lib/server/clients.ts';
 import { requireTenant } from '#lib/server/guards.ts';
 import { listStaff } from '#lib/server/staff.ts';
+import { formatInstant } from '#lib/server/time.ts';
 import { fieldErrors, formValues, formulaNoteSchema, uuidSchema } from '#lib/server/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -18,18 +20,32 @@ function parseId(id: string): string {
 	return parsed.data;
 }
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, parent }) => {
 	const { companyId } = requireTenant(locals);
 	const id = parseId(params.id);
 
 	const client = await getClient(companyId, id);
 	if (!client) error(404);
 
-	const [notes, staff] = await Promise.all([listFormulaNotes(companyId, id), listStaff(companyId)]);
+	const { company } = await parent();
+	const [notes, staff, appointments] = await Promise.all([
+		listFormulaNotes(companyId, id),
+		listStaff(companyId),
+		listClientAppointments(companyId, id)
+	]);
 
 	return {
 		client,
 		notes,
+		appointments: appointments.map((appointment) => ({
+			id: appointment.id,
+			status: appointment.status,
+			when: formatInstant(appointment.startsAt, company.locale, appointment.timeZone),
+			locationName: appointment.locationName,
+			staffName: appointment.staffName,
+			serviceNames: appointment.services.map((line) => line.name).join(', '),
+			totalMinor: appointment.totalMinor
+		})),
 		stylists: staff.filter((person) => person.isActive).map(({ id, name }) => ({ id, name }))
 	};
 };
