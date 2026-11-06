@@ -143,6 +143,7 @@ Authentication uses Better Auth, with Argon2id password hashing and its database
 - `service`: name, category, price, duration, active status (company-wide)
 - `staff`, `staff_time_off`, `staff_service`
 - `staff_location_hours`: which locations a stylist works at, and their weekly hours at each
+- `staff_time_off`: whole days off, as an inclusive date range with an optional note
 - `appointment`: location, client, staff, start and end time, status, notes
 - `appointment_service`: services on the appointment, with price and duration captured at booking
 - `formula_note`: colour formula and visit notes, linked to client and appointment
@@ -181,3 +182,9 @@ Each phase ends with a review from you and its own git commit.
 - In v1 an account belongs to exactly one company. Someone invited with an email already tied to a company must use a different email.
 - Email addresses are not verified at sign-up until an email provider is chosen. Invitations prove ownership through the emailed link.
 - Sign-in, sign-up and password reset pages require JavaScript, so Better Auth's rate limiter applies to them.
+- Currency locks once a company has a service, because prices are stored in minor units of that currency.
+- Services and staff are deactivated rather than deleted, so history stays intact.
+- Every service needs a category. Categories are free text, with existing ones suggested.
+- Time off is whole days in v1. Part-day absences are a later candidate.
+- Staff working hours are not checked against location opening hours or against each other. The double-booking rule in Phase 4 prevents actual clashes.
+- The services and staff lists always show the whole company, regardless of the location switcher.

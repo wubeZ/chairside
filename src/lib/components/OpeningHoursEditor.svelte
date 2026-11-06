@@ -2,15 +2,17 @@
 	import { DAYS, dayName, type OpeningHours } from '#lib/opening-hours.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
-	type Props = { hours: OpeningHours; locale: string; error?: string };
+	type Props = { hours: OpeningHours; locale: string; legend?: string; error?: string };
 
-	let { hours, locale, error }: Props = $props();
+	let { hours, locale, legend = m.location_hours(), error }: Props = $props();
+
+	const id = $props.id();
 </script>
 
-<fieldset aria-describedby={error ? 'opening-hours-error' : undefined}>
-	<legend class="text-sm font-medium text-neutral-800">{m.location_hours()}</legend>
+<fieldset aria-describedby={error ? `${id}-error` : undefined}>
+	<legend class="text-sm font-medium text-neutral-800">{legend}</legend>
 	{#if error}
-		<p id="opening-hours-error" class="mt-1 text-sm text-red-800">{error}</p>
+		<p id="{id}-error" class="mt-1 text-sm text-red-800">{error}</p>
 	{/if}
 	<div class="mt-2 overflow-x-auto">
 		<table class="data-table">

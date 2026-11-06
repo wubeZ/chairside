@@ -12,8 +12,35 @@ import {
 } from '#lib/server/company.ts';
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
+import {
+	createService,
+	getService,
+	setServiceActive,
+	updateService
+} from '#lib/server/services.ts';
+import {
+	addStaffToLocation,
+	addTimeOff,
+	createStaff,
+	getStaffDetail,
+	removeTimeOff,
+	setStaffServices,
+	updateStaff,
+	updateStaffHours
+} from '#lib/server/staff.ts';
 import { db } from './index';
-import { company, invitation, location, membership, user } from './schema';
+import {
+	company,
+	invitation,
+	location,
+	membership,
+	service,
+	staff,
+	staffLocationHours,
+	staffService,
+	staffTimeOff,
+	user
+} from './schema';
 import { withTenant, withUser } from './tenant';
 
 type Tenant = {
@@ -342,5 +369,293 @@ describe('tenant isolation', () => {
 
 			expect(await getMembership(b.adminUserId)).toMatchObject({ companyId: b.companyId });
 		});
+	});
+});
+
+/** Postgres error 23503: the database rejected a reference to a row in another company. */
+async function expectForeignKeyRejection(promise: Promise<unknown>) {
+	await expect(promise).rejects.toMatchObject({ cause: { code: '23503' } });
+}
+
+const serviceInput = { name: 'Cut', category: 'Cuts', priceMinor: 1000, durationMinutes: 30 };
+
+async function createStaffData(tenant: Tenant) {
+	await createService(tenant.companyId, serviceInput);
+	const staffId = await createStaff(tenant.companyId, {
+		name: 'Stylist',
+		title: '',
+		email: '',
+		phone: ''
+	});
+	const [row] = await withTenant(tenant.companyId, (tx) => tx.select().from(service));
+	const serviceId = row!.id;
+
+	await setStaffServices(tenant.companyId, staffId, [serviceId]);
+	await addStaffToLocation(tenant.companyId, staffId, tenant.locationId);
+	await addTimeOff(tenant.companyId, staffId, {
+		startDate: '2026-12-24',
+		endDate: '2026-12-26',
+		note: 'Private note'
+	});
+	const detail = await getStaffDetail(tenant.companyId, staffId);
+
+	return { ...tenant, staffId, serviceId, timeOffId: detail!.timeOff[0]!.id };
+}
+
+describe('services and staff isolation', () => {
+	let a: Awaited<ReturnType<typeof createStaffData>>;
+	let b: Awaited<ReturnType<typeof createStaffData>>;
+
+	beforeAll(async () => {
+		a = await createStaffData(await createTenant('Company A'));
+		b = await createStaffData(await createTenant('Company B'));
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+		await db.delete(user).where(inArray(user.id, createdUsers));
+	});
+
+	it.each([
+		['service', service],
+		['staff', staff],
+		['staff_service', staffService],
+		['staff_location_hours', staffLocationHours],
+		['staff_time_off', staffTimeOff]
+	])('returns no %s rows without a tenant context', async (_name, table) => {
+		expect(await db.select().from(table)).toEqual([]);
+	});
+
+	it('shows a company only its own rows', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect((await tx.select().from(service)).map((row) => row.id)).toEqual([a.serviceId]);
+			expect((await tx.select().from(staff)).map((row) => row.id)).toEqual([a.staffId]);
+			expect((await tx.select().from(staffService)).map((row) => row.staffId)).toEqual([a.staffId]);
+			expect((await tx.select().from(staffLocationHours)).map((row) => row.staffId)).toEqual([
+				a.staffId
+			]);
+			expect((await tx.select().from(staffTimeOff)).map((row) => row.id)).toEqual([a.timeOffId]);
+		});
+	});
+
+	it('cannot change or delete another company’s rows directly', async () => {
+		await withTenant(a.companyId, async (tx) => {
+			expect(
+				await tx
+					.update(service)
+					.set({ priceMinor: 1 })
+					.where(eq(service.id, b.serviceId))
+					.returning()
+			).toEqual([]);
+			expect(await tx.delete(staff).where(eq(staff.id, b.staffId)).returning()).toEqual([]);
+			expect(
+				await tx.delete(staffTimeOff).where(eq(staffTimeOff.id, b.timeOffId)).returning()
+			).toEqual([]);
+			expect(
+				await tx.delete(staffService).where(eq(staffService.staffId, b.staffId)).returning()
+			).toEqual([]);
+			expect(
+				await tx
+					.delete(staffLocationHours)
+					.where(eq(staffLocationHours.staffId, b.staffId))
+					.returning()
+			).toEqual([]);
+		});
+
+		expect((await getService(b.companyId, b.serviceId))?.priceMinor).toBe(1000);
+		const detail = await getStaffDetail(b.companyId, b.staffId);
+		expect(detail?.serviceIds).toEqual([b.serviceId]);
+		expect(detail?.hours).toHaveLength(1);
+		expect(detail?.timeOff).toHaveLength(1);
+	});
+
+	it('cannot insert rows that claim to belong to another company', async () => {
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(service).values({ companyId: b.companyId, ...serviceInput })
+			)
+		);
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(staff).values({ companyId: b.companyId, name: 'X' })
+			)
+		);
+	});
+
+	// Foreign key checks ignore row-level security, so only composite keys stop these.
+	describe('links between companies', () => {
+		it('rejects assigning another company’s service to own staff', async () => {
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx
+						.insert(staffService)
+						.values({ companyId: a.companyId, staffId: a.staffId, serviceId: b.serviceId })
+				)
+			);
+		});
+
+		it('rejects assigning own staff to another company’s location', async () => {
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(staffLocationHours).values({
+						companyId: a.companyId,
+						staffId: a.staffId,
+						locationId: b.locationId,
+						hours: defaultOpeningHours()
+					})
+				)
+			);
+		});
+
+		it('rejects time off for another company’s staff', async () => {
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(staffTimeOff).values({
+						companyId: a.companyId,
+						staffId: b.staffId,
+						startDate: '2026-01-01',
+						endDate: '2026-01-02'
+					})
+				)
+			);
+		});
+	});
+
+	describe('app services', () => {
+		it('treats another company’s records as not found', async () => {
+			expect(await getService(a.companyId, b.serviceId)).toBeNull();
+			expect(await getStaffDetail(a.companyId, b.staffId)).toBeNull();
+		});
+
+		it('reports failure when updating another company’s records', async () => {
+			expect(await updateService(a.companyId, b.serviceId, serviceInput)).toBe(false);
+			expect(await setServiceActive(a.companyId, b.serviceId, false)).toBe(false);
+			expect(
+				await updateStaff(a.companyId, b.staffId, { name: 'X', title: '', email: '', phone: '' })
+			).toBe(false);
+			expect(
+				await updateStaffHours(a.companyId, b.staffId, b.locationId, defaultOpeningHours())
+			).toBe(false);
+		});
+
+		it('refuses to link staff to another company’s records', async () => {
+			expect(await setStaffServices(a.companyId, a.staffId, [b.serviceId])).toBe(false);
+			expect(await setStaffServices(a.companyId, b.staffId, [a.serviceId])).toBe(false);
+			expect(await addStaffToLocation(a.companyId, a.staffId, b.locationId)).toBe(false);
+			expect(await addStaffToLocation(a.companyId, b.staffId, a.locationId)).toBe(false);
+			expect(
+				await addTimeOff(a.companyId, b.staffId, {
+					startDate: '2026-01-01',
+					endDate: '2026-01-01',
+					note: ''
+				})
+			).toBe(false);
+
+			expect((await getStaffDetail(a.companyId, a.staffId))?.serviceIds).toEqual([a.serviceId]);
+		});
+
+		it('does not remove another company’s time off', async () => {
+			await removeTimeOff(a.companyId, b.staffId, b.timeOffId);
+
+			expect((await getStaffDetail(b.companyId, b.staffId))?.timeOff).toHaveLength(1);
+		});
+	});
+});
+
+describe('staff and service rules', () => {
+	it('replaces the services someone performs, keeping them when a later ID is invalid', async () => {
+		const tenant = await createStaffData(await createTenant('Rules'));
+		await createService(tenant.companyId, { ...serviceInput, name: 'Colour' });
+		const services = await withTenant(tenant.companyId, (tx) => tx.select().from(service));
+		const colour = services.find((row) => row.name === 'Colour')!;
+
+		expect(await setStaffServices(tenant.companyId, tenant.staffId, [colour.id, colour.id])).toBe(
+			true
+		);
+		expect((await getStaffDetail(tenant.companyId, tenant.staffId))?.serviceIds).toEqual([
+			colour.id
+		]);
+
+		expect(await setStaffServices(tenant.companyId, tenant.staffId, [randomUUID()])).toBe(false);
+		expect((await getStaffDetail(tenant.companyId, tenant.staffId))?.serviceIds).toEqual([
+			colour.id
+		]);
+
+		expect(await setStaffServices(tenant.companyId, tenant.staffId, [])).toBe(true);
+		expect((await getStaffDetail(tenant.companyId, tenant.staffId))?.serviceIds).toEqual([]);
+
+		await withTenant(tenant.companyId, (tx) =>
+			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
+	});
+
+	it('does not assign staff to a deactivated location, and keeps custom hours on re-adding', async () => {
+		const tenant = await createStaffData(await createTenant('Hours'));
+		const hours = { ...defaultOpeningHours(), mon: { open: '11:00', close: '12:00' } };
+		await updateStaffHours(tenant.companyId, tenant.staffId, tenant.locationId, hours);
+
+		await addStaffToLocation(tenant.companyId, tenant.staffId, tenant.locationId);
+		const detail = await getStaffDetail(tenant.companyId, tenant.staffId);
+		expect(detail?.hours[0]?.hours.mon).toEqual({ open: '11:00', close: '12:00' });
+
+		const [inactive] = await withTenant(tenant.companyId, (tx) =>
+			tx
+				.insert(location)
+				.values({
+					companyId: tenant.companyId,
+					name: 'Closed',
+					timeZone: 'UTC',
+					openingHours: defaultOpeningHours(),
+					isActive: false
+				})
+				.returning()
+		);
+		expect(await addStaffToLocation(tenant.companyId, tenant.staffId, inactive!.id)).toBe(false);
+
+		await withTenant(tenant.companyId, (tx) =>
+			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
+	});
+
+	it('locks the currency once a service exists', async () => {
+		const tenant = await createTenant('Currency');
+		const settings = { name: 'Currency', locale: 'en-US' };
+
+		expect(await updateCompany(tenant.companyId, { ...settings, currency: 'EUR' })).toBe(true);
+
+		await createService(tenant.companyId, serviceInput);
+
+		expect(await updateCompany(tenant.companyId, { ...settings, currency: 'JPY' })).toBe(false);
+		expect(await updateCompany(tenant.companyId, { ...settings, currency: 'EUR' })).toBe(true);
+
+		await withTenant(tenant.companyId, (tx) =>
+			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
+	});
+
+	it('enforces price and date rules in the database as a last resort', async () => {
+		const tenant = await createStaffData(await createTenant('Checks'));
+
+		await expect(
+			withTenant(tenant.companyId, (tx) =>
+				tx.insert(service).values({ companyId: tenant.companyId, ...serviceInput, priceMinor: -1 })
+			)
+		).rejects.toMatchObject({ cause: { code: '23514' } });
+		await expect(
+			withTenant(tenant.companyId, (tx) =>
+				tx.insert(staffTimeOff).values({
+					companyId: tenant.companyId,
+					staffId: tenant.staffId,
+					startDate: '2026-02-02',
+					endDate: '2026-02-01'
+				})
+			)
+		).rejects.toMatchObject({ cause: { code: '23514' } });
+
+		await withTenant(tenant.companyId, (tx) =>
+			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
 	});
 });

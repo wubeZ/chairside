@@ -1,8 +1,14 @@
 import { fail } from '@sveltejs/kit';
-import { updateCompany } from '#lib/server/company.ts';
+import { isCurrencyLocked, updateCompany } from '#lib/server/company.ts';
 import { requireTenant } from '#lib/server/guards.ts';
 import { companySchema, fieldErrors, formValues } from '#lib/server/validation.ts';
-import type { Actions } from './$types';
+import { m } from '#lib/paraglide/messages.js';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals }) => {
+	const { companyId } = requireTenant(locals);
+	return { currencyLocked: await isCurrencyLocked(companyId) };
+};
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {
@@ -14,7 +20,13 @@ export const actions: Actions = {
 			return fail(400, { errors: fieldErrors(parsed.error), values: formValues(data) });
 		}
 
-		await updateCompany(companyId, parsed.data);
+		const updated = await updateCompany(companyId, parsed.data);
+		if (!updated) {
+			return fail(400, {
+				errors: { currency: m.company_currency_locked() } as Record<string, string>,
+				values: formValues(data)
+			});
+		}
 		return { saved: true };
 	}
 };

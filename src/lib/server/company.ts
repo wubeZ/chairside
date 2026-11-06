@@ -1,5 +1,5 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
-import { company, location, membership } from '#lib/server/db/schema.ts';
+import { company, location, membership, service } from '#lib/server/db/schema.ts';
 import { withTenant, withUser } from '#lib/server/db/tenant.ts';
 import { defaultOpeningHours, type OpeningHours } from '#lib/opening-hours.ts';
 
@@ -58,10 +58,27 @@ export async function getCompany(companyId: string) {
 	});
 }
 
-export async function updateCompany(companyId: string, input: CompanyInput) {
-	await withTenant(companyId, (tx) =>
-		tx.update(company).set(input).where(eq(company.id, companyId))
-	);
+/** Existing prices are in minor units of the current currency, so it can't change under them. */
+export async function isCurrencyLocked(companyId: string): Promise<boolean> {
+	return withTenant(companyId, async (tx) => {
+		const rows = await tx.select({ id: service.id }).from(service).limit(1);
+		return rows.length > 0;
+	});
+}
+
+/** Returns false if this would change a locked currency. */
+export async function updateCompany(companyId: string, input: CompanyInput): Promise<boolean> {
+	return withTenant(companyId, async (tx) => {
+		// Lock the row so a service can't be created between the check and the update.
+		const [current] = await tx.select().from(company).for('update');
+		if (current && current.currency !== input.currency) {
+			const services = await tx.select({ id: service.id }).from(service).limit(1);
+			if (services.length > 0) return false;
+		}
+
+		await tx.update(company).set(input).where(eq(company.id, companyId));
+		return true;
+	});
 }
 
 export async function listLocations(companyId: string) {

@@ -2,14 +2,20 @@ import { sql } from 'drizzle-orm';
 import {
 	boolean,
 	char,
+	check,
+	date,
+	foreignKey,
 	index,
+	integer,
 	jsonb,
 	pgEnum,
 	pgPolicy,
 	pgRole,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
+	unique,
 	uniqueIndex,
 	uuid
 } from 'drizzle-orm/pg-core';
@@ -23,6 +29,12 @@ export const appRole = pgRole('salon_app').existing();
 
 const currentCompanyId = sql`nullif(current_setting('app.company_id', true), '')::uuid`;
 const currentUserId = sql`nullif(current_setting('app.user_id', true), '')`;
+
+/*
+ * Foreign key checks ignore row-level security, so a plain reference could link a row to
+ * another company's data. References between tenant-owned tables therefore include company_id,
+ * which needs a matching unique constraint on (company_id, id) on the parent table.
+ */
 
 /** The standard policy for tenant-owned tables: rows are limited to the current company. */
 const tenantPolicy = (table: string) =>
@@ -75,7 +87,11 @@ export const location = pgTable(
 		isActive: boolean('is_active').notNull().default(true),
 		...timestamps
 	},
-	(t) => [index('location_company_idx').on(t.companyId), tenantPolicy('location')]
+	(t) => [
+		unique('location_company_id_key').on(t.companyId, t.id),
+		index('location_company_idx').on(t.companyId),
+		tenantPolicy('location')
+	]
 );
 
 export const membershipRole = pgEnum('membership_role', ['owner', 'admin']);
@@ -128,5 +144,123 @@ export const invitation = pgTable(
 			.on(t.companyId, t.email)
 			.where(sql`accepted_at is null`),
 		tenantPolicy('invitation')
+	]
+);
+
+export const service = pgTable(
+	'service',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id')
+			.notNull()
+			.references(() => company.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		category: text('category').notNull(),
+		// Minor units of the company's currency, which locks once a service exists.
+		priceMinor: integer('price_minor').notNull(),
+		durationMinutes: integer('duration_minutes').notNull(),
+		isActive: boolean('is_active').notNull().default(true),
+		...timestamps
+	},
+	(t) => [
+		unique('service_company_id_key').on(t.companyId, t.id),
+		index('service_company_idx').on(t.companyId),
+		check('service_price_not_negative', sql`price_minor >= 0`),
+		check('service_duration_positive', sql`duration_minutes > 0`),
+		tenantPolicy('service')
+	]
+);
+
+export const staff = pgTable(
+	'staff',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id')
+			.notNull()
+			.references(() => company.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		title: text('title').notNull().default(''),
+		email: text('email').notNull().default(''),
+		phone: text('phone').notNull().default(''),
+		isActive: boolean('is_active').notNull().default(true),
+		...timestamps
+	},
+	(t) => [
+		unique('staff_company_id_key').on(t.companyId, t.id),
+		index('staff_company_idx').on(t.companyId),
+		tenantPolicy('staff')
+	]
+);
+
+export const staffService = pgTable(
+	'staff_service',
+	{
+		companyId: uuid('company_id').notNull(),
+		staffId: uuid('staff_id').notNull(),
+		serviceId: uuid('service_id').notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.staffId, t.serviceId] }),
+		foreignKey({
+			name: 'staff_service_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'staff_service_service_fk',
+			columns: [t.companyId, t.serviceId],
+			foreignColumns: [service.companyId, service.id]
+		}).onDelete('cascade'),
+		tenantPolicy('staff_service')
+	]
+);
+
+/** A row means the stylist works at that location; `hours` are local to the location. */
+export const staffLocationHours = pgTable(
+	'staff_location_hours',
+	{
+		companyId: uuid('company_id').notNull(),
+		staffId: uuid('staff_id').notNull(),
+		locationId: uuid('location_id').notNull(),
+		hours: jsonb('hours').$type<OpeningHours>().notNull(),
+		...timestamps
+	},
+	(t) => [
+		primaryKey({ columns: [t.staffId, t.locationId] }),
+		foreignKey({
+			name: 'staff_location_hours_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'staff_location_hours_location_fk',
+			columns: [t.companyId, t.locationId],
+			foreignColumns: [location.companyId, location.id]
+		}).onDelete('cascade'),
+		tenantPolicy('staff_location_hours')
+	]
+);
+
+/** Whole days, inclusive, as calendar dates in whichever location the stylist is working. */
+export const staffTimeOff = pgTable(
+	'staff_time_off',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id').notNull(),
+		staffId: uuid('staff_id').notNull(),
+		startDate: date('start_date', { mode: 'string' }).notNull(),
+		endDate: date('end_date', { mode: 'string' }).notNull(),
+		note: text('note').notNull().default(''),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		foreignKey({
+			name: 'staff_time_off_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+		}).onDelete('cascade'),
+		index('staff_time_off_staff_idx').on(t.staffId),
+		check('staff_time_off_range', sql`end_date >= start_date`),
+		tenantPolicy('staff_time_off')
 	]
 );

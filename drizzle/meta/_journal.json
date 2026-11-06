@@ -15,6 +15,13 @@
       "when": 1793994525166,
       "tag": "0001_init",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793995872543,
+      "tag": "0002_services_staff",
+      "breakpoints": true
     }
   ]
 }

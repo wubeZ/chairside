@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { isValidDate } from '#lib/dates.ts';
+import { parseMoney } from '#lib/money.ts';
 import { isCurrency, isLocale, isTimeZone } from '#lib/settings-options.ts';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -40,6 +42,52 @@ export const inviteSchema = z.object({
 		.toLowerCase()
 		.pipe(z.email({ error: () => m.error_email() }))
 });
+
+export const MAX_SERVICE_MINUTES = 12 * 60;
+
+export function serviceSchema(currencyCode: string) {
+	return z.object({
+		name: required(),
+		category: required(100),
+		price: z.string({ error: () => m.error_price() }).transform((value, ctx) => {
+			const minor = parseMoney(value, currencyCode);
+			if (minor === null) {
+				ctx.addIssue({ code: 'custom', message: m.error_price() });
+				return z.NEVER;
+			}
+			return minor;
+		}),
+		durationMinutes: z.coerce
+			.number({ error: () => m.error_duration() })
+			.int({ error: () => m.error_duration() })
+			.min(5, { error: () => m.error_duration() })
+			.max(MAX_SERVICE_MINUTES, { error: () => m.error_duration() })
+			.multipleOf(5, { error: () => m.error_duration() })
+	});
+}
+
+export const staffSchema = z.object({
+	name: required(),
+	title: text(100).default(''),
+	email: z
+		.string()
+		.trim()
+		.toLowerCase()
+		.pipe(z.union([z.literal(''), z.email({ error: () => m.error_email() })]))
+		.default(''),
+	phone: text(50).default('')
+});
+
+const dateField = z
+	.string({ error: () => m.error_date() })
+	.refine(isValidDate, { error: () => m.error_date() });
+
+export const timeOffSchema = z
+	.object({ startDate: dateField, endDate: dateField, note: text(200).default('') })
+	.refine((value) => value.endDate >= value.startDate, {
+		path: ['endDate'],
+		error: () => m.error_date_order()
+	});
 
 export type FieldErrors = Record<string, string>;
 

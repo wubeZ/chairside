@@ -37,7 +37,12 @@
 		options={currencies}
 		value={form?.values?.currency ?? data.company.currency}
 		error={form?.errors?.currency}
+		disabled={data.currencyLocked}
+		hint={data.currencyLocked ? m.company_currency_locked() : undefined}
 	/>
+	{#if data.currencyLocked}
+		<input type="hidden" name="currency" value={data.company.currency} />
+	{/if}
 	<SelectField
 		label={m.company_locale()}
 		name="locale"
