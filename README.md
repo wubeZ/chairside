@@ -33,27 +33,32 @@ password reset and invitation links are printed in the dev server's terminal.
 both databases and gives the `salon_app` role its development password. It is safe to re-run,
 and needed after pulling new migrations.
 
+To explore with realistic data, run `npm run db:seed`, then sign in with `demo@example.com` and
+`demo-salon-password`. It adds a demo company alongside anything already there, and refuses to
+run against anything but a local database.
+
 ## Commands
 
-| Command                                      | Purpose                                    |
-| -------------------------------------------- | ------------------------------------------ |
-| `npm run dev`                                | Start the dev server                       |
-| `npm run build`                              | Build for production (Node adapter)        |
-| `npm run check`                              | Type-check the project                     |
-| `npm run lint` / `npm run format`            | Check / fix linting and formatting         |
-| `npm run test:unit`                          | Run unit and component tests in watch mode |
-| `npm run test:e2e`                           | Run Playwright end-to-end tests            |
-| `npm test`                                   | Run all tests once                         |
-| `npm run db:start` / `npm run db:stop`       | Start / stop local Postgres                |
-| `npm run db:generate` / `npm run db:migrate` | Create / apply schema migrations           |
-| `npm run db:studio`                          | Browse the database in Drizzle Studio      |
+| Command                                      | Purpose                                       |
+| -------------------------------------------- | --------------------------------------------- |
+| `npm run dev`                                | Start the dev server                          |
+| `npm run build`                              | Build for production (Node adapter)           |
+| `npm run check`                              | Type-check the project                        |
+| `npm run lint` / `npm run format`            | Check / fix linting and formatting            |
+| `npm run test:unit`                          | Run unit and component tests in watch mode    |
+| `npm run test:e2e`                           | Run Playwright end-to-end tests               |
+| `npm test`                                   | Run all tests once                            |
+| `npm run db:start` / `npm run db:stop`       | Start / stop local Postgres                   |
+| `npm run db:generate` / `npm run db:migrate` | Create / apply schema migrations              |
+| `npm run db:seed`                            | Create or replace a demo company (local only) |
+| `npm run db:studio`                          | Browse the database in Drizzle Studio         |
 
 Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
 
 ## Before deploying
 
 - Connect an email provider in `src/lib/server/email.ts`. Until then, sending email in production fails, so password reset and invitations will not work.
-- Run migrations as the database owner, using `DATABASE_ADMIN_URL`. The migration role must be able to create the `btree_gist` extension, which double-booking protection needs. Database owners can on Postgres 13 or newer.
+- Run migrations as the database owner, using `DATABASE_ADMIN_URL`. The migration role must be able to create the `btree_gist` and `unaccent` extensions, used for double-booking protection and accent-insensitive search. Database owners can on Postgres 13 or newer.
 - Give the `salon_app` role a strong password (`ALTER ROLE salon_app LOGIN PASSWORD '...'`), and use it in `DATABASE_URL`. Never point `DATABASE_URL` at an owner or superuser, because row-level security does not apply to those.
 - Set `ORIGIN` to the public URL and generate a unique `BETTER_AUTH_SECRET`. The app uses `ORIGIN` for auth and for links in emails.
 - Set `BODY_SIZE_LIMIT=3M`. The server's default of 512K would reject CSV imports below the app's own 2 MB limit.

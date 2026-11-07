@@ -49,6 +49,6 @@
 		<p id="{id}-hint" class="mt-1 text-sm text-neutral-600">{hint}</p>
 	{/if}
 	{#if error}
-		<p id="{id}-error" class="mt-1 text-sm text-red-800">{error}</p>
+		<p id="{id}-error" role="alert" class="mt-1 text-sm text-red-800">{error}</p>
 	{/if}
 </div>

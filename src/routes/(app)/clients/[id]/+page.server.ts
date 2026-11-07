@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { listClientAppointments } from '#lib/server/appointments.ts';
 import {
 	addFormulaNote,
@@ -7,7 +7,9 @@ import {
 	listFormulaNotes,
 	setClientArchived
 } from '#lib/server/clients.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { deleteClientData } from '#lib/server/client-privacy.ts';
+import { requireOwner, requireTenant } from '#lib/server/guards.ts';
+import { m } from '#lib/paraglide/messages.js';
 import { listStaff } from '#lib/server/staff.ts';
 import { formatInstant } from '#lib/server/time.ts';
 import { fieldErrors, formValues, formulaNoteSchema, uuidSchema } from '#lib/server/validation.ts';
@@ -72,6 +74,27 @@ export const actions: Actions = {
 		if (!noteId.success) error(400);
 
 		await deleteFormulaNote(companyId, parseId(params.id), noteId.data);
+	},
+
+	deleteClient: async ({ params, request, locals }) => {
+		const { companyId, user } = requireOwner(locals);
+		const id = parseId(params.id);
+		const data = await request.formData();
+
+		const client = await getClient(companyId, id);
+		if (!client) error(404);
+
+		const name = `${client.firstName} ${client.lastName}`.trim();
+		if (String(data.get('confirmName') ?? '').trim() !== name) {
+			return fail(400, { deleteError: m.client_delete_name_mismatch() });
+		}
+
+		const result = await deleteClientData(companyId, id, { id: user.id, name: user.name });
+		if (result === 'not_found') error(404);
+		if (result === 'has_bookings')
+			return fail(400, { deleteError: m.client_delete_has_bookings() });
+
+		redirect(303, '/clients');
 	},
 
 	setArchived: async ({ params, request, locals }) => {

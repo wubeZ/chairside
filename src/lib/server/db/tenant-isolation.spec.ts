@@ -12,6 +12,8 @@ import {
 } from '#lib/server/company.ts';
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
+import { listAuditEvents } from '#lib/server/audit.ts';
+import { buildClientExport, deleteClientData } from '#lib/server/client-privacy.ts';
 import { getReport } from '#lib/server/reports.ts';
 import {
 	completeAppointment,
@@ -53,6 +55,7 @@ import { db } from './index';
 import {
 	appointment,
 	appointmentService,
+	auditEvent,
 	client,
 	company,
 	formulaNote,
@@ -1120,5 +1123,73 @@ describe('payments and reports isolation', () => {
 
 		expect(report.totals.revenueMinor).toBe(0);
 		expect(report.byStylist).toEqual([]);
+	});
+});
+
+describe('audit log and client privacy isolation', () => {
+	let a: Tenant & { clientId: string };
+	let b: Tenant & { clientId: string };
+	const actor = { id: null as unknown as string, name: 'Owner' };
+
+	async function create(tenant: Tenant) {
+		const clientId = await createClient(tenant.companyId, {
+			firstName: 'Secret',
+			lastName: 'Person',
+			email: 'secret@example.test',
+			phone: '',
+			preferences: '',
+			allergies: 'Peroxide'
+		});
+		return { ...tenant, clientId };
+	}
+
+	beforeAll(async () => {
+		a = await create(await createTenant('Company A'));
+		b = await create(await createTenant('Company B'));
+		await buildClientExport(b.companyId, b.clientId, actor);
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+	});
+
+	it('returns no audit rows without a tenant context', async () => {
+		expect(await db.select().from(auditEvent)).toEqual([]);
+	});
+
+	it('hides another company’s audit events', async () => {
+		expect(await listAuditEvents(a.companyId)).toEqual([]);
+		expect(await listAuditEvents(b.companyId)).toHaveLength(1);
+		expect(await listAuditEvents(a.companyId, { targetId: b.clientId })).toEqual([]);
+	});
+
+	it('cannot add an audit event to another company', async () => {
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(auditEvent).values({
+					companyId: b.companyId,
+					actorName: 'Forged',
+					action: 'client_deleted',
+					targetId: b.clientId
+				})
+			)
+		);
+	});
+
+	it('can’t change or delete the company’s own audit events', async () => {
+		await expect(
+			withTenant(b.companyId, (tx) => tx.update(auditEvent).set({ actorName: 'Someone else' }))
+		).rejects.toMatchObject({ cause: { code: '42501' } });
+		await expect(withTenant(b.companyId, (tx) => tx.delete(auditEvent))).rejects.toMatchObject({
+			cause: { code: '42501' }
+		});
+	});
+
+	it('can’t export or delete another company’s client', async () => {
+		expect(await buildClientExport(a.companyId, b.clientId, actor)).toBeNull();
+		expect(await deleteClientData(a.companyId, b.clientId, actor)).toBe('not_found');
+		expect((await getClient(b.companyId, b.clientId))?.allergies).toBe('Peroxide');
 	});
 });

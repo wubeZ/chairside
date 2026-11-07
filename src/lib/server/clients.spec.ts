@@ -180,6 +180,12 @@ describe('listClients', () => {
 		expect(await names(query)).toEqual(expected);
 	});
 
+	it('ignores accents in names, in both directions', async () => {
+		expect(await names('avila')).toEqual(['Ana']);
+		expect(await names('Ávila')).toEqual(['Ana']);
+		expect(await names('jáne')).toEqual(['Jane']);
+	});
+
 	it('treats search wildcards as ordinary characters', async () => {
 		expect(await names('100%')).toEqual(['100%']);
 		expect(await names('%')).toEqual(['100%']);

@@ -279,6 +279,8 @@ export const client = pgTable(
 		preferences: text('preferences').notNull().default(''),
 		allergies: text('allergies').notNull().default(''),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
+		// Set when personal details were erased. The row stays so past revenue stays correct.
+		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		...timestamps
 	},
 	(t) => [
@@ -418,5 +420,49 @@ export const payment = pgTable(
 		}).onDelete('cascade'),
 		check('payment_amount_not_negative', sql`amount_minor >= 0`),
 		tenantPolicy('payment')
+	]
+);
+
+export const auditAction = pgEnum('audit_action', [
+	'payment_recorded',
+	'payment_removed',
+	'client_exported',
+	'client_deleted'
+]);
+
+export type AuditDetails = { amountMinor?: number; currency?: string; method?: string };
+
+/**
+ * An append-only record of sensitive actions. The app role can only read and add rows: a
+ * migration revokes update and delete. Details never include client information.
+ */
+export const auditEvent = pgTable(
+	'audit_event',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id')
+			.notNull()
+			.references(() => company.id, { onDelete: 'cascade' }),
+		actorUserId: text('actor_user_id').references(() => user.id, { onDelete: 'set null' }),
+		// Kept as text, so the record still names someone whose account has gone.
+		actorName: text('actor_name').notNull(),
+		action: auditAction('action').notNull(),
+		targetId: uuid('target_id').notNull(),
+		details: jsonb('details').$type<AuditDetails>().notNull().default({}),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('audit_event_company_idx').on(t.companyId, t.createdAt),
+		index('audit_event_target_idx').on(t.targetId),
+		pgPolicy('audit_event_read', {
+			for: 'select',
+			to: appRole,
+			using: sql`company_id = ${currentCompanyId}`
+		}),
+		pgPolicy('audit_event_add', {
+			for: 'insert',
+			to: appRole,
+			withCheck: sql`company_id = ${currentCompanyId}`
+		})
 	]
 );

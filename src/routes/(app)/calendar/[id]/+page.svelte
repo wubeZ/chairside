@@ -59,9 +59,13 @@
 			<dd>{appointment.whenLabel}</dd>
 			<dt class="text-neutral-700">{m.appointment_client()}</dt>
 			<dd>
-				<a class="link" href={resolve('/(app)/clients/[id]', { id: appointment.clientId })}>
+				{#if appointment.clientDeletedAt}
 					{appointment.clientName}
-				</a>
+				{:else}
+					<a class="link" href={resolve('/(app)/clients/[id]', { id: appointment.clientId })}>
+						{appointment.clientName}
+					</a>
+				{/if}
 			</dd>
 			<dt class="text-neutral-700">{m.appointment_stylist()}</dt>
 			<dd>{appointment.staffName}</dd>
@@ -169,6 +173,28 @@
 			{/if}
 		</form>
 	</section>
+
+	{#if data.paymentEvents.length > 0}
+		<section aria-labelledby="payment-history-heading">
+			<h2 id="payment-history-heading" class="section-title mb-2">{m.payment_history()}</h2>
+			<ul class="space-y-1 text-sm">
+				{#each data.paymentEvents as event (event.id)}
+					<li>
+						{event.action === 'payment_recorded'
+							? m.audit_payment_recorded({
+									actor: event.actorName,
+									amount: price(event.amountMinor)
+								})
+							: m.audit_payment_removed({
+									actor: event.actorName,
+									amount: price(event.amountMinor)
+								})}
+						<span class="text-neutral-700">· {event.when}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	{#if appointment.status === 'booked'}
 		<section aria-labelledby="edit-heading">

@@ -24,12 +24,16 @@ function escapeLike(value: string): string {
 	return value.replace(/[\\%_]/g, '\\$&');
 }
 
-/** Matches name in either order, email, or phone. Phones compare by digits, ignoring format. */
+/**
+ * Matches name in either order, ignoring accents, or email, or phone. Phones compare by digits,
+ * ignoring format.
+ */
 function searchCondition(query: string): SQL | undefined {
 	const pattern = `%${escapeLike(query.trim().replace(/\s+/g, ' '))}%`;
+	const accentless = sql`unaccent(${pattern})`;
 	const conditions: (SQL | undefined)[] = [
-		ilike(sql`${client.firstName} || ' ' || ${client.lastName}`, pattern),
-		ilike(sql`${client.lastName} || ' ' || ${client.firstName}`, pattern),
+		ilike(sql`unaccent(${client.firstName} || ' ' || ${client.lastName})`, accentless),
+		ilike(sql`unaccent(${client.lastName} || ' ' || ${client.firstName})`, accentless),
 		ilike(client.email, pattern)
 	];
 
@@ -50,6 +54,7 @@ export async function listClients(
 	const page = Math.max(options.page ?? 1, 1);
 	const query = options.query?.trim() ?? '';
 	const where = and(
+		isNull(client.deletedAt),
 		options.archived ? isNotNull(client.archivedAt) : isNull(client.archivedAt),
 		query ? searchCondition(query) : undefined
 	);
@@ -79,7 +84,10 @@ export async function listClients(
 
 export async function getClient(companyId: string, clientId: string) {
 	return withTenant(companyId, async (tx) => {
-		const [row] = await tx.select().from(client).where(eq(client.id, clientId));
+		const [row] = await tx
+			.select()
+			.from(client)
+			.where(and(eq(client.id, clientId), isNull(client.deletedAt)));
 		return row ?? null;
 	});
 }
@@ -101,7 +109,11 @@ export async function updateClient(
 	input: ClientInput
 ): Promise<boolean> {
 	const rows = await withTenant(companyId, (tx) =>
-		tx.update(client).set(input).where(eq(client.id, clientId)).returning({ id: client.id })
+		tx
+			.update(client)
+			.set(input)
+			.where(and(eq(client.id, clientId), isNull(client.deletedAt)))
+			.returning({ id: client.id })
 	);
 	return rows.length > 0;
 }
@@ -115,7 +127,7 @@ export async function setClientArchived(
 		tx
 			.update(client)
 			.set({ archivedAt: archived ? new Date() : null })
-			.where(eq(client.id, clientId))
+			.where(and(eq(client.id, clientId), isNull(client.deletedAt)))
 			.returning({ id: client.id })
 	);
 	return rows.length > 0;
@@ -147,7 +159,10 @@ export async function addFormulaNote(
 	const staffId = input.staffId || null;
 
 	return withTenant(companyId, async (tx) => {
-		const [person] = await tx.select({ id: client.id }).from(client).where(eq(client.id, clientId));
+		const [person] = await tx
+			.select({ id: client.id })
+			.from(client)
+			.where(and(eq(client.id, clientId), isNull(client.deletedAt)));
 		if (!person) return false;
 
 		if (staffId) {
@@ -220,7 +235,8 @@ async function existingKeys(companyId: string): Promise<string[]> {
 				email: client.email,
 				phone: client.phone
 			})
-			.from(client);
+			.from(client)
+			.where(isNull(client.deletedAt));
 		return rows.flatMap(duplicateKeys);
 	});
 }
@@ -243,7 +259,8 @@ export async function importClients(companyId: string, rows: ClientInput[]) {
 				email: client.email,
 				phone: client.phone
 			})
-			.from(client);
+			.from(client)
+			.where(isNull(client.deletedAt));
 		const { fresh, duplicates } = splitDuplicates(rows, existing.flatMap(duplicateKeys));
 
 		for (let start = 0; start < fresh.length; start += 500) {

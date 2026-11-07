@@ -1,6 +1,6 @@
 # Salon CRM: Requirements (v1)
 
-Status: approved 2026-11-06. "Salon CRM" is a placeholder name.
+Status: v1 built, all phases complete (2026-11-07). "Salon CRM" is a placeholder name.
 
 ## 1. Product summary
 
@@ -207,3 +207,8 @@ Each phase ends with a review from you and its own git commit.
 - Revenue counts on the local date of the visit at its location, not the date the payment was recorded, so entering old paper records places them correctly.
 - Reports follow the location switcher, except the comparison by location, which always shows every location. Top services are valued at booked prices, not amounts paid.
 - A client counts as new in a period if they had no completed visit, at any location, before it began.
+- "Permanently delete client" irreversibly erases the client's personal details, formula notes and appointment notes, but keeps their past appointments and payments anonymously as "Deleted client", so past revenue doesn't change. Deletion waits until upcoming appointments are cancelled.
+- Only owners can export or delete a client, and only owners see the Activity page.
+- An append-only audit log records payments recorded and removed, and client exports and deletions, with who did it and when. The app's database role can't edit or delete it. It never stores client details.
+- Client search ignores accents, using the Postgres `unaccent` extension.
+- Accessibility target is WCAG 2.2 AA, checked automatically on every page with axe, plus keyboard and tablet-width tests. Automated checks can't catch everything, so a manual screen reader review is still worth doing before launch.

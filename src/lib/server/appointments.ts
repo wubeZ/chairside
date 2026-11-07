@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, inArray, lt, ne } from 'drizzle-orm';
+import { recordEvent, type Actor } from '#lib/server/audit.ts';
 import { bookingWarnings, type BookingWarning } from '#lib/server/availability.ts';
 import {
 	appointment,
@@ -316,7 +317,8 @@ export async function completeAppointment(
 	companyId: string,
 	appointmentId: string,
 	input: PaymentInput,
-	now: Date = new Date()
+	now: Date = new Date(),
+	actor: Actor | null = null
 ): Promise<'ok' | 'not_found' | 'not_allowed' | 'too_early'> {
 	return withTenant(companyId, async (tx) => {
 		const [current] = await tx
@@ -336,6 +338,7 @@ export async function completeAppointment(
 		if (paid) return 'not_allowed';
 
 		const [owner] = await tx.select({ currency: company.currency }).from(company);
+		const currency = (owner as { currency: string }).currency;
 
 		await tx
 			.update(appointment)
@@ -345,7 +348,12 @@ export async function completeAppointment(
 			companyId,
 			appointmentId,
 			amountMinor: input.amountMinor,
-			currency: (owner as { currency: string }).currency,
+			currency,
+			method: input.method
+		});
+		await recordEvent(tx, companyId, actor, 'payment_recorded', appointmentId, {
+			amountMinor: input.amountMinor,
+			currency,
 			method: input.method
 		});
 		return 'ok';
@@ -353,10 +361,24 @@ export async function completeAppointment(
 }
 
 /** Removes a recorded payment so it can be corrected, or the appointment reopened. */
-export async function removePayment(companyId: string, appointmentId: string): Promise<void> {
-	await withTenant(companyId, (tx) =>
-		tx.delete(payment).where(eq(payment.appointmentId, appointmentId))
-	);
+export async function removePayment(
+	companyId: string,
+	appointmentId: string,
+	actor: Actor | null = null
+): Promise<void> {
+	await withTenant(companyId, async (tx) => {
+		const [removed] = await tx
+			.delete(payment)
+			.where(eq(payment.appointmentId, appointmentId))
+			.returning();
+		if (removed) {
+			await recordEvent(tx, companyId, actor, 'payment_removed', appointmentId, {
+				amountMinor: removed.amountMinor,
+				currency: removed.currency,
+				method: removed.method
+			});
+		}
+	});
 }
 
 async function withLines<T extends { id: string }>(tx: Tx, rows: T[]) {
@@ -409,6 +431,7 @@ export async function getAppointment(companyId: string, appointmentId: string) {
 			.select({
 				...summaryFields,
 				clientAllergies: client.allergies,
+				clientDeletedAt: client.deletedAt,
 				locationName: location.name,
 				timeZone: location.timeZone
 			})

@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Field from '#lib/components/Field.svelte';
+	import FormMessage from '#lib/components/FormMessage.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
 	import { formatDate } from '#lib/dates.ts';
@@ -259,4 +260,43 @@
 			{client.archivedAt ? m.client_unarchive() : m.client_archive()}
 		</button>
 	</form>
+
+	{#if data.role === 'owner'}
+		<section
+			aria-labelledby="privacy-heading"
+			class="space-y-4 rounded-md border border-neutral-300 p-4"
+		>
+			<h2 id="privacy-heading" class="section-title">{m.client_privacy()}</h2>
+			<div>
+				<p class="mb-2 text-sm text-neutral-700">{m.client_export_intro()}</p>
+				<!-- A file download, so the browser must load it rather than the client router. -->
+				<a
+					class="btn btn-secondary"
+					href={resolve('/(app)/clients/[id]/export', { id: client.id })}
+					download
+					data-sveltekit-reload
+				>
+					{m.client_export()}
+				</a>
+			</div>
+			<form
+				method="POST"
+				action="?/deleteClient"
+				class="space-y-3 border-t border-neutral-200 pt-4"
+				use:enhance={() =>
+					({ update }) =>
+						update({ reset: false })}
+			>
+				<p class="text-sm text-neutral-700">{m.client_delete_intro()}</p>
+				<FormMessage kind="error" message={form?.deleteError} />
+				<Field
+					label={m.client_delete_confirm_label({ name })}
+					name="confirmName"
+					autocomplete="off"
+					required
+				/>
+				<button type="submit" class="btn btn-danger">{m.client_delete()}</button>
+			</form>
+		</section>
+	{/if}
 </div>

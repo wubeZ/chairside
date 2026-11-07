@@ -25,9 +25,11 @@
 		"db:studio": "drizzle-kit studio",
 		"db:stop": "docker compose stop",
 		"paraglide": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
-		"db:setup": "./scripts/db-setup.sh"
+		"db:setup": "./scripts/db-setup.sh",
+		"db:seed": "node --env-file=.env scripts/seed-demo.mjs"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.0",
 		"@eslint/js": "^10.0.1",
 		"@inlang/paraglide-js": "^2.18.2",
 		"@playwright/test": "^1.60.0",
