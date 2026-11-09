@@ -54,7 +54,7 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 	// No matching route: let SvelteKit render its 404.
 	if (!route) return resolve(event);
 
-	if (route.startsWith('/invite/')) return resolve(event);
+	if (route === '/health' || route.startsWith('/invite/')) return resolve(event);
 
 	if (route.startsWith('/(auth)/')) {
 		if (user) redirect(303, '/');

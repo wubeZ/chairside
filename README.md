@@ -38,19 +38,20 @@ run against anything but a local database.
 
 ## Commands
 
-| Command                                      | Purpose                                       |
-| -------------------------------------------- | --------------------------------------------- |
-| `npm run dev`                                | Start the dev server                          |
-| `npm run build`                              | Build for production (Node adapter)           |
-| `npm run check`                              | Type-check the project                        |
-| `npm run lint` / `npm run format`            | Check / fix linting and formatting            |
-| `npm run test:unit`                          | Run unit and component tests in watch mode    |
-| `npm run test:e2e`                           | Run Playwright end-to-end tests               |
-| `npm test`                                   | Run all tests once                            |
-| `npm run db:start` / `npm run db:stop`       | Start / stop local Postgres                   |
-| `npm run db:generate` / `npm run db:migrate` | Create / apply schema migrations              |
-| `npm run db:seed`                            | Create or replace a demo company (local only) |
-| `npm run db:studio`                          | Browse the database in Drizzle Studio         |
+| Command                                      | Purpose                                                       |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| `npm run dev`                                | Start the dev server                                          |
+| `npm run build`                              | Build for production (Node adapter)                           |
+| `npm run check`                              | Type-check the project                                        |
+| `npm run lint` / `npm run format`            | Check / fix linting and formatting                            |
+| `npm run test:unit`                          | Run unit and component tests in watch mode                    |
+| `npm run verify`                             | Run every check, then a production build (before each commit) |
+| `npm run test:e2e`                           | Run Playwright end-to-end tests                               |
+| `npm test`                                   | Run all tests once                                            |
+| `npm run db:start` / `npm run db:stop`       | Start / stop local Postgres                                   |
+| `npm run db:generate` / `npm run db:migrate` | Create / apply schema migrations                              |
+| `npm run db:seed`                            | Create or replace a demo company (local only)                 |
+| `npm run db:studio`                          | Browse the database in Drizzle Studio                         |
 
 Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
 
@@ -65,6 +66,27 @@ npm run reset-link -- person@example.com
 This prints a one-time link that works for an hour, like the one a reset email would contain.
 Send it to the person yourself. It reads `DATABASE_ADMIN_URL` and `ORIGIN` from `.env`. Owners
 share invitation links themselves from the Team page.
+
+## Deploying with Docker
+
+```sh
+docker build -t chairside .
+docker run -p 3000:3000 --env-file production.env chairside
+```
+
+On start, the container applies any new database migrations, then serves the app on port 3000.
+It needs these environment variables:
+
+| Variable             | Purpose                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`       | The `salon_app` role's connection, used by the app                                                           |
+| `DATABASE_ADMIN_URL` | The database owner's connection, used only for migrations. Leave it out to run migrations as a separate step |
+| `ORIGIN`             | The public address, such as `https://app.example.com`                                                        |
+| `BETTER_AUTH_SECRET` | A unique secret: `openssl rand -base64 32`                                                                   |
+| `BODY_SIZE_LIMIT`    | `3M`, so CSV imports aren't rejected                                                                         |
+
+The host can watch `/health`, which returns 200 while the app can reach its database and 503
+when it can't. The image also has a Docker health check that uses it.
 
 ## Before deploying
 
