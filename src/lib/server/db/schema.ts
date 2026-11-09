@@ -183,6 +183,8 @@ export const staff = pgTable(
 		email: text('email').notNull().default(''),
 		phone: text('phone').notNull().default(''),
 		isActive: boolean('is_active').notNull().default(true),
+		// Which of the eight stylist colours to use. Stored, so colours never move between people.
+		colorIndex: integer('color_index').notNull().default(0),
 		...timestamps
 	},
 	(t) => [

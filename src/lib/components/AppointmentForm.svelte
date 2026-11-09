@@ -97,7 +97,7 @@
 <form
 	method="POST"
 	{action}
-	class="max-w-2xl space-y-5"
+	class="space-y-6"
 	oninput={() => (showWarnings = false)}
 	use:enhance={() =>
 		async ({ update }) => {
@@ -108,7 +108,7 @@
 	<FormMessage kind="error" {message} />
 
 	<fieldset>
-		<legend class="text-sm font-medium text-fg">{m.appointment_client()}</legend>
+		<legend class="label">{m.appointment_client()}</legend>
 
 		{#if !initial.client}
 			<div class="mt-2 flex flex-wrap gap-4 text-sm">
@@ -151,7 +151,7 @@
 		{:else if selected}
 			<input type="hidden" name="clientId" value={selected.id} />
 			<div
-				class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-input p-3 text-sm"
+				class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-canvas p-3 text-sm"
 			>
 				<p>
 					{m.appointment_client_selected({ name: selected.name })}
@@ -162,9 +162,7 @@
 				</button>
 			</div>
 			{#if selected.allergies}
-				<p
-					class="mt-2 rounded-md border border-danger bg-danger-soft px-3 py-2 text-sm text-danger"
-				>
+				<p class="mt-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
 					<strong>{m.client_allergies()}:</strong>
 					{selected.allergies}
 				</p>
@@ -214,14 +212,16 @@
 	</fieldset>
 
 	<fieldset>
-		<legend class="text-sm font-medium text-fg">{m.appointment_services()}</legend>
+		<legend class="label">{m.appointment_services()}</legend>
 		{#if errors?.serviceIds}
 			<p class="mt-1 text-sm text-danger">{errors.serviceIds}</p>
 		{/if}
-		<ul class="mt-1 grid gap-1 sm:grid-cols-2">
+		<ul class="mt-2 grid gap-2 sm:grid-cols-2">
 			{#each services as service (service.id)}
 				<li>
-					<label class="flex min-h-10 items-center gap-2 text-sm">
+					<label
+						class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-muted has-checked:border-fg has-checked:bg-muted"
+					>
 						<input
 							type="checkbox"
 							name="serviceId"

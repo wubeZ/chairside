@@ -7,7 +7,8 @@
 </script>
 
 <!-- Live regions stay mounted so screen readers announce the message when it appears. -->
-<div role={kind === 'error' ? 'alert' : 'status'}>
+<!-- When empty it takes no space in a stacked layout, but stays mounted. -->
+<div role={kind === 'error' ? 'alert' : 'status'} class="empty:m-0!">
 	{#if message}
 		<p
 			class={[

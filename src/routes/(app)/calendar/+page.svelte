@@ -1,6 +1,11 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Contact } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import ChooseLocation from '#lib/components/ChooseLocation.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import { stylistClass } from '#lib/stylist-colors.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -21,6 +26,26 @@
 		cancelled: () => m.status_cancelled(),
 		no_show: () => m.status_no_show()
 	};
+
+	/** Minutes since midnight at the location, updated every minute, for the current-time line. */
+	let nowMinute = $state<number | null>(null);
+
+	onMount(() => {
+		const update = () => {
+			if (!calendar) return;
+			const parts = new Intl.DateTimeFormat('en-GB', {
+				timeZone: calendar.zone,
+				hour: '2-digit',
+				minute: '2-digit',
+				hourCycle: 'h23'
+			}).formatToParts(new Date());
+			const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+			nowMinute = value('hour') * 60 + value('minute');
+		};
+		update();
+		const timer = setInterval(update, 60_000);
+		return () => clearInterval(timer);
+	});
 </script>
 
 <svelte:head>
@@ -30,62 +55,74 @@
 {#if !calendar}
 	<ChooseLocation locations={data.locations} />
 {:else}
-	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+	<header class="mb-5 flex flex-wrap items-start justify-between gap-3">
 		<div>
 			<h1 class="page-title">{calendar.locationName}</h1>
-			<p class="text-fg">{calendar.heading}</p>
+			<p class="mt-1 text-sm text-fg-muted">{calendar.heading}</p>
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
-		<a class="btn btn-primary" href={`${newBase}?date=${calendar.date}`}>{m.calendar_new()}</a>
-	</div>
+		<a class="btn btn-primary" href={`${newBase}?date=${calendar.date}`}>
+			<CalendarPlus class="size-4" aria-hidden="true" />
+			{m.calendar_new()}
+		</a>
+	</header>
 
-	<div class="mb-2 flex flex-wrap items-end gap-2">
+	<div class="card mb-4 flex flex-wrap items-end gap-3 p-3">
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- all built from resolve -->
-		<a
-			class="btn btn-secondary"
-			href={hrefFor(calendar.previous, calendar.view)}
-			aria-label={calendar.view === 'week' ? m.calendar_previous_week() : m.calendar_previous_day()}
-		>
-			‹
-		</a>
-		<a class="btn btn-secondary" href={hrefFor(calendar.today, calendar.view)}>
-			{m.calendar_today()}
-		</a>
-		<a
-			class="btn btn-secondary"
-			href={hrefFor(calendar.next, calendar.view)}
-			aria-label={calendar.view === 'week' ? m.calendar_next_week() : m.calendar_next_day()}
-		>
-			›
-		</a>
+		<div class="flex items-center gap-1">
+			<a
+				class="btn btn-secondary px-2.5"
+				href={hrefFor(calendar.previous, calendar.view)}
+				aria-label={calendar.view === 'week'
+					? m.calendar_previous_week()
+					: m.calendar_previous_day()}
+			>
+				<ChevronLeft class="size-4" aria-hidden="true" />
+			</a>
+			<a class="btn btn-secondary" href={hrefFor(calendar.today, calendar.view)}>
+				{m.calendar_today()}
+			</a>
+			<a
+				class="btn btn-secondary px-2.5"
+				href={hrefFor(calendar.next, calendar.view)}
+				aria-label={calendar.view === 'week' ? m.calendar_next_week() : m.calendar_next_day()}
+			>
+				<ChevronRight class="size-4" aria-hidden="true" />
+			</a>
+		</div>
 
 		<form method="GET" class="flex items-end gap-2">
 			<input type="hidden" name="view" value={calendar.view} />
 			<div>
-				<label for="calendar-date" class="label">
-					{m.calendar_go_to_date()}
-				</label>
+				<label for="calendar-date" class="sr-only">{m.calendar_go_to_date()}</label>
 				<input
 					id="calendar-date"
 					type="date"
 					name="date"
 					value={calendar.date}
-					class="input mt-1.5"
+					class="input w-auto"
+					title={m.calendar_go_to_date()}
 				/>
 			</div>
 			<button type="submit" class="btn btn-secondary">{m.calendar_go()}</button>
 		</form>
 
-		<nav aria-label={m.calendar_view()} class="ml-auto flex gap-1">
+		<nav aria-label={m.calendar_view()} class="ml-auto flex rounded-lg bg-muted p-1">
 			<a
-				class={['btn', calendar.view === 'day' ? 'btn-primary' : 'btn-secondary']}
+				class={[
+					'btn btn-sm min-h-8',
+					calendar.view === 'day' ? 'bg-surface text-fg shadow-sm' : 'btn-ghost'
+				]}
 				aria-current={calendar.view === 'day' ? 'page' : undefined}
 				href={hrefFor(calendar.date, 'day')}
 			>
 				{m.calendar_view_day()}
 			</a>
 			<a
-				class={['btn', calendar.view === 'week' ? 'btn-primary' : 'btn-secondary']}
+				class={[
+					'btn btn-sm min-h-8',
+					calendar.view === 'week' ? 'bg-surface text-fg shadow-sm' : 'btn-ghost'
+				]}
 				aria-current={calendar.view === 'week' ? 'page' : undefined}
 				href={hrefFor(calendar.date, 'week')}
 			>
@@ -95,7 +132,7 @@
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</div>
 
-	<p class="mb-3 text-sm text-fg-muted">
+	<p class="mb-3 text-xs text-fg-muted">
 		{m.calendar_time_zone_note({
 			location: calendar.locationName,
 			zone: calendar.zone.replaceAll('_', ' ')
@@ -105,19 +142,27 @@
 	{#if calendar.view === 'day'}
 		{@const day = calendar.day}
 		{@const gridHeight = day.endMinute - day.startMinute}
+		{@const showNow =
+			calendar.date === calendar.today &&
+			nowMinute !== null &&
+			nowMinute >= day.startMinute &&
+			nowMinute <= day.endMinute}
 
 		{#if day.columns.length === 0}
-			<p class="text-fg-muted">{m.calendar_no_staff({ location: calendar.locationName })}</p>
-			<a class="link mt-1 inline-block text-sm" href={resolve('/(app)/staff')}>{m.nav_staff()}</a>
+			<div class="card">
+				<EmptyState icon={Contact} title={m.calendar_no_staff({ location: calendar.locationName })}>
+					<a class="btn btn-secondary" href={resolve('/(app)/staff')}>{m.nav_staff()}</a>
+				</EmptyState>
+			</div>
 		{:else}
-			<div class="overflow-x-auto rounded-md border border-border">
-				<div class="flex min-w-fit">
+			<div class="card overflow-x-auto">
+				<div class="relative flex min-w-fit">
 					<div class="sticky left-0 z-20 w-16 shrink-0 border-r border-border bg-surface">
-						<div class="h-11 border-b border-border"></div>
+						<div class="h-12 border-b border-border"></div>
 						<div class="relative" style:height={px(gridHeight)} aria-hidden="true">
 							{#each day.slotLabels.filter((slot) => slot.minute % 60 === 0) as slot (slot.minute)}
 								<span
-									class="absolute right-2 text-xs text-fg-muted"
+									class="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-fg-muted tabular-nums"
 									style:top={px(slot.minute - day.startMinute)}
 								>
 									{slot.label}
@@ -128,19 +173,32 @@
 
 					{#each day.columns as column (column.id)}
 						<section
-							class="w-44 shrink-0 border-r border-border last:border-r-0"
+							class={[
+								'w-48 shrink-0 border-r border-border last:border-r-0',
+								stylistClass(column.colorIndex)
+							]}
 							aria-labelledby="column-{column.id}"
 						>
 							<h2
 								id="column-{column.id}"
-								class="flex h-11 flex-col justify-center truncate border-b border-border px-2 text-sm font-medium"
+								class="flex h-12 items-center gap-2 border-b border-border px-3 text-sm font-semibold"
 							>
-								{column.name}
+								<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"
+								></span>
+								<span class="truncate">{column.name}</span>
 								{#if column.isOff}
-									<span class="text-xs font-normal text-warning">{m.calendar_time_off()}</span>
+									<span
+										class="ml-auto shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning"
+									>
+										{m.calendar_time_off()}
+									</span>
 								{/if}
 							</h2>
-							<div class="relative bg-muted" style:height={px(gridHeight)}>
+							<!-- Outside working hours is shaded and striped, so it doesn't rely on colour alone. -->
+							<div
+								class="relative bg-muted bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_oklab,var(--border)_60%,transparent)_6px_7px)]"
+								style:height={px(gridHeight)}
+							>
 								{#if column.working && !column.isOff}
 									<div
 										class="absolute inset-x-0 bg-surface"
@@ -157,8 +215,8 @@
 										href={`${newBase}?date=${calendar.date}&time=${slot.value}&staff=${column.id}`}
 										aria-label={m.calendar_book_slot({ stylist: column.name, time: slot.label })}
 										class={[
-											'absolute inset-x-0 border-t hover:bg-muted',
-											slot.minute % 60 === 0 ? 'border-border' : 'border-border'
+											'absolute inset-x-0 border-t transition-colors hover:bg-muted/70',
+											slot.minute % 60 === 0 ? 'border-border' : 'border-border/40'
 										]}
 										style:top={px(slot.minute - day.startMinute)}
 										style:height={px(day.slotMinutes)}
@@ -167,6 +225,7 @@
 								{/each}
 
 								{#each column.appointments as card (card.id)}
+									{@const short = card.endMinute - card.startMinute < 40}
 									<a
 										href={resolve('/(app)/calendar/[id]', { id: card.id })}
 										aria-label={m.calendar_appointment_label({
@@ -175,35 +234,61 @@
 											services: card.serviceNames
 										}) + `, ${statusLabels[card.status]?.()}`}
 										class={[
-											'absolute inset-x-1 z-10 overflow-hidden rounded border-l-4 px-1.5 py-0.5 text-xs leading-tight shadow-sm',
-											card.status === 'completed'
-												? 'border-border-input bg-muted text-fg'
-												: 'border-fg bg-muted text-fg'
+											'absolute inset-x-1 z-10 overflow-hidden rounded-md border border-l-[3px] border-border border-l-(--stylist) bg-surface px-2 py-1 text-xs leading-snug shadow-sm transition-shadow hover:shadow-md',
+											card.status === 'completed' && 'bg-muted text-fg-muted'
 										]}
-										style:top={px(card.startMinute - day.startMinute)}
-										style:height={px(card.endMinute - card.startMinute)}
+										style:top={`calc(${px(card.startMinute - day.startMinute)} + 1px)`}
+										style:height={`calc(${px(card.endMinute - card.startMinute)} - 2px)`}
 									>
-										<span class="font-semibold">{card.timeLabel}</span>
-										{card.clientName}
-										<span class="block truncate">{card.serviceNames}</span>
+										<span class="flex items-center gap-1 font-semibold text-fg">
+											{#if card.status === 'completed'}
+												<CircleCheck class="size-3 shrink-0 text-success" aria-hidden="true" />
+											{/if}
+											<span class="truncate">
+												{card.clientName}
+												{#if short}<span class="font-normal text-fg-muted">
+														· {card.timeLabel}</span
+													>{/if}
+											</span>
+										</span>
+										{#if !short}
+											<span class="block truncate text-fg-muted tabular-nums">{card.timeLabel}</span
+											>
+											<span class="block truncate text-fg-muted">{card.serviceNames}</span>
+										{/if}
 									</a>
 								{/each}
 							</div>
 						</section>
 					{/each}
+
+					{#if showNow && nowMinute !== null}
+						<!-- Decorative: screen reader users have the appointment times themselves. -->
+						<div
+							class="pointer-events-none absolute inset-x-0 z-30 flex items-center"
+							style:top={`calc(3rem + ${px(nowMinute - day.startMinute)})`}
+							aria-hidden="true"
+							data-now-line
+						>
+							<span class="ml-12 size-2.5 rounded-full bg-danger-solid"></span>
+							<span class="h-0.5 flex-1 bg-danger-solid"></span>
+						</div>
+					{/if}
 				</div>
 			</div>
 
 			{#if day.offGrid.length > 0}
-				<section class="mt-6 max-w-3xl" aria-labelledby="off-grid-heading">
-					<h2 id="off-grid-heading" class="section-title mb-2">{m.calendar_not_on_grid()}</h2>
-					<ul class="space-y-1 text-sm">
+				<section class="card mt-6 overflow-hidden" aria-labelledby="off-grid-heading">
+					<h2 id="off-grid-heading" class="section-title px-5 pt-4 pb-3">
+						{m.calendar_not_on_grid()}
+					</h2>
+					<ul class="divide-y divide-border border-t border-border text-sm">
 						{#each day.offGrid as card (card.id)}
-							<li>
+							<li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
 								<a class="link" href={resolve('/(app)/calendar/[id]', { id: card.id })}>
 									{card.timeLabel}, {card.clientName}, {card.staffName}
 								</a>
-								<span class="text-fg-muted"> · {statusLabels[card.status]?.()}</span>
+								<StatusBadge status={card.status} />
 							</li>
 						{/each}
 					</ul>
@@ -213,37 +298,62 @@
 	{:else}
 		{@const week = calendar.week}
 		{#if week.rows.length === 0}
-			<p class="text-fg-muted">{m.calendar_no_staff({ location: calendar.locationName })}</p>
-			<a class="link mt-1 inline-block text-sm" href={resolve('/(app)/staff')}>{m.nav_staff()}</a>
+			<div class="card">
+				<EmptyState icon={Contact} title={m.calendar_no_staff({ location: calendar.locationName })}>
+					<a class="btn btn-secondary" href={resolve('/(app)/staff')}>{m.nav_staff()}</a>
+				</EmptyState>
+			</div>
 		{:else}
-			<div class="overflow-x-auto rounded-md border border-border">
+			<div class="card overflow-x-auto">
 				<table class="w-full min-w-[56rem] table-fixed border-collapse text-left text-xs">
 					<thead>
 						<tr>
-							<th scope="col" class="w-28 border-b border-border-input p-2 text-sm font-medium">
+							<th
+								scope="col"
+								class="w-36 border-b border-border bg-muted/50 px-3 py-2.5 text-xs font-medium tracking-wide text-fg-muted uppercase"
+							>
 								{m.appointment_stylist()}
 							</th>
 							{#each week.days as weekDay (weekDay.date)}
 								<th
 									scope="col"
-									class="border-b border-l border-border-input p-2 text-sm font-medium"
+									class={[
+										'border-b border-l border-border px-3 py-2.5 text-sm font-medium',
+										weekDay.date === calendar.today ? 'bg-muted' : 'bg-muted/50'
+									]}
 								>
 									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
-									<a class="link" href={hrefFor(weekDay.date, 'day')}>{weekDay.label}</a>
+									<a class="hover:underline" href={hrefFor(weekDay.date, 'day')}>{weekDay.label}</a>
 								</th>
 							{/each}
 						</tr>
 					</thead>
 					<tbody>
 						{#each week.rows as row (row.id)}
-							<tr>
-								<th scope="row" class="border-b border-border p-2 align-top text-sm font-medium">
-									{row.name}
+							<tr class={stylistClass(row.colorIndex)}>
+								<th
+									scope="row"
+									class="border-b border-border px-3 py-2 align-top text-sm font-semibold"
+								>
+									<span class="flex items-center gap-2">
+										<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"
+										></span>
+										<span class="truncate">{row.name}</span>
+									</span>
 								</th>
 								{#each row.days as cell (cell.date)}
-									<td class="h-16 border-b border-l border-border p-1 align-top">
+									<td
+										class={[
+											'h-20 border-b border-l border-border p-1.5 align-top',
+											cell.date === calendar.today && 'bg-muted/40'
+										]}
+									>
 										{#if cell.isOff}
-											<p class="mb-1 text-warning">{m.calendar_time_off()}</p>
+											<p
+												class="mb-1 inline-block rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning"
+											>
+												{m.calendar_time_off()}
+											</p>
 										{/if}
 										<ul class="space-y-1">
 											{#each cell.appointments as card (card.id)}
@@ -251,13 +361,11 @@
 													<a
 														href={resolve('/(app)/calendar/[id]', { id: card.id })}
 														class={[
-															'block rounded border-l-4 px-1.5 py-1 leading-tight',
-															card.status === 'completed'
-																? 'border-border-input bg-muted text-fg'
-																: 'border-fg bg-muted text-fg'
+															'block rounded-md border border-l-[3px] border-border border-l-(--stylist) bg-surface px-2 py-1 leading-snug shadow-xs hover:shadow-sm',
+															card.status === 'completed' && 'bg-muted text-fg-muted'
 														]}
 													>
-														<span class="font-semibold">{card.timeLabel}</span>
+														<span class="font-semibold text-fg tabular-nums">{card.timeLabel}</span>
 														<span class="block truncate">{card.clientName}</span>
 													</a>
 												</li>

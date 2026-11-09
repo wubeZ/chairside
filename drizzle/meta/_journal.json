@@ -64,6 +64,13 @@
       "when": 1794000819824,
       "tag": "0008_audit_immutable_and_unaccent",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794226009292,
+      "tag": "0009_stylist_colors",
+      "breakpoints": true
     }
   ]
 }

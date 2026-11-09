@@ -12,6 +12,7 @@ const person = (id: string, overrides: Partial<CalendarInput['assigned'][number]
 	id,
 	name: id.toUpperCase(),
 	isActive: true,
+	colorIndex: 0,
 	hours,
 	...overrides
 });
@@ -28,6 +29,7 @@ function appt(
 		id: `${staffId}-${date}-${start}`,
 		staffId,
 		staffName: staffId.toUpperCase(),
+		staffColor: 0,
 		startsAt,
 		endsAt: new Date(startsAt.getTime() + minutes * 60_000),
 		status,

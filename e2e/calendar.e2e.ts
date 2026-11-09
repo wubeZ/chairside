@@ -463,3 +463,33 @@ test.describe('in a browser in a different time zone', () => {
 		await expect(page.getByLabel('Date')).toHaveValue(MONDAY);
 	});
 });
+
+test('a line marks the current time on today’s calendar only', async ({ page }) => {
+	await createSalon(page, 'Now Line Salon');
+
+	// Working hours run past midnight, so the line is always within today's grid.
+	await page.goto('/settings/locations');
+	await page.getByRole('link', { name: 'Edit Downtown' }).click();
+	await page.waitForLoadState('networkidle');
+	for (const day of [
+		'Monday',
+		'Tuesday',
+		'Wednesday',
+		'Thursday',
+		'Friday',
+		'Saturday',
+		'Sunday'
+	]) {
+		await page.getByLabel(`Open on ${day}`).check();
+		await page.getByLabel(`${day} opening time`).fill('00:00');
+		await page.getByLabel(`${day} closing time`).fill('23:59');
+	}
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+
+	await page.goto('/calendar');
+	await expect(page.locator('[data-now-line]')).toBeVisible();
+
+	await page.goto(`/calendar?date=${MONDAY}&view=day`);
+	await expect(page.locator('[data-now-line]')).toHaveCount(0);
+});

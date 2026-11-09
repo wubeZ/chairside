@@ -126,10 +126,10 @@ try {
 		}
 
 		const stylists = [];
-		for (const [name, title, locationIndex] of STAFF) {
+		for (const [index, [name, title, locationIndex]] of STAFF.entries()) {
 			const [row] = await tx`
-				insert into staff (company_id, name, title)
-				values (${COMPANY_ID}, ${name}, ${title})
+				insert into staff (company_id, name, title, color_index)
+				values (${COMPANY_ID}, ${name}, ${title}, ${index})
 				returning id
 			`;
 			stylists.push({ id: row.id, locationId: locations[locationIndex] });

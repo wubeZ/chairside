@@ -479,5 +479,7 @@
 	"staff_empty_title": "No team members yet",
 	"login_intro": "Welcome back. Sign in to your salon.",
 	"signup_intro": "Set up Chairside for your salon in a couple of minutes.",
-	"reports_filters": "Period"
+	"reports_filters": "Period",
+	"appointment_summary": "Details",
+	"appointment_total_label": "Total"
 }

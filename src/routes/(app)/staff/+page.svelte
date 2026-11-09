@@ -4,6 +4,7 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { stylistClass } from '#lib/stylist-colors.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -44,7 +45,13 @@
 				<tbody>
 					{#each data.staff as person (person.id)}
 						<tr>
-							<td class="font-medium">{person.name}</td>
+							<td class={['font-medium', stylistClass(person.colorIndex)]}>
+								<span class="flex items-center gap-2">
+									<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"
+									></span>
+									{person.name}
+								</span>
+							</td>
 							<td class="text-fg-muted">{person.title}</td>
 							<td class="text-fg-muted">
 								{person.locationNames.join(', ') || m.staff_no_locations()}

@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import AppointmentForm from '#lib/components/AppointmentForm.svelte';
 	import ChooseLocation from '#lib/components/ChooseLocation.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -15,23 +16,23 @@
 {#if !data.booking}
 	<ChooseLocation locations={data.locations} />
 {:else}
-	<p class="mb-2 text-sm">
-		<a class="link" href={resolve('/(app)/calendar')}>{m.common_cancel()}</a>
-	</p>
-	<h1 class="page-title mb-4">
-		{m.appointment_new_title({ location: data.booking.locationName })}
-	</h1>
-
-	<AppointmentForm
-		submitLabel={m.appointment_book()}
-		confirmLabel={m.appointment_book_anyway()}
-		currency={data.company.currency}
-		locale={data.company.locale}
-		services={data.booking.services}
-		stylists={data.booking.stylists}
-		initial={data.booking.initial}
-		errors={form?.errors}
-		message={form?.message}
-		warnings={form?.warnings}
+	<PageHeader
+		title={m.appointment_new_title({ location: data.booking.locationName })}
+		back={{ href: resolve('/(app)/calendar'), label: m.common_cancel() }}
 	/>
+
+	<div class="card card-body max-w-3xl">
+		<AppointmentForm
+			submitLabel={m.appointment_book()}
+			confirmLabel={m.appointment_book_anyway()}
+			currency={data.company.currency}
+			locale={data.company.locale}
+			services={data.booking.services}
+			stylists={data.booking.stylists}
+			initial={data.booking.initial}
+			errors={form?.errors}
+			message={form?.message}
+			warnings={form?.warnings}
+		/>
+	</div>
 {/if}

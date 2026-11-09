@@ -1193,3 +1193,26 @@ describe('audit log and client privacy isolation', () => {
 		expect((await getClient(b.companyId, b.clientId))?.allergies).toBe('Peroxide');
 	});
 });
+
+describe('stylist colours', () => {
+	it('gives each new stylist the next colour, so the first eight all differ', async () => {
+		const tenant = await createTenant('Colours');
+		const profile = { title: '', email: '', phone: '' };
+
+		for (let index = 0; index < 9; index += 1) {
+			await createStaff(tenant.companyId, { name: `Stylist ${index}`, ...profile });
+		}
+
+		const rows = await withTenant(tenant.companyId, (tx) =>
+			tx.select({ name: staff.name, colorIndex: staff.colorIndex }).from(staff)
+		);
+		const byName = new Map(rows.map((row) => [row.name, row.colorIndex]));
+		expect(Array.from({ length: 9 }, (_, index) => byName.get(`Stylist ${index}`))).toEqual([
+			0, 1, 2, 3, 4, 5, 6, 7, 0
+		]);
+
+		await withTenant(tenant.companyId, (tx) =>
+			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
+	});
+});

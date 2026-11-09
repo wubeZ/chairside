@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray } from 'drizzle-orm';
+import { STYLIST_COLORS } from '#lib/stylist-colors.ts';
 import {
 	appointment,
 	location,
@@ -66,9 +67,11 @@ export async function getStaffDetail(companyId: string, staffId: string) {
 /** Returns the new staff member's ID. */
 export async function createStaff(companyId: string, input: StaffInput): Promise<string> {
 	return withTenant(companyId, async (tx) => {
+		// Hand out the eight colours in order, so a salon's first eight stylists all differ.
+		const [existing] = await tx.select({ total: count() }).from(staff);
 		const [row] = await tx
 			.insert(staff)
-			.values({ companyId, ...input })
+			.values({ companyId, ...input, colorIndex: (existing?.total ?? 0) % STYLIST_COLORS })
 			.returning({ id: staff.id });
 		return (row as { id: string }).id;
 	});

@@ -12,6 +12,7 @@ type SourceAppointment = {
 	id: string;
 	staffId: string;
 	staffName: string;
+	staffColor: number;
 	startsAt: Date;
 	endsAt: Date;
 	status: AppointmentStatus;
@@ -20,7 +21,13 @@ type SourceAppointment = {
 	services: { name: string }[];
 };
 
-type SourceStaff = { id: string; name: string; isActive: boolean; hours: OpeningHours };
+type SourceStaff = {
+	id: string;
+	name: string;
+	isActive: boolean;
+	colorIndex: number;
+	hours: OpeningHours;
+};
 type SourceTimeOff = { staffId: string; startDate: string; endDate: string };
 
 export type CalendarInput = {
@@ -38,6 +45,7 @@ function card(appointment: SourceAppointment, input: CalendarInput) {
 	return {
 		id: appointment.id,
 		status: appointment.status,
+		colorIndex: appointment.staffColor,
 		timeLabel: formatTime(appointment.startsAt, input.locale, input.zone),
 		clientName: `${appointment.clientFirstName} ${appointment.clientLastName}`.trim(),
 		serviceNames: appointment.services.map((service) => service.name).join(', ')
@@ -79,13 +87,19 @@ export function buildDayView(date: string, input: CalendarInput) {
 	// Everyone assigned here who's still active, plus anyone with an appointment on this day.
 	const people = input.assigned
 		.filter((person) => person.isActive)
-		.map(({ id, name, hours }) => ({ id, name, hours: hours as OpeningHours | null }));
+		.map(({ id, name, colorIndex, hours }) => ({
+			id,
+			name,
+			colorIndex,
+			hours: hours as OpeningHours | null
+		}));
 	for (const { appointment } of positioned) {
 		if (!people.some((person) => person.id === appointment.staffId)) {
 			const assignment = input.assigned.find((person) => person.id === appointment.staffId);
 			people.push({
 				id: appointment.staffId,
 				name: appointment.staffName,
+				colorIndex: appointment.staffColor,
 				hours: assignment?.hours ?? null
 			});
 		}
@@ -96,6 +110,7 @@ export function buildDayView(date: string, input: CalendarInput) {
 		return {
 			id: person.id,
 			name: person.name,
+			colorIndex: person.colorIndex,
 			isOff: input.timeOff.some(
 				(entry) => entry.staffId === person.id && entry.startDate <= date && entry.endDate >= date
 			),
@@ -129,10 +144,14 @@ export function buildDayView(date: string, input: CalendarInput) {
 export function buildWeekView(dates: string[], input: CalendarInput) {
 	const people = input.assigned
 		.filter((person) => person.isActive)
-		.map(({ id, name }) => ({ id, name }));
+		.map(({ id, name, colorIndex }) => ({ id, name, colorIndex }));
 	for (const appointment of input.appointments.filter(isOnGrid)) {
 		if (!people.some((person) => person.id === appointment.staffId)) {
-			people.push({ id: appointment.staffId, name: appointment.staffName });
+			people.push({
+				id: appointment.staffId,
+				name: appointment.staffName,
+				colorIndex: appointment.staffColor
+			});
 		}
 	}
 

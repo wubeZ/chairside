@@ -422,7 +422,8 @@ const summaryFields = {
 	notes: appointment.notes,
 	clientFirstName: client.firstName,
 	clientLastName: client.lastName,
-	staffName: staff.name
+	staffName: staff.name,
+	staffColor: staff.colorIndex
 };
 
 export async function getAppointment(companyId: string, appointmentId: string) {
@@ -479,6 +480,7 @@ export async function getCalendarData(
 				id: staff.id,
 				name: staff.name,
 				isActive: staff.isActive,
+				colorIndex: staff.colorIndex,
 				hours: staffLocationHours.hours
 			})
 			.from(staffLocationHours)
