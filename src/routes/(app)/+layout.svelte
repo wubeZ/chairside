@@ -10,6 +10,7 @@
 		LogOut,
 		MapPin,
 		Menu,
+		MessageCircle,
 		Scissors,
 		Users,
 		UsersRound,
@@ -33,7 +34,8 @@
 			items: [
 				{ href: resolve('/(app)/dashboard'), label: m.nav_dashboard(), icon: LayoutDashboard },
 				{ href: resolve('/(app)/calendar'), label: m.nav_calendar(), icon: CalendarDays },
-				{ href: resolve('/(app)/clients'), label: m.nav_clients(), icon: Users }
+				{ href: resolve('/(app)/clients'), label: m.nav_clients(), icon: Users },
+				{ href: resolve('/(app)/reminders'), label: m.nav_reminders(), icon: MessageCircle }
 			]
 		},
 		{

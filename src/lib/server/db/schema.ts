@@ -351,6 +351,8 @@ export const appointment = pgTable(
 		endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
 		status: appointmentStatus('status').notNull().default('booked'),
 		notes: text('notes').notNull().default(''),
+		// When someone marked the reminder as sent. Cleared when the appointment moves.
+		reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
 		...timestamps
 	},
 	(t) => [

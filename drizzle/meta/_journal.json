@@ -78,6 +78,13 @@
       "when": 1794228483782,
       "tag": "0010_location_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794255537721,
+      "tag": "0011_reminder_sent",
+      "breakpoints": true
     }
   ]
 }

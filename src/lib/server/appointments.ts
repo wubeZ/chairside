@@ -240,7 +240,10 @@ export async function updateAppointment(
 					staffId: input.staffId,
 					startsAt: plan.startsAt,
 					endsAt: plan.endsAt,
-					notes: input.notes
+					notes: input.notes,
+					// A reminder sent for the old time is now wrong, so it needs sending again.
+					reminderSentAt:
+						plan.startsAt.getTime() === current.startsAt.getTime() ? current.reminderSentAt : null
 				})
 				.where(eq(appointment.id, appointmentId));
 

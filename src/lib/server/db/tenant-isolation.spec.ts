@@ -12,6 +12,7 @@ import {
 } from '#lib/server/company.ts';
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
+import { listReminders, setReminderSent } from '#lib/server/reminders.ts';
 import { listAuditEvents } from '#lib/server/audit.ts';
 import { buildClientExport, deleteClientData } from '#lib/server/client-privacy.ts';
 import { getReport } from '#lib/server/reports.ts';
@@ -984,6 +985,16 @@ describe('appointments isolation', () => {
 			expect(
 				(await createAppointment(a.companyId, b.locationId, { ...a.booking, time: '15:00' })).status
 			).toBe('invalid');
+		});
+
+		it('keeps reminders to the company’s own appointments', async () => {
+			expect(await setReminderSent(a.companyId, b.appointmentId, true)).toBe(false);
+
+			const theirs = await listReminders(b.companyId, DATE, null);
+			expect(theirs.find((row) => row.id === b.appointmentId)?.reminderSentAt).toBeNull();
+			expect((await listReminders(a.companyId, DATE, null)).map((row) => row.id)).toEqual([
+				a.appointmentId
+			]);
 		});
 
 		it('shows nothing on a calendar for another company’s location', async () => {
