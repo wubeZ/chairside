@@ -1,24 +1,31 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import {
+		Archive,
+		ArchiveRestore,
+		CalendarPlus,
+		Download,
+		Mail,
+		Pencil,
+		Phone,
+		Trash2,
+		TriangleAlert
+	} from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { formatDate } from '#lib/dates.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-
-	const statusLabels: Record<string, () => string> = {
-		booked: () => m.status_booked(),
-		completed: () => m.status_completed(),
-		cancelled: () => m.status_cancelled(),
-		no_show: () => m.status_no_show()
-	};
 
 	const methodLabels = {
 		cash: () => m.payment_method_cash(),
@@ -29,6 +36,7 @@
 	const client = $derived(data.client);
 	const name = $derived(`${client.firstName} ${client.lastName}`.trim());
 	const locale = $derived(data.company.locale);
+	const money = (minor: number) => formatMoney(minor, data.company.currency, locale);
 	const stylistOptions = $derived([
 		{ value: '', label: m.note_stylist_none() },
 		...data.stylists.map((person) => ({ value: person.id, label: person.name }))
@@ -49,254 +57,291 @@
 	<title>{name} - {m.app_name()}</title>
 </svelte:head>
 
-<p class="mb-2 text-sm">
-	<a class="link" href={resolve('/(app)/clients')}>{m.client_back()}</a>
-</p>
-
-<div class="mb-4 flex max-w-3xl flex-wrap items-center justify-between gap-2">
-	<h1 class="page-title">{name}</h1>
-	<div class="flex flex-wrap gap-2">
+<PageHeader title={name} back={{ href: resolve('/(app)/clients'), label: m.client_back() }}>
+	{#snippet actions()}
+		<a class="btn btn-secondary" href={resolve('/(app)/clients/[id]/edit', { id: client.id })}>
+			<Pencil class="size-4" aria-hidden="true" />
+			{m.client_edit()}
+		</a>
 		{#if !client.archivedAt}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
 			<a class="btn btn-primary" href={`${resolve('/(app)/calendar/new')}?client=${client.id}`}>
+				<CalendarPlus class="size-4" aria-hidden="true" />
 				{m.client_book()}
 			</a>
 		{/if}
-		<a class="btn btn-secondary" href={resolve('/(app)/clients/[id]/edit', { id: client.id })}>
-			{m.client_edit()}
-		</a>
-	</div>
-</div>
+	{/snippet}
+</PageHeader>
 
-<div class="max-w-3xl space-y-8">
-	{#if client.archivedAt}
-		<p class="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm">
-			{m.client_archived_notice()}
-		</p>
-	{/if}
-
-	{#if client.allergies}
-		<section
-			aria-labelledby="allergies-heading"
-			class="rounded-md border border-red-300 bg-red-50 px-4 py-3"
-		>
-			<h2 id="allergies-heading" class="font-semibold text-red-900">{m.client_allergies()}</h2>
-			<p class="mt-1 text-sm whitespace-pre-wrap text-red-900">{client.allergies}</p>
-		</section>
-	{/if}
-
-	<section aria-labelledby="contact-heading">
-		<h2 id="contact-heading" class="section-title mb-2">{m.client_contact()}</h2>
-		{#if client.email || client.phone}
-			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-				{#if client.email}
-					<dt class="text-neutral-700">{m.client_email()}</dt>
-					<dd>{client.email}</dd>
-				{/if}
-				{#if client.phone}
-					<dt class="text-neutral-700">{m.client_phone()}</dt>
-					<dd>{client.phone}</dd>
-				{/if}
-			</dl>
-		{:else}
-			<p class="text-sm text-neutral-700">{m.client_no_contact()}</p>
-		{/if}
-	</section>
-
-	{#if client.preferences}
-		<section aria-labelledby="preferences-heading">
-			<h2 id="preferences-heading" class="section-title mb-2">{m.client_preferences()}</h2>
-			<p class="text-sm whitespace-pre-wrap">{client.preferences}</p>
-		</section>
-	{/if}
-
-	<section aria-labelledby="history-heading">
-		<h2 id="history-heading" class="section-title mb-3">{m.history_title()}</h2>
-
-		{#if data.appointments.length === 0 && data.notes.length === 0}
-			<p class="text-sm text-neutral-700">{m.history_empty()}</p>
+<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+	<div class="space-y-6">
+		{#if client.archivedAt}
+			<p class="flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-fg">
+				<Archive class="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+				{m.client_archived_notice()}
+			</p>
 		{/if}
 
-		{#if data.appointments.length > 0}
-			<h3 class="mb-2 font-medium">{m.history_appointments_title()}</h3>
-			<div class="mb-4 overflow-x-auto">
-				<table class="data-table">
-					<thead>
-						<tr>
-							<th scope="col">{m.history_when()}</th>
-							<th scope="col">{m.history_location()}</th>
-							<th scope="col">{m.history_stylist()}</th>
-							<th scope="col">{m.history_services()}</th>
-							<th scope="col">{m.history_price()}</th>
-							<th scope="col">{m.history_paid()}</th>
-							<th scope="col">{m.appointment_status()}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.appointments as appointment (appointment.id)}
-							<tr>
-								<td>
-									<a class="link" href={resolve('/(app)/calendar/[id]', { id: appointment.id })}>
-										{appointment.when}
-									</a>
-								</td>
-								<td>{appointment.locationName}</td>
-								<td>{appointment.staffName}</td>
-								<td>{appointment.serviceNames}</td>
-								<td>{formatMoney(appointment.totalMinor, data.company.currency, locale)}</td>
-								<td>
-									{#if appointment.paidMinor !== null && appointment.paidMethod}
-										{formatMoney(appointment.paidMinor, data.company.currency, locale)}
-										({methodLabels[appointment.paidMethod]()})
-									{/if}
-								</td>
-								<td>{statusLabels[appointment.status]?.()}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+		{#if client.allergies}
+			<section
+				aria-labelledby="allergies-heading"
+				class="rounded-xl border border-danger/40 bg-danger-soft p-4"
+			>
+				<h2 id="allergies-heading" class="flex items-center gap-2 font-semibold text-danger">
+					<TriangleAlert class="size-4" aria-hidden="true" />
+					{m.client_allergies()}
+				</h2>
+				<p class="mt-1.5 text-sm whitespace-pre-wrap text-danger">{client.allergies}</p>
+			</section>
+		{/if}
+
+		<section aria-labelledby="contact-heading" class="card">
+			<div class="card-header">
+				<h2 id="contact-heading" class="section-title">{m.client_contact()}</h2>
 			</div>
-		{/if}
-
-		{#if data.notes.length > 0}
-			<h3 class="mb-2 font-medium">{m.history_notes_title()}</h3>
-			<ul class="space-y-3">
-				{#each data.notes as note (note.id)}
-					{@const date = formatDate(note.visitDate, locale)}
-					<li class="rounded-md border border-neutral-200 p-4">
-						<div class="flex flex-wrap items-start justify-between gap-2">
-							<h3 class="font-medium">
-								{date}{#if note.staffName}<span class="font-normal text-neutral-700">
-										&nbsp;· {note.staffName}</span
-									>{/if}
-							</h3>
-							<form
-								method="POST"
-								action="?/deleteNote"
-								use:enhance={({ cancel }) => {
-									if (!confirm(m.note_delete_confirm({ date }))) cancel();
-								}}
-							>
-								<input type="hidden" name="id" value={note.id} />
-								<button
-									type="submit"
-									class="btn btn-secondary"
-									aria-label={m.note_delete_named({ date })}
-								>
-									{m.note_delete()}
-								</button>
-							</form>
-						</div>
-						{#if note.formula}
-							<h4 class="mt-2 text-sm font-medium text-neutral-800">{m.note_formula()}</h4>
-							<p class="text-sm whitespace-pre-wrap">{note.formula}</p>
-						{/if}
-						{#if note.notes}
-							<h4 class="mt-2 text-sm font-medium text-neutral-800">{m.note_notes()}</h4>
-							<p class="text-sm whitespace-pre-wrap">{note.notes}</p>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
-
-	<section aria-labelledby="add-note-heading">
-		<h2 id="add-note-heading" class="section-title mb-3">{m.note_add_title()}</h2>
-		<form
-			method="POST"
-			action="?/addNote"
-			class="max-w-lg space-y-3"
-			use:enhance={() =>
-				async ({ result, update }) => {
-					await update();
-					if (result.type === 'success') visitDate = today;
-				}}
-		>
-			<div class="grid gap-3 sm:grid-cols-2">
-				<Field
-					label={m.note_visit_date()}
-					name="visitDate"
-					type="date"
-					required
-					bind:value={visitDate}
-					error={form?.errors?.visitDate}
-				/>
-				<SelectField
-					label={m.note_stylist()}
-					name="staffId"
-					options={stylistOptions}
-					value={form?.values?.staffId ?? ''}
-					error={form?.errors?.staffId}
-				/>
+			<div class="card-body space-y-3 text-sm">
+				{#if client.email || client.phone}
+					{#if client.email}
+						<p class="flex items-center gap-2.5">
+							<Mail class="size-4 text-fg-subtle" aria-hidden="true" />
+							<span class="sr-only">{m.client_email()}:</span>
+							<span class="truncate">{client.email}</span>
+						</p>
+					{/if}
+					{#if client.phone}
+						<p class="flex items-center gap-2.5">
+							<Phone class="size-4 text-fg-subtle" aria-hidden="true" />
+							<span class="sr-only">{m.client_phone()}:</span>
+							{client.phone}
+						</p>
+					{/if}
+				{:else}
+					<p class="text-fg-muted">{m.client_no_contact()}</p>
+				{/if}
+				{#if client.preferences}
+					<div class="border-t border-border pt-3">
+						<h3 class="text-xs font-medium tracking-wide text-fg-muted uppercase">
+							{m.client_preferences()}
+						</h3>
+						<p class="mt-1 whitespace-pre-wrap">{client.preferences}</p>
+					</div>
+				{/if}
 			</div>
-			<TextAreaField
-				label={m.note_formula()}
-				name="formula"
-				hint={m.note_formula_hint()}
-				value={form?.values?.formula ?? ''}
-				error={form?.errors?.formula}
-			/>
-			<TextAreaField
-				label={m.note_notes()}
-				name="notes"
-				value={form?.values?.notes ?? ''}
-				error={form?.errors?.notes}
-			/>
-			<button type="submit" class="btn btn-primary">{m.note_add()}</button>
-		</form>
-	</section>
+		</section>
 
-	<form
-		method="POST"
-		action="?/setArchived"
-		class="border-t border-neutral-200 pt-4"
-		use:enhance={({ cancel }) => {
-			if (!client.archivedAt && !confirm(m.client_archive_confirm({ name }))) cancel();
-		}}
-	>
-		<input type="hidden" name="archived" value={client.archivedAt ? 'false' : 'true'} />
-		<button type="submit" class={client.archivedAt ? 'btn btn-secondary' : 'btn btn-danger'}>
-			{client.archivedAt ? m.client_unarchive() : m.client_archive()}
-		</button>
-	</form>
-
-	{#if data.role === 'owner'}
-		<section
-			aria-labelledby="privacy-heading"
-			class="space-y-4 rounded-md border border-neutral-300 p-4"
-		>
-			<h2 id="privacy-heading" class="section-title">{m.client_privacy()}</h2>
-			<div>
-				<p class="mb-2 text-sm text-neutral-700">{m.client_export_intro()}</p>
-				<!-- A file download, so the browser must load it rather than the client router. -->
-				<a
-					class="btn btn-secondary"
-					href={resolve('/(app)/clients/[id]/export', { id: client.id })}
-					download
-					data-sveltekit-reload
-				>
-					{m.client_export()}
-				</a>
+		<section aria-labelledby="add-note-heading" class="card">
+			<div class="card-header">
+				<h2 id="add-note-heading" class="section-title">{m.note_add_title()}</h2>
 			</div>
 			<form
 				method="POST"
-				action="?/deleteClient"
-				class="space-y-3 border-t border-neutral-200 pt-4"
+				action="?/addNote"
+				class="card-body space-y-4"
 				use:enhance={() =>
-					({ update }) =>
-						update({ reset: false })}
+					async ({ result, update }) => {
+						await update();
+						if (result.type === 'success') visitDate = today;
+					}}
 			>
-				<p class="text-sm text-neutral-700">{m.client_delete_intro()}</p>
-				<FormMessage kind="error" message={form?.deleteError} />
-				<Field
-					label={m.client_delete_confirm_label({ name })}
-					name="confirmName"
-					autocomplete="off"
-					required
+				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+					<Field
+						label={m.note_visit_date()}
+						name="visitDate"
+						type="date"
+						required
+						bind:value={visitDate}
+						error={form?.errors?.visitDate}
+					/>
+					<SelectField
+						label={m.note_stylist()}
+						name="staffId"
+						options={stylistOptions}
+						value={form?.values?.staffId ?? ''}
+						error={form?.errors?.staffId}
+					/>
+				</div>
+				<TextAreaField
+					label={m.note_formula()}
+					name="formula"
+					hint={m.note_formula_hint()}
+					value={form?.values?.formula ?? ''}
+					error={form?.errors?.formula}
 				/>
-				<button type="submit" class="btn btn-danger">{m.client_delete()}</button>
+				<TextAreaField
+					label={m.note_notes()}
+					name="notes"
+					value={form?.values?.notes ?? ''}
+					error={form?.errors?.notes}
+				/>
+				<button type="submit" class="btn btn-primary">{m.note_add()}</button>
 			</form>
 		</section>
-	{/if}
+	</div>
+
+	<div class="space-y-6">
+		<section aria-labelledby="history-heading" class="card overflow-hidden">
+			<div class="card-header">
+				<h2 id="history-heading" class="section-title">{m.history_title()}</h2>
+			</div>
+
+			{#if data.appointments.length === 0 && data.notes.length === 0}
+				<p class="card-body text-sm text-fg-muted">{m.history_empty()}</p>
+			{/if}
+
+			{#if data.appointments.length > 0}
+				<h3 class="sr-only">{m.history_appointments_title()}</h3>
+				<div class="overflow-x-auto">
+					<table class="data-table">
+						<thead>
+							<tr>
+								<th scope="col">{m.history_when()}</th>
+								<th scope="col">{m.history_services()}</th>
+								<th scope="col">{m.history_price()}</th>
+								<th scope="col">{m.history_paid()}</th>
+								<th scope="col">{m.appointment_status()}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.appointments as appointment (appointment.id)}
+								<tr>
+									<td class="whitespace-nowrap">
+										<a class="link" href={resolve('/(app)/calendar/[id]', { id: appointment.id })}>
+											{appointment.when}
+										</a>
+									</td>
+									<td>
+										{appointment.serviceNames}
+										<span class="block text-xs text-fg-muted">
+											{appointment.staffName} · {appointment.locationName}
+										</span>
+									</td>
+									<td>{money(appointment.totalMinor)}</td>
+									<td class="whitespace-nowrap">
+										{#if appointment.paidMinor !== null && appointment.paidMethod}
+											{money(appointment.paidMinor)}
+											({methodLabels[appointment.paidMethod]()})
+										{/if}
+									</td>
+									<td><StatusBadge status={appointment.status} /></td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+
+			{#if data.notes.length > 0}
+				<div class="border-t border-border p-5">
+					<h3 class="mb-3 text-sm font-semibold">{m.history_notes_title()}</h3>
+					<ul class="space-y-3">
+						{#each data.notes as note (note.id)}
+							{@const date = formatDate(note.visitDate, locale)}
+							<li class="rounded-lg border border-border bg-canvas p-4">
+								<div class="flex flex-wrap items-start justify-between gap-2">
+									<h4 class="text-sm font-medium">
+										{date}{#if note.staffName}<span class="font-normal text-fg-muted">
+												&nbsp;· {note.staffName}</span
+											>{/if}
+									</h4>
+									<form
+										method="POST"
+										action="?/deleteNote"
+										use:enhance={({ cancel }) => {
+											if (!confirm(m.note_delete_confirm({ date }))) cancel();
+										}}
+									>
+										<input type="hidden" name="id" value={note.id} />
+										<button
+											type="submit"
+											class="btn btn-ghost btn-sm"
+											aria-label={m.note_delete_named({ date })}
+										>
+											<Trash2 class="size-3.5" aria-hidden="true" />
+											{m.note_delete()}
+										</button>
+									</form>
+								</div>
+								{#if note.formula}
+									<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
+										{m.note_formula()}
+									</p>
+									<p class="mt-0.5 font-mono text-sm whitespace-pre-wrap">{note.formula}</p>
+								{/if}
+								{#if note.notes}
+									<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
+										{m.note_notes()}
+									</p>
+									<p class="mt-0.5 text-sm whitespace-pre-wrap">{note.notes}</p>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+		</section>
+
+		{#if data.role === 'owner'}
+			<section aria-labelledby="privacy-heading" class="card">
+				<div class="card-header">
+					<h2 id="privacy-heading" class="section-title">{m.client_privacy()}</h2>
+					<Badge>{m.team_role_owner()}</Badge>
+				</div>
+				<div class="card-body space-y-5">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<p class="max-w-md text-sm text-fg-muted">{m.client_export_intro()}</p>
+						<!-- A file download, so the browser must load it rather than the client router. -->
+						<a
+							class="btn btn-secondary"
+							href={resolve('/(app)/clients/[id]/export', { id: client.id })}
+							download
+							data-sveltekit-reload
+						>
+							<Download class="size-4" aria-hidden="true" />
+							{m.client_export()}
+						</a>
+					</div>
+					<form
+						method="POST"
+						action="?/deleteClient"
+						class="space-y-3 border-t border-border pt-5"
+						use:enhance={() =>
+							({ update }) =>
+								update({ reset: false })}
+					>
+						<p class="text-sm text-fg-muted">{m.client_delete_intro()}</p>
+						<FormMessage kind="error" message={form?.deleteError} />
+						<Field
+							label={m.client_delete_confirm_label({ name })}
+							name="confirmName"
+							autocomplete="off"
+							required
+						/>
+						<button type="submit" class="btn btn-danger">
+							<Trash2 class="size-4" aria-hidden="true" />
+							{m.client_delete()}
+						</button>
+					</form>
+				</div>
+			</section>
+		{/if}
+
+		<form
+			method="POST"
+			action="?/setArchived"
+			use:enhance={({ cancel }) => {
+				if (!client.archivedAt && !confirm(m.client_archive_confirm({ name }))) cancel();
+			}}
+		>
+			<input type="hidden" name="archived" value={client.archivedAt ? 'false' : 'true'} />
+			<button type="submit" class="btn btn-secondary">
+				{#if client.archivedAt}
+					<ArchiveRestore class="size-4" aria-hidden="true" />
+					{m.client_unarchive()}
+				{:else}
+					<Archive class="size-4" aria-hidden="true" />
+					{m.client_archive()}
+				{/if}
+			</button>
+		</form>
+	</div>
 </div>

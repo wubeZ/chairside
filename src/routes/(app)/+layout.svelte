@@ -1,29 +1,94 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
+	import {
+		Building2,
+		CalendarDays,
+		ChartColumn,
+		Contact,
+		History,
+		LayoutDashboard,
+		LogOut,
+		MapPin,
+		Menu,
+		Scissors,
+		Users,
+		UsersRound,
+		X
+	} from '@lucide/svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
+	import Logo from '#lib/components/ui/Logo.svelte';
+	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
-	const nav = $derived([
-		{ href: resolve('/(app)/dashboard'), label: m.nav_dashboard() },
-		{ href: resolve('/(app)/calendar'), label: m.nav_calendar() },
-		{ href: resolve('/(app)/clients'), label: m.nav_clients() },
-		{ href: resolve('/(app)/services'), label: m.nav_services() },
-		{ href: resolve('/(app)/staff'), label: m.nav_staff() },
-		{ href: resolve('/(app)/reports'), label: m.nav_reports() },
-		{ href: resolve('/(app)/settings/locations'), label: m.nav_locations() },
-		{ href: resolve('/(app)/settings/company'), label: m.nav_company() },
-		{ href: resolve('/(app)/settings/team'), label: m.nav_team() },
-		...(data.role === 'owner'
-			? [{ href: resolve('/(app)/settings/activity'), label: m.nav_activity() }]
-			: [])
+	const groups = $derived([
+		{
+			id: 'workspace',
+			label: m.nav_group_workspace(),
+			items: [
+				{ href: resolve('/(app)/dashboard'), label: m.nav_dashboard(), icon: LayoutDashboard },
+				{ href: resolve('/(app)/calendar'), label: m.nav_calendar(), icon: CalendarDays },
+				{ href: resolve('/(app)/clients'), label: m.nav_clients(), icon: Users }
+			]
+		},
+		{
+			id: 'business',
+			label: m.nav_group_business(),
+			items: [
+				{ href: resolve('/(app)/services'), label: m.nav_services(), icon: Scissors },
+				{ href: resolve('/(app)/staff'), label: m.nav_staff(), icon: Contact },
+				{ href: resolve('/(app)/reports'), label: m.nav_reports(), icon: ChartColumn }
+			]
+		},
+		{
+			id: 'settings',
+			label: m.nav_group_settings(),
+			items: [
+				{ href: resolve('/(app)/settings/locations'), label: m.nav_locations(), icon: MapPin },
+				{ href: resolve('/(app)/settings/company'), label: m.nav_company(), icon: Building2 },
+				{ href: resolve('/(app)/settings/team'), label: m.nav_team(), icon: UsersRound },
+				...(data.role === 'owner'
+					? [{ href: resolve('/(app)/settings/activity'), label: m.nav_activity(), icon: History }]
+					: [])
+			]
+		}
 	]);
 
 	const returnTo = $derived(page.url.pathname + page.url.search);
+	const initials = $derived(
+		data.user.name
+			.split(/\s+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((part) => part[0]?.toUpperCase())
+			.join('')
+	);
+
+	// On small screens the sidebar opens over the page as a menu.
+	let menuOpen = $state(false);
+	let menuButton = $state<HTMLButtonElement>();
+	let sidebar = $state<HTMLElement>();
+
+	async function openMenu() {
+		menuOpen = true;
+		await tick();
+		sidebar?.querySelector<HTMLElement>('a, button, select')?.focus();
+	}
+
+	function closeMenu() {
+		if (!menuOpen) return;
+		menuOpen = false;
+		menuButton?.focus();
+	}
+
+	afterNavigate(() => {
+		menuOpen = false;
+	});
 
 	async function signOut() {
 		await authClient.signOut();
@@ -31,80 +96,165 @@
 	}
 </script>
 
+<svelte:window
+	onkeydown={(event) => {
+		if (event.key === 'Escape') closeMenu();
+	}}
+/>
+
 <a
 	href="#main-content"
-	class="sr-only z-50 rounded-md bg-white px-4 py-2 font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+	class="sr-only z-50 rounded-lg bg-surface px-4 py-2 font-medium text-fg shadow-lg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
 >
 	{m.skip_to_content()}
 </a>
 
-<div class="flex min-h-screen flex-col md:flex-row">
-	<aside
-		class="flex shrink-0 flex-col gap-6 border-b border-neutral-200 bg-neutral-50 p-4 md:w-60 md:border-r md:border-b-0"
+<div class="min-h-screen md:flex">
+	<!-- Top bar, only on small screens. -->
+	<div
+		class="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden"
 	>
-		<div>
-			<p class="text-sm font-semibold text-accent-700">{m.app_name()}</p>
-			<p class="mt-1 truncate font-medium">{data.company.name}</p>
+		<Logo size="sm" />
+		<button
+			bind:this={menuButton}
+			type="button"
+			class="btn btn-ghost px-2.5"
+			aria-expanded={menuOpen}
+			aria-controls="sidebar"
+			onclick={openMenu}
+		>
+			<Menu class="size-5" aria-hidden="true" />
+			<span class="sr-only">{m.nav_open_menu()}</span>
+		</button>
+	</div>
+
+	{#if menuOpen}
+		<button
+			type="button"
+			class="fixed inset-0 z-40 bg-black/40 md:hidden"
+			tabindex="-1"
+			aria-label={m.nav_close_menu()}
+			onclick={closeMenu}
+		></button>
+	{/if}
+
+	<aside
+		bind:this={sidebar}
+		id="sidebar"
+		class={[
+			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-surface md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-64 md:shrink-0',
+			menuOpen ? 'flex shadow-xl' : 'hidden'
+		]}
+		aria-label={m.nav_sidebar()}
+	>
+		<div class="flex items-center justify-between px-5 pt-5 pb-4">
+			<Logo />
+			<button type="button" class="btn btn-ghost px-2 md:hidden" onclick={closeMenu}>
+				<X class="size-5" aria-hidden="true" />
+				<span class="sr-only">{m.nav_close_menu()}</span>
+			</button>
 		</div>
 
-		{#if data.locations.length > 1}
-			<form method="POST" action={resolve('/(app)/switch-location')}>
-				<input type="hidden" name="returnTo" value={returnTo} />
-				<label for="location-switcher" class="block text-sm font-medium text-neutral-800">
-					{m.switcher_label()}
-				</label>
-				<select
-					id="location-switcher"
-					aria-describedby="location-switcher-hint"
-					name="locationId"
-					value={data.activeLocationId}
-					onchange={(event) => event.currentTarget.form?.requestSubmit()}
-					class="mt-1 block min-h-10 w-full rounded-md border-neutral-400 focus:border-accent-700 focus:ring-accent-700"
-				>
-					<option value="all">{m.switcher_all()}</option>
-					{#each data.locations as location (location.id)}
-						<option value={location.id}>{location.name}</option>
-					{/each}
-				</select>
-				<p id="location-switcher-hint" class="mt-1 text-xs text-neutral-700">
-					{m.switcher_hint()}
+		<div class="mx-3 mb-4 rounded-lg border border-border bg-canvas p-3">
+			<p class="truncate text-sm font-semibold text-fg">{data.company.name}</p>
+			{#if data.locations.length > 1}
+				<form method="POST" action={resolve('/(app)/switch-location')} class="mt-2">
+					<input type="hidden" name="returnTo" value={returnTo} />
+					<label for="location-switcher" class="text-xs font-medium text-fg-muted">
+						{m.switcher_label()}
+					</label>
+					<select
+						id="location-switcher"
+						aria-describedby="location-switcher-hint"
+						name="locationId"
+						value={data.activeLocationId}
+						onchange={(event) => event.currentTarget.form?.requestSubmit()}
+						class="input mt-1 min-h-9 py-1.5"
+					>
+						<option value="all">{m.switcher_all()}</option>
+						{#each data.locations as location (location.id)}
+							<option value={location.id}>{location.name}</option>
+						{/each}
+					</select>
+					<p id="location-switcher-hint" class="mt-1 text-xs text-fg-muted">
+						{m.switcher_hint()}
+					</p>
+					<noscript>
+						<button type="submit" class="btn btn-secondary btn-sm mt-2 w-full">
+							{m.switcher_apply()}
+						</button>
+					</noscript>
+				</form>
+			{:else if data.locations[0]}
+				<p class="mt-0.5 flex items-center gap-1 truncate text-xs text-fg-muted">
+					<MapPin class="size-3.5 shrink-0" aria-hidden="true" />
+					{data.locations[0].name}
 				</p>
-				<noscript>
-					<button type="submit" class="btn btn-secondary mt-2 w-full">{m.switcher_apply()}</button>
-				</noscript>
-			</form>
-		{/if}
+			{/if}
+		</div>
 
-		<nav aria-label={m.nav_main()}>
-			<ul class="flex flex-wrap gap-1 md:flex-col">
-				{#each nav as item (item.href)}
-					{@const current = page.url.pathname.startsWith(item.href)}
-					<li>
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in nav -->
-						<a
-							href={item.href}
-							aria-current={current ? 'page' : undefined}
-							class={[
-								'block min-h-10 rounded-md px-3 py-2 text-sm font-medium',
-								current ? 'bg-accent-100 text-accent-800' : 'text-neutral-800 hover:bg-neutral-200'
-							]}
-						>
-							{item.label}
-						</a>
-					</li>
-				{/each}
-			</ul>
+		<nav aria-label={m.nav_main()} class="flex-1 space-y-5 px-3">
+			{#each groups as group (group.id)}
+				<div>
+					<p
+						id="nav-{group.id}"
+						class="mb-1 px-3 text-xs font-medium tracking-wide text-fg-subtle uppercase"
+					>
+						{group.label}
+					</p>
+					<ul aria-labelledby="nav-{group.id}" class="space-y-0.5">
+						{#each group.items as item (item.href)}
+							{@const current = page.url.pathname.startsWith(item.href)}
+							{@const Icon = item.icon}
+							<li>
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+								<a
+									href={item.href}
+									aria-current={current ? 'page' : undefined}
+									class={[
+										'flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+										current ? 'bg-muted text-fg' : 'text-fg-muted hover:bg-muted hover:text-fg'
+									]}
+								>
+									<Icon class="size-4.5 shrink-0" aria-hidden="true" />
+									{item.label}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
 		</nav>
 
-		<div class="md:mt-auto">
-			<p class="truncate text-sm text-neutral-700">{data.user.email}</p>
-			<button type="button" class="btn btn-secondary mt-2 w-full" onclick={signOut}>
+		<div class="mt-6 space-y-3 border-t border-border p-3">
+			<ThemeToggle />
+			<div class="flex items-center gap-3 px-1">
+				<span
+					class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-fg"
+					aria-hidden="true"
+				>
+					{initials}
+				</span>
+				<div class="min-w-0 flex-1">
+					<p class="truncate text-sm font-medium text-fg">{data.user.name}</p>
+					<p class="truncate text-xs text-fg-muted">{data.user.email}</p>
+				</div>
+			</div>
+			<button type="button" class="btn btn-secondary w-full" onclick={signOut}>
+				<LogOut class="size-4" aria-hidden="true" />
 				{m.nav_sign_out()}
 			</button>
 		</div>
 	</aside>
 
-	<main id="main-content" tabindex="-1" class="min-w-0 flex-1 p-6 focus:outline-none">
-		{@render children()}
+	<main
+		id="main-content"
+		tabindex="-1"
+		inert={menuOpen}
+		class="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-8 sm:py-8"
+	>
+		<div class="mx-auto max-w-6xl">
+			{@render children()}
+		</div>
 	</main>
 </div>

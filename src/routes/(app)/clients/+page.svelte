@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { ChevronLeft, ChevronRight, Search, Upload, UserPlus, Users } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import Badge from '#lib/components/ui/Badge.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -25,95 +29,133 @@
 	<title>{m.clients_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-	<h1 class="page-title">{m.clients_title()}</h1>
-	<div class="flex flex-wrap gap-2">
-		<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>{m.clients_import()}</a>
-		<a class="btn btn-primary" href={resolve('/(app)/clients/new')}>{m.clients_add()}</a>
+<PageHeader title={m.clients_title()}>
+	{#snippet actions()}
+		<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
+			<Upload class="size-4" aria-hidden="true" />
+			{m.clients_import()}
+		</a>
+		<a class="btn btn-primary" href={resolve('/(app)/clients/new')}>
+			<UserPlus class="size-4" aria-hidden="true" />
+			{m.clients_add()}
+		</a>
+	{/snippet}
+</PageHeader>
+
+<div class="card overflow-hidden">
+	<div class="flex flex-wrap items-end justify-between gap-3 border-b border-border p-4">
+		<form method="GET" role="search" class="flex min-w-0 flex-1 flex-wrap items-end gap-2">
+			{#if data.archived}
+				<input type="hidden" name="archived" value="1" />
+			{/if}
+			<div class="max-w-md min-w-48 flex-1">
+				<label for="client-search" class="label">{m.clients_search()}</label>
+				<div class="relative mt-1.5">
+					<Search
+						class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle"
+						aria-hidden="true"
+					/>
+					<input
+						id="client-search"
+						type="search"
+						name="q"
+						value={data.query}
+						placeholder={m.clients_search_hint()}
+						class="input pl-9"
+					/>
+				</div>
+			</div>
+			<button type="submit" class="btn btn-secondary">{m.clients_search_submit()}</button>
+		</form>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
+		<a
+			class="text-sm font-medium text-fg-muted hover:text-fg"
+			href={listHref({ archived: !data.archived, page: 1 })}
+		>
+			{data.archived ? m.clients_show_active() : m.clients_show_archived()}
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</div>
-</div>
 
-<form method="GET" role="search" class="mb-4 flex max-w-xl flex-wrap items-end gap-2">
-	{#if data.archived}
-		<input type="hidden" name="archived" value="1" />
-	{/if}
-	<div class="min-w-48 flex-1">
-		<label for="client-search" class="block text-sm font-medium text-neutral-800">
-			{m.clients_search()}
-		</label>
-		<input
-			id="client-search"
-			type="search"
-			name="q"
-			value={data.query}
-			placeholder={m.clients_search_hint()}
-			class="mt-1 block min-h-10 w-full rounded-md border-neutral-400 shadow-sm focus:border-accent-700 focus:ring-accent-700"
-		/>
-	</div>
-	<button type="submit" class="btn btn-secondary">{m.clients_search_submit()}</button>
-</form>
-
-<p class="mb-3 text-sm">
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
-	<a class="link" href={listHref({ archived: !data.archived, page: 1 })}>
-		{data.archived ? m.clients_show_active() : m.clients_show_archived()}
-	</a>
-</p>
-
-{#if result.rows.length === 0}
-	<p class="text-neutral-700">
-		{data.query || data.archived ? m.clients_no_results() : m.clients_empty()}
-	</p>
-{:else}
-	<p class="mb-2 text-sm text-neutral-700" role="status">
-		{m.clients_count({ count: result.total })}
-	</p>
-	<div class="max-w-4xl overflow-x-auto">
-		<table class="data-table">
-			<thead>
-				<tr>
-					<th scope="col">{m.staff_name()}</th>
-					<th scope="col">{m.client_email()}</th>
-					<th scope="col">{m.client_phone()}</th>
-					<th scope="col">{m.common_actions()}</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each result.rows as client (client.id)}
+	{#if result.rows.length === 0}
+		{#if data.query || data.archived}
+			<EmptyState icon={Search} title={m.clients_no_results()} />
+		{:else}
+			<EmptyState icon={Users} title={m.clients_empty_title()} description={m.clients_empty()}>
+				<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
+					{m.clients_import()}
+				</a>
+				<a class="btn btn-primary" href={resolve('/(app)/clients/new')}>{m.clients_add()}</a>
+			</EmptyState>
+		{/if}
+	{:else}
+		<p class="px-4 pt-3 text-xs font-medium text-fg-muted" role="status">
+			{m.clients_count({ count: result.total })}
+		</p>
+		<div class="overflow-x-auto">
+			<table class="data-table">
+				<thead>
 					<tr>
-						<td>{fullName(client)}</td>
-						<td>{client.email}</td>
-						<td>{client.phone}</td>
-						<td>
-							<a
-								class="link"
-								href={resolve('/(app)/clients/[id]', { id: client.id })}
-								aria-label={m.clients_view_named({ name: fullName(client) })}
-							>
-								{m.clients_view()}
-							</a>
-						</td>
+						<th scope="col">{m.staff_name()}</th>
+						<th scope="col">{m.client_email()}</th>
+						<th scope="col">{m.client_phone()}</th>
+						<th scope="col"><span class="sr-only">{m.common_actions()}</span></th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+				</thead>
+				<tbody>
+					{#each result.rows as client (client.id)}
+						<tr>
+							<td>
+								<span class="font-medium">{fullName(client)}</span>
+								{#if client.allergies}
+									<span class="ml-1.5"
+										><Badge tone="danger">{m.clients_allergy_badge()}</Badge></span
+									>
+								{/if}
+							</td>
+							<td class="text-fg-muted">{client.email}</td>
+							<td class="text-fg-muted">{client.phone}</td>
+							<td class="text-right">
+								<a
+									class="btn btn-ghost btn-sm"
+									href={resolve('/(app)/clients/[id]', { id: client.id })}
+									aria-label={m.clients_view_named({ name: fullName(client) })}
+								>
+									{m.clients_view()}
+									<ChevronRight class="size-4" aria-hidden="true" />
+								</a>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 
-	{#if result.pageCount > 1}
-		<nav aria-label={m.pagination_label()} class="mt-4 flex items-center gap-3 text-sm">
-			{#if result.page > 1}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
-				<a class="btn btn-secondary" href={listHref({ page: result.page - 1 })}>
-					{m.pagination_previous()}
-				</a>
-			{/if}
-			<span>{m.pagination_status({ page: result.page, total: result.pageCount })}</span>
-			{#if result.page < result.pageCount}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
-				<a class="btn btn-secondary" href={listHref({ page: result.page + 1 })}>
-					{m.pagination_next()}
-				</a>
-			{/if}
-		</nav>
+		{#if result.pageCount > 1}
+			<nav
+				aria-label={m.pagination_label()}
+				class="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm"
+			>
+				<span class="text-fg-muted">
+					{m.pagination_status({ page: result.page, total: result.pageCount })}
+				</span>
+				<div class="flex gap-2">
+					{#if result.page > 1}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
+						<a class="btn btn-secondary btn-sm" href={listHref({ page: result.page - 1 })}>
+							<ChevronLeft class="size-4" aria-hidden="true" />
+							{m.pagination_previous()}
+						</a>
+					{/if}
+					{#if result.page < result.pageCount}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
+						<a class="btn btn-secondary btn-sm" href={listHref({ page: result.page + 1 })}>
+							{m.pagination_next()}
+							<ChevronRight class="size-4" aria-hidden="true" />
+						</a>
+					{/if}
+				</div>
+			</nav>
+		{/if}
 	{/if}
-{/if}
+</div>

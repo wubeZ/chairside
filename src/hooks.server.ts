@@ -10,6 +10,10 @@ import { describeError } from '#lib/server/errors.ts';
 
 const AUTH_PATH = '/api/auth';
 
+/** Must match the cookie ThemeToggle sets. Anything unrecognised means "follow the device". */
+const THEME_COOKIE = 'theme';
+const THEMES = new Set(['light', 'dark']);
+
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request, locale }) => {
 		return resolve(
@@ -81,4 +85,13 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
 	else console.error(`Error on ${event.route.id ?? 'unknown route'}: ${describeError(error)}`);
 };
 
-export const handle: Handle = sequence(handleParaglide, handleAuth, handleRouteGuard);
+/** Renders the saved theme on the server, so the page never flashes the wrong one. */
+const handleTheme: Handle = ({ event, resolve }) => {
+	const saved = event.cookies.get(THEME_COOKIE) ?? '';
+	const theme = THEMES.has(saved) ? saved : '';
+	return resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%chairside.theme%', theme)
+	});
+};
+
+export const handle: Handle = sequence(handleParaglide, handleTheme, handleAuth, handleRouteGuard);

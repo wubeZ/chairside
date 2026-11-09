@@ -10,11 +10,11 @@
 </script>
 
 <fieldset aria-describedby={error ? `${id}-error` : undefined}>
-	<legend class="text-sm font-medium text-neutral-800">{legend}</legend>
+	<legend class="text-sm font-medium text-fg">{legend}</legend>
 	{#if error}
-		<p id="{id}-error" class="mt-1 text-sm text-red-800">{error}</p>
+		<p id="{id}-error" role="alert" class="mt-1 text-sm text-danger">{error}</p>
 	{/if}
-	<div class="mt-2 overflow-x-auto">
+	<div class="mt-2 overflow-x-auto rounded-lg border border-border">
 		<table class="data-table">
 			<thead>
 				<tr>
@@ -35,7 +35,6 @@
 								name="{day}_isOpen"
 								checked={hours[day] !== null}
 								aria-label={m.location_hours_is_open_day({ day: name })}
-								class="size-5 rounded border-neutral-400 text-accent-700 focus:ring-accent-700"
 							/>
 						</td>
 						<td>
@@ -44,7 +43,7 @@
 								name="{day}_open"
 								value={hours[day]?.open ?? '09:00'}
 								aria-label={m.location_hours_opens_day({ day: name })}
-								class="min-h-10 rounded-md border-neutral-400 focus:border-accent-700 focus:ring-accent-700"
+								class="input w-auto"
 							/>
 						</td>
 						<td>
@@ -53,7 +52,7 @@
 								name="{day}_close"
 								value={hours[day]?.close ?? '18:00'}
 								aria-label={m.location_hours_closes_day({ day: name })}
-								class="min-h-10 rounded-md border-neutral-400 focus:border-accent-700 focus:ring-accent-700"
+								class="input w-auto"
 							/>
 						</td>
 					</tr>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ClientForm from '#lib/components/ClientForm.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -13,16 +14,16 @@
 	<title>{m.clients_edit_title({ name })} - {m.app_name()}</title>
 </svelte:head>
 
-<p class="mb-2 text-sm">
-	<a class="link" href={resolve('/(app)/clients/[id]', { id: data.client.id })}>
-		{m.common_cancel()}
-	</a>
-</p>
-<h1 class="page-title mb-4">{m.clients_edit_title({ name })}</h1>
-
-<ClientForm
-	submitLabel={m.common_save()}
-	initial={data.client}
-	values={form?.values}
-	errors={form?.errors}
+<PageHeader
+	title={m.clients_edit_title({ name })}
+	back={{ href: resolve('/(app)/clients/[id]', { id: data.client.id }), label: m.common_cancel() }}
 />
+
+<div class="card card-body max-w-3xl">
+	<ClientForm
+		submitLabel={m.common_save()}
+		initial={data.client}
+		values={form?.values}
+		errors={form?.errors}
+	/>
+</div>

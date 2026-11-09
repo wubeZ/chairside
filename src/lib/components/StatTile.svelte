@@ -1,13 +1,23 @@
 <script lang="ts">
-	type Props = { label: string; value: string; hint?: string };
+	import type { Component } from 'svelte';
 
-	let { label, value, hint }: Props = $props();
+	type Props = {
+		label: string;
+		value: string;
+		hint?: string;
+		icon?: Component<{ class?: string }>;
+	};
+
+	let { label, value, hint, icon: Icon }: Props = $props();
 </script>
 
-<div class="rounded-md border border-neutral-200 p-4">
-	<dt class="text-sm text-neutral-700">{label}</dt>
-	<dd class="mt-1 text-2xl font-semibold tracking-tight">{value}</dd>
+<div class="card p-5">
+	<dt class="flex items-center justify-between gap-2 text-sm font-medium text-fg-muted">
+		{label}
+		{#if Icon}<Icon class="size-4 text-fg-subtle" />{/if}
+	</dt>
+	<dd class="mt-2 text-2xl font-semibold tracking-tight text-fg tabular-nums">{value}</dd>
 	{#if hint}
-		<dd class="mt-1 text-xs text-neutral-600">{hint}</dd>
+		<dd class="mt-1 text-xs text-fg-muted">{hint}</dd>
 	{/if}
 </div>

@@ -108,28 +108,16 @@
 	<FormMessage kind="error" {message} />
 
 	<fieldset>
-		<legend class="text-sm font-medium text-neutral-800">{m.appointment_client()}</legend>
+		<legend class="text-sm font-medium text-fg">{m.appointment_client()}</legend>
 
 		{#if !initial.client}
 			<div class="mt-2 flex flex-wrap gap-4 text-sm">
 				<label class="flex min-h-10 items-center gap-2">
-					<input
-						type="radio"
-						name="clientMode"
-						value="existing"
-						bind:group={clientMode}
-						class="size-5 border-neutral-400 text-accent-700 focus:ring-accent-700"
-					/>
+					<input type="radio" name="clientMode" value="existing" bind:group={clientMode} />
 					{m.appointment_client_existing()}
 				</label>
 				<label class="flex min-h-10 items-center gap-2">
-					<input
-						type="radio"
-						name="clientMode"
-						value="new"
-						bind:group={clientMode}
-						class="size-5 border-neutral-400 text-accent-700 focus:ring-accent-700"
-					/>
+					<input type="radio" name="clientMode" value="new" bind:group={clientMode} />
 					{m.appointment_client_new()}
 				</label>
 			</div>
@@ -163,18 +151,20 @@
 		{:else if selected}
 			<input type="hidden" name="clientId" value={selected.id} />
 			<div
-				class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-300 p-3 text-sm"
+				class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-input p-3 text-sm"
 			>
 				<p>
 					{m.appointment_client_selected({ name: selected.name })}
-					{#if selected.detail}<span class="text-neutral-700"> · {selected.detail}</span>{/if}
+					{#if selected.detail}<span class="text-fg-muted"> · {selected.detail}</span>{/if}
 				</p>
 				<button type="button" class="btn btn-secondary" onclick={() => (selected = null)}>
 					{m.appointment_client_change()}
 				</button>
 			</div>
 			{#if selected.allergies}
-				<p class="mt-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+				<p
+					class="mt-2 rounded-md border border-danger bg-danger-soft px-3 py-2 text-sm text-danger"
+				>
 					<strong>{m.client_allergies()}:</strong>
 					{selected.allergies}
 				</p>
@@ -196,7 +186,7 @@
 					error={errors?.clientId}
 				/>
 				{#if results}
-					<p class="mt-1 text-sm text-neutral-700" role="status">
+					<p class="mt-1 text-sm text-fg-muted" role="status">
 						{results.length === 0
 							? m.appointment_client_no_results()
 							: m.appointment_client_results({ count: results.length })}
@@ -211,7 +201,7 @@
 									onclick={() => choose(client)}
 								>
 									{client.name}
-									{#if client.detail}<span class="ml-2 font-normal text-neutral-700"
+									{#if client.detail}<span class="ml-2 font-normal text-fg-muted"
 											>{client.detail}</span
 										>{/if}
 								</button>
@@ -224,9 +214,9 @@
 	</fieldset>
 
 	<fieldset>
-		<legend class="text-sm font-medium text-neutral-800">{m.appointment_services()}</legend>
+		<legend class="text-sm font-medium text-fg">{m.appointment_services()}</legend>
 		{#if errors?.serviceIds}
-			<p class="mt-1 text-sm text-red-800">{errors.serviceIds}</p>
+			<p class="mt-1 text-sm text-danger">{errors.serviceIds}</p>
 		{/if}
 		<ul class="mt-1 grid gap-1 sm:grid-cols-2">
 			{#each services as service (service.id)}
@@ -237,11 +227,10 @@
 							name="serviceId"
 							value={service.id}
 							bind:group={chosenServices}
-							class="size-5 rounded border-neutral-400 text-accent-700 focus:ring-accent-700"
 						/>
 						<span>
 							{service.name}
-							<span class="text-neutral-700">
+							<span class="text-fg-muted">
 								· {durationFormat.format(service.durationMinutes)}, {price(service.priceMinor)}
 							</span>
 						</span>
@@ -296,9 +285,9 @@
 	/>
 
 	{#if visibleWarnings.length > 0}
-		<div role="alert" class="rounded-md border border-amber-400 bg-amber-50 p-4 text-sm">
-			<p class="font-medium text-amber-950">{m.appointment_warnings_title()}</p>
-			<ul class="mt-1 list-disc pl-5 text-amber-950">
+		<div role="alert" class="rounded-md border border-warning bg-warning-soft p-4 text-sm">
+			<p class="font-medium text-warning">{m.appointment_warnings_title()}</p>
+			<ul class="mt-1 list-disc pl-5 text-warning">
 				{#each visibleWarnings as warning (warning)}
 					<li>{warning}</li>
 				{/each}

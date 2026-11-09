@@ -34,8 +34,8 @@
 	<title>{m.forgot_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title mb-2">{m.forgot_title()}</h1>
-<p class="mb-4 text-sm text-neutral-700">{m.forgot_intro()}</p>
+<h1 class="page-title mb-1">{m.forgot_title()}</h1>
+<p class="mb-6 text-sm text-fg-muted">{m.forgot_intro()}</p>
 
 <form method="POST" onsubmit={submit} class="space-y-4">
 	<FormMessage kind="success" message={sent ? m.forgot_sent() : undefined} />
@@ -51,4 +51,6 @@
 	<AuthSubmit label={m.forgot_submit()} {pending} />
 </form>
 
-<p class="mt-4 text-sm"><a class="link" href={resolve('/(auth)/login')}>{m.forgot_back()}</a></p>
+<p class="mt-6 text-sm text-fg-muted">
+	<a class="link" href={resolve('/(auth)/login')}>{m.forgot_back()}</a>
+</p>

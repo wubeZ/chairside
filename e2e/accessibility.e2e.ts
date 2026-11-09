@@ -212,9 +212,10 @@ test('the app can be used from the keyboard', async ({ page }) => {
 
 	// Tab goes on to the page's own controls, not back through the navigation.
 	await page.keyboard.press('Tab');
-	await expect(page.getByRole('link', { name: 'Import from CSV' })).toBeFocused();
+	// The page header's links come first. The empty list repeats them further down.
+	await expect(page.getByRole('link', { name: 'Import from CSV' }).first()).toBeFocused();
 	await page.keyboard.press('Tab');
-	await expect(page.getByRole('link', { name: 'Add client' })).toBeFocused();
+	await expect(page.getByRole('link', { name: 'Add client' }).first()).toBeFocused();
 
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL('/clients/new');
@@ -257,5 +258,93 @@ test.describe('on a tablet', () => {
 			);
 			expect(overflow, `${path} should not scroll sideways`).toBeLessThanOrEqual(0);
 		}
+	});
+});
+
+test.describe('in dark mode', () => {
+	test('signed-in and signed-out pages meet WCAG AA', async ({ page, context }) => {
+		await context.addCookies([{ name: 'theme', value: 'dark', url: 'http://localhost:4173' }]);
+
+		await page.goto('/login');
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+		await expectNoViolations(page, 'dark sign in');
+
+		await createOwner(page, 'Dark Salon');
+		await page.goto('/clients/new');
+		await page.getByLabel('First name').fill('Jane');
+		await page.getByLabel('Allergies and sensitivities').fill('Peroxide');
+		await page.getByRole('button', { name: 'Create client' }).click();
+		await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+		await expectNoViolations(page, 'dark client');
+
+		for (const path of [
+			'/dashboard',
+			'/clients',
+			'/services',
+			'/staff',
+			'/reports',
+			'/settings/team'
+		]) {
+			await page.goto(path);
+			await expectNoViolations(page, `dark ${path}`);
+		}
+
+		// Spaces pass the browser's required check, so the server's error is what shows.
+		await page.goto('/clients/new');
+		await page.waitForLoadState('networkidle');
+		await page.getByLabel('First name').fill('   ');
+		await page.getByRole('button', { name: 'Create client' }).click();
+		await expect(
+			page.getByRole('alert').filter({ hasText: 'This field is required.' })
+		).toBeVisible();
+		await expectNoViolations(page, 'dark form errors');
+	});
+});
+
+test('the theme choice is remembered and rendered by the server', async ({ page }) => {
+	await createOwner(page, 'Theme Salon');
+
+	await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+	// The server sends the theme in the HTML, so there's no flash of the wrong one.
+	const html = await (await page.request.get('/dashboard')).text();
+	expect(html).toContain('data-theme="dark"');
+
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
+
+	await page.getByRole('radio', { name: 'Match device' }).check({ force: true });
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', '');
+});
+
+test.describe('on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('the menu opens, closes with Escape, and closes after choosing a page', async ({ page }) => {
+		await createOwner(page, 'Phone Salon');
+		const nav = page.getByRole('navigation', { name: 'Main' });
+		const button = page.getByRole('button', { name: 'Open menu' });
+
+		await expect(nav).toBeHidden();
+		await button.click();
+		await expect(nav).toBeVisible();
+		await expect(button).toHaveAttribute('aria-expanded', 'true');
+
+		await page.keyboard.press('Escape');
+		await expect(nav).toBeHidden();
+		await expect(button).toBeFocused();
+
+		await button.click();
+		await nav.getByRole('link', { name: 'Clients' }).click();
+		await expect(page).toHaveURL('/clients');
+		await expect(nav).toBeHidden();
+
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(0);
 	});
 });

@@ -5,6 +5,7 @@
 	import SelectField from '#lib/components/SelectField.svelte';
 	import { keepValues } from '#lib/forms.ts';
 	import { currencyOptions, localeOptions, timeZoneOptions } from '#lib/settings-options.ts';
+	import AuthShell from '#lib/components/ui/AuthShell.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -27,13 +28,10 @@
 	<title>{m.setup_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col items-center bg-neutral-50 px-4 py-12">
-	<header class="mb-6">
-		<p class="text-lg font-semibold text-accent-700">{m.app_name()}</p>
-	</header>
-	<main class="w-full max-w-lg rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+<AuthShell wide>
+	<div class="card p-6 sm:p-8">
 		<h1 class="page-title">{m.setup_title()}</h1>
-		<p class="mt-1 mb-4 text-sm text-neutral-700">{m.setup_intro()}</p>
+		<p class="mt-1 mb-6 text-sm text-fg-muted">{m.setup_intro()}</p>
 
 		<form method="POST" use:enhance={keepValues} class="space-y-4">
 			<Field
@@ -61,7 +59,7 @@
 				error={form?.errors?.locale}
 			/>
 
-			<h2 class="section-title pt-2">{m.setup_first_location()}</h2>
+			<h2 class="section-title border-t border-border pt-5">{m.setup_first_location()}</h2>
 			<Field
 				label={m.location_name()}
 				name="locationName"
@@ -80,5 +78,5 @@
 
 			<button type="submit" class="btn btn-primary w-full">{m.setup_submit()}</button>
 		</form>
-	</main>
-</div>
+	</div>
+</AuthShell>

@@ -39,7 +39,8 @@
 	<title>{m.login_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title mb-4">{m.login_title()}</h1>
+<h1 class="page-title">{m.login_title()}</h1>
+<p class="mt-1 mb-6 text-sm text-fg-muted">{m.login_intro()}</p>
 
 <form method="POST" onsubmit={submit} class="space-y-4">
 	<FormMessage kind="success" message={passwordWasReset ? m.reset_done() : undefined} />
@@ -63,7 +64,7 @@
 	<AuthSubmit label={m.login_submit()} {pending} />
 </form>
 
-<div class="mt-4 space-y-2 text-sm">
+<div class="mt-6 space-y-2 text-sm text-fg-muted">
 	<p><a class="link" href={resolve('/(auth)/forgot-password')}>{m.login_forgot()}</a></p>
 	<p>
 		{m.login_no_account()}

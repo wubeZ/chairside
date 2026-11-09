@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import LocationForm from '#lib/components/LocationForm.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import Toast from '#lib/components/ui/Toast.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -15,30 +17,33 @@
 	<title>{m.locations_edit_title({ name: location.name })} - {m.app_name()}</title>
 </svelte:head>
 
-<p class="mb-2 text-sm">
-	<a class="link" href={resolve('/(app)/settings/locations')}>{m.locations_title()}</a>
-</p>
-<h1 class="page-title mb-4">{m.locations_edit_title({ name: location.name })}</h1>
+<Toast message={form?.saved ? m.common_saved() : undefined} source={form} />
 
-<div class="mb-4 max-w-2xl">
-	<FormMessage kind="success" message={form?.saved ? m.common_saved() : undefined} />
+<PageHeader
+	title={m.locations_edit_title({ name: location.name })}
+	back={{ href: resolve('/(app)/settings/locations'), label: m.locations_title() }}
+/>
+
+<div class="mb-4 max-w-3xl">
 	<FormMessage kind="error" message={form?.statusError} />
 </div>
 
-<LocationForm
-	action="?/save"
-	submitLabel={m.common_save()}
-	locale={data.company.locale}
-	initial={location}
-	hours={location.openingHours}
-	values={form?.values}
-	errors={form?.errors}
-/>
+<div class="card card-body max-w-3xl">
+	<LocationForm
+		action="?/save"
+		submitLabel={m.common_save()}
+		locale={data.company.locale}
+		initial={location}
+		hours={location.openingHours}
+		values={form?.values}
+		errors={form?.errors}
+	/>
+</div>
 
 <form
 	method="POST"
 	action="?/setActive"
-	class="mt-8 max-w-2xl border-t border-neutral-200 pt-4"
+	class="mt-6"
 	use:enhance={({ cancel }) => {
 		if (location.isActive && !confirm(m.locations_deactivate_confirm({ name: location.name }))) {
 			cancel();

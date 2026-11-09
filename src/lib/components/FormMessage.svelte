@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { CircleAlert, CircleCheck } from '@lucide/svelte';
+
 	type Props = { kind: 'error' | 'success'; message?: string };
 
 	let { kind, message }: Props = $props();
@@ -9,13 +11,16 @@
 	{#if message}
 		<p
 			class={[
-				'rounded-md border px-3 py-2 text-sm',
-				kind === 'error'
-					? 'border-red-300 bg-red-50 text-red-900'
-					: 'border-accent-500 bg-accent-50 text-accent-800'
+				'flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm',
+				kind === 'error' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'
 			]}
 		>
-			{message}
+			{#if kind === 'error'}
+				<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			{:else}
+				<CircleCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			{/if}
+			<span>{message}</span>
 		</p>
 	{/if}
 </div>

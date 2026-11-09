@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { Pencil, Plus, Scissors } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import Badge from '#lib/components/ui/Badge.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -20,19 +24,33 @@
 	<title>{m.services_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-	<h1 class="page-title">{m.services_title()}</h1>
-	<a class="btn btn-primary" href={resolve('/(app)/services/new')}>{m.services_add()}</a>
-</div>
+<PageHeader title={m.services_title()}>
+	{#snippet actions()}
+		<a class="btn btn-primary" href={resolve('/(app)/services/new')}>
+			<Plus class="size-4" aria-hidden="true" />
+			{m.services_add()}
+		</a>
+	{/snippet}
+</PageHeader>
 
 {#if data.services.length === 0}
-	<p class="text-neutral-700">{m.services_empty()}</p>
+	<div class="card">
+		<EmptyState icon={Scissors} title={m.services_empty_title()} description={m.services_empty()}>
+			<a class="btn btn-primary" href={resolve('/(app)/services/new')}>{m.services_add()}</a>
+		</EmptyState>
+	</div>
 {/if}
 
-<div class="max-w-4xl space-y-6">
+<div class="space-y-6">
 	{#each categories as category (category)}
-		<section>
-			<h2 class="section-title mb-2">{category}</h2>
+		{@const items = data.services.filter((service) => service.category === category)}
+		<section class="card overflow-hidden" aria-labelledby="category-{category}">
+			<div class="card-header">
+				<h2 id="category-{category}" class="section-title">{category}</h2>
+				<span class="text-xs font-medium text-fg-muted">
+					{m.services_count({ count: items.length })}
+				</span>
+			</div>
 			<div class="overflow-x-auto">
 				<table class="data-table">
 					<thead>
@@ -41,24 +59,31 @@
 							<th scope="col">{m.service_duration_column()}</th>
 							<th scope="col">{m.service_price_column()}</th>
 							<th scope="col">{m.common_status()}</th>
-							<th scope="col">{m.common_actions()}</th>
+							<th scope="col"><span class="sr-only">{m.common_actions()}</span></th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each data.services.filter((service) => service.category === category) as service (service.id)}
+						{#each items as service (service.id)}
 							<tr>
-								<td>{service.name}</td>
-								<td>{duration.format(service.durationMinutes)}</td>
+								<td class="font-medium">{service.name}</td>
+								<td class="text-fg-muted">{duration.format(service.durationMinutes)}</td>
 								<td
 									>{formatMoney(service.priceMinor, data.company.currency, data.company.locale)}</td
 								>
-								<td>{service.isActive ? m.common_active() : m.common_inactive()}</td>
 								<td>
+									{#if service.isActive}
+										<Badge tone="success">{m.common_active()}</Badge>
+									{:else}
+										<Badge>{m.common_inactive()}</Badge>
+									{/if}
+								</td>
+								<td class="text-right">
 									<a
-										class="link"
+										class="btn btn-ghost btn-sm"
 										href={resolve('/(app)/services/[id]', { id: service.id })}
 										aria-label={m.services_edit_title({ name: service.name })}
 									>
+										<Pencil class="size-3.5" aria-hidden="true" />
 										{m.common_edit()}
 									</a>
 								</td>

@@ -6,6 +6,7 @@
 	import AuthSubmit from '#lib/components/AuthSubmit.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
+	import AuthShell from '#lib/components/ui/AuthShell.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -51,19 +52,14 @@
 	<title>{m.app_name()}</title>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col items-center bg-neutral-50 px-4 py-12">
-	<header class="mb-6">
-		<p class="text-lg font-semibold text-accent-700">{m.app_name()}</p>
-	</header>
-	<main
-		class="w-full max-w-md space-y-4 rounded-lg border border-neutral-200 bg-white p-6 shadow-sm"
-	>
+<AuthShell>
+	<div class="space-y-4">
 		{#if data.state === 'invalid'}
 			<h1 class="page-title">{m.invite_invalid_title()}</h1>
-			<p class="text-sm text-neutral-700">{m.invite_invalid()}</p>
+			<p class="text-sm text-fg-muted">{m.invite_invalid()}</p>
 		{:else}
 			<h1 class="page-title">{m.invite_title({ company: data.companyName })}</h1>
-			<p class="text-sm text-neutral-700">{m.invite_intro({ email: data.email })}</p>
+			<p class="text-sm text-fg-muted">{m.invite_intro({ email: data.email })}</p>
 			<FormMessage kind="error" message={form?.message} />
 
 			{#if data.state === 'accept'}
@@ -71,7 +67,7 @@
 					<button type="submit" class="btn btn-primary w-full">{m.invite_accept()}</button>
 				</form>
 			{:else if data.state === 'sign_up'}
-				<p class="text-sm text-neutral-700">{m.invite_create_account()}</p>
+				<p class="text-sm text-fg-muted">{m.invite_create_account()}</p>
 				<form method="POST" onsubmit={signUp} class="space-y-4">
 					<FormMessage kind="error" message={errorMessage} />
 					<Field
@@ -94,7 +90,7 @@
 					<AuthSubmit label={m.invite_submit_signup()} {pending} />
 				</form>
 			{:else if data.state === 'sign_in'}
-				<p class="text-sm text-neutral-700">{m.invite_sign_in()}</p>
+				<p class="text-sm text-fg-muted">{m.invite_sign_in()}</p>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve above -->
 				<a class="btn btn-primary w-full" href={signInHref}>{m.invite_sign_in_link()}</a>
 			{:else if data.state === 'wrong_account'}
@@ -116,5 +112,5 @@
 				</button>
 			{/if}
 		{/if}
-	</main>
-</div>
+	</div>
+</AuthShell>

@@ -89,11 +89,11 @@ test('someone can work at several locations with different hours', async ({ page
 
 	await downtown.getByLabel('Monday closing time').fill('13:00');
 	await downtown.getByRole('button', { name: 'Save hours at Downtown' }).click();
-	await expect(downtown.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
 
 	await uptown.getByLabel('Monday opening time').fill('14:00');
 	await uptown.getByRole('button', { name: 'Save hours at Uptown' }).click();
-	await expect(uptown.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
 
 	await page.reload();
 	await expect(downtown.getByLabel('Monday closing time')).toHaveValue('13:00');

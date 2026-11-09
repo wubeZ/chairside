@@ -37,7 +37,7 @@
 	<title>{m.reset_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title mb-4">{m.reset_title()}</h1>
+<h1 class="page-title mb-6">{m.reset_title()}</h1>
 
 {#if token}
 	<form method="POST" onsubmit={submit} class="space-y-4">
@@ -56,7 +56,7 @@
 	</form>
 {:else}
 	<FormMessage kind="error" message={m.reset_invalid()} />
-	<p class="mt-4 text-sm">
+	<p class="mt-6 text-sm text-fg-muted">
 		<a class="link" href={resolve('/(auth)/forgot-password')}>{m.reset_request_new()}</a>
 	</p>
 {/if}

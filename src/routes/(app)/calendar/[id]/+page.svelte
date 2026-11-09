@@ -44,20 +44,20 @@
 	{#if appointment.clientAllergies}
 		<section
 			aria-labelledby="allergies-heading"
-			class="rounded-md border border-red-300 bg-red-50 px-4 py-3"
+			class="rounded-md border border-danger bg-danger-soft px-4 py-3"
 		>
-			<h2 id="allergies-heading" class="font-semibold text-red-900">{m.client_allergies()}</h2>
-			<p class="mt-1 text-sm whitespace-pre-wrap text-red-900">{appointment.clientAllergies}</p>
+			<h2 id="allergies-heading" class="font-semibold text-danger">{m.client_allergies()}</h2>
+			<p class="mt-1 text-sm whitespace-pre-wrap text-danger">{appointment.clientAllergies}</p>
 		</section>
 	{/if}
 
 	<section aria-label={m.appointment_when()}>
 		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-			<dt class="text-neutral-700">{m.appointment_status()}</dt>
+			<dt class="text-fg-muted">{m.appointment_status()}</dt>
 			<dd class="font-medium">{statusLabels[appointment.status]?.()}</dd>
-			<dt class="text-neutral-700">{m.appointment_when()}</dt>
+			<dt class="text-fg-muted">{m.appointment_when()}</dt>
 			<dd>{appointment.whenLabel}</dd>
-			<dt class="text-neutral-700">{m.appointment_client()}</dt>
+			<dt class="text-fg-muted">{m.appointment_client()}</dt>
 			<dd>
 				{#if appointment.clientDeletedAt}
 					{appointment.clientName}
@@ -67,15 +67,15 @@
 					</a>
 				{/if}
 			</dd>
-			<dt class="text-neutral-700">{m.appointment_stylist()}</dt>
+			<dt class="text-fg-muted">{m.appointment_stylist()}</dt>
 			<dd>{appointment.staffName}</dd>
-			<dt class="text-neutral-700">{m.appointment_services()}</dt>
+			<dt class="text-fg-muted">{m.appointment_services()}</dt>
 			<dd>
 				{appointment.services.map((line) => line.name).join(', ')}
 				({price(appointment.totalMinor)})
 			</dd>
 			{#if appointment.notes}
-				<dt class="text-neutral-700">{m.appointment_notes()}</dt>
+				<dt class="text-fg-muted">{m.appointment_notes()}</dt>
 				<dd class="whitespace-pre-wrap">{appointment.notes}</dd>
 			{/if}
 		</dl>
@@ -85,7 +85,7 @@
 		<FormMessage kind="error" message={form?.statusMessage} />
 
 		{#if appointment.payment}
-			<div class="rounded-md border border-neutral-300 p-4 text-sm">
+			<div class="rounded-md border border-border-input p-4 text-sm">
 				<h2 class="font-medium">{m.payment_title()}</h2>
 				<p class="mt-1">
 					{m.payment_summary({
@@ -93,7 +93,7 @@
 						method: methodLabels[appointment.payment.method]()
 					})}
 				</p>
-				<p class="text-neutral-700">
+				<p class="text-fg-muted">
 					{m.payment_recorded({ when: appointment.paymentRecordedLabel ?? '' })}
 				</p>
 				<form
@@ -111,7 +111,7 @@
 			<form
 				method="POST"
 				action="?/complete"
-				class="rounded-md border border-neutral-300 p-4"
+				class="rounded-md border border-border-input p-4"
 				use:enhance={() =>
 					({ update }) =>
 						update({ reset: false })}
@@ -169,7 +169,7 @@
 					{m.appointment_reopen()}
 				</button>
 			{:else}
-				<p class="text-sm text-neutral-700">{m.appointment_reopen_paid()}</p>
+				<p class="text-sm text-fg-muted">{m.appointment_reopen_paid()}</p>
 			{/if}
 		</form>
 	</section>
@@ -189,7 +189,7 @@
 									actor: event.actorName,
 									amount: price(event.amountMinor)
 								})}
-						<span class="text-neutral-700">· {event.when}</span>
+						<span class="text-fg-muted">· {event.when}</span>
 					</li>
 				{/each}
 			</ul>
@@ -216,6 +216,6 @@
 			{/key}
 		</section>
 	{:else if !appointment.payment}
-		<p class="text-sm text-neutral-700">{m.appointment_locked()}</p>
+		<p class="text-sm text-fg-muted">{m.appointment_locked()}</p>
 	{/if}
 </div>

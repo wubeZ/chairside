@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Field from '#lib/components/Field.svelte';
-	import FormMessage from '#lib/components/FormMessage.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import { keepValues } from '#lib/forms.ts';
 	import { currencyOptions, localeOptions } from '#lib/settings-options.ts';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import Toast from '#lib/components/ui/Toast.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -18,10 +19,11 @@
 	<title>{m.company_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title mb-4">{m.company_title()}</h1>
+<Toast message={form?.saved ? m.common_saved() : undefined} source={form} />
 
-<form method="POST" use:enhance={keepValues} class="max-w-lg space-y-4">
-	<FormMessage kind="success" message={form?.saved ? m.common_saved() : undefined} />
+<PageHeader title={m.company_title()} />
+
+<form method="POST" use:enhance={keepValues} class="card card-body max-w-2xl space-y-5">
 	<Field
 		label={m.company_name()}
 		name="name"

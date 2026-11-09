@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { History } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -27,36 +30,37 @@
 	<title>{m.activity_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title">{m.activity_title()}</h1>
-<p class="mt-1 mb-4 text-neutral-700">{m.activity_intro()}</p>
+<PageHeader title={m.activity_title()} description={m.activity_intro()} />
 
-{#if data.events.length === 0}
-	<p class="text-sm text-neutral-700">{m.activity_empty()}</p>
-{:else}
-	<div class="max-w-4xl overflow-x-auto">
-		<table class="data-table">
-			<thead>
-				<tr>
-					<th scope="col">{m.activity_when()}</th>
-					<th scope="col">{m.activity_what()}</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.events as event (event.id)}
+<div class="card overflow-hidden">
+	{#if data.events.length === 0}
+		<EmptyState icon={History} title={m.activity_empty()} />
+	{:else}
+		<div class="overflow-x-auto">
+			<table class="data-table">
+				<thead>
 					<tr>
-						<td class="whitespace-nowrap">{event.when}</td>
-						<td>
-							{describe(event)}
-							{#if event.action.startsWith('payment_')}
-								·
-								<a class="link" href={resolve('/(app)/calendar/[id]', { id: event.targetId })}>
-									{m.activity_view_appointment()}
-								</a>
-							{/if}
-						</td>
+						<th scope="col">{m.activity_when()}</th>
+						<th scope="col">{m.activity_what()}</th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
-{/if}
+				</thead>
+				<tbody>
+					{#each data.events as event (event.id)}
+						<tr>
+							<td class="whitespace-nowrap text-fg-muted">{event.when}</td>
+							<td>
+								{describe(event)}
+								{#if event.action.startsWith('payment_')}
+									<span class="text-fg-subtle"> · </span>
+									<a class="link" href={resolve('/(app)/calendar/[id]', { id: event.targetId })}>
+										{m.activity_view_appointment()}
+									</a>
+								{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+</div>

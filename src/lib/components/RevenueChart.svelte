@@ -41,7 +41,7 @@
 		<div class="relative w-14 shrink-0" style:height="{CHART_HEIGHT}px" aria-hidden="true">
 			{#each ticks as tick (tick.share)}
 				<span
-					class="absolute right-0 -translate-y-1/2 text-xs text-neutral-700"
+					class="absolute right-0 -translate-y-1/2 text-xs text-fg-muted"
 					style:bottom="{tick.share * CHART_HEIGHT}px"
 					style:transform="translateY(50%)"
 				>
@@ -54,7 +54,7 @@
 			<div class="relative" style:height="{CHART_HEIGHT}px">
 				{#each ticks as tick (tick.share)}
 					<div
-						class="absolute inset-x-0 border-t border-neutral-200"
+						class="absolute inset-x-0 border-t border-border"
 						style:bottom="{tick.share * CHART_HEIGHT}px"
 					></div>
 				{/each}
@@ -64,12 +64,12 @@
 						<!-- The whole column is the hover target, so small bars are easy to hit. -->
 						<div class="group relative flex h-full min-w-0 flex-1 items-end justify-center">
 							<div
-								class="w-full max-w-6 rounded-t bg-accent-600 group-hover:bg-accent-800"
+								class="w-full max-w-6 rounded-t bg-chart-1 group-hover:opacity-80"
 								style:height="{(point.amountMinor / scale) * CHART_HEIGHT}px"
 							></div>
 							<div
 								class={[
-									'pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded bg-neutral-900 px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block',
+									'pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-md bg-fg px-2 py-1 text-xs whitespace-nowrap text-canvas shadow-lg group-hover:block',
 									index < points.length / 2 ? 'left-0' : 'right-0'
 								]}
 							>
@@ -84,7 +84,7 @@
 				{#each points as point, index (point.date)}
 					<div class="relative h-4 min-w-0 flex-1">
 						{#if index % labelEvery === 0}
-							<span class="absolute left-0 text-xs whitespace-nowrap text-neutral-700">
+							<span class="absolute left-0 text-xs whitespace-nowrap text-fg-muted">
 								{point.label}
 							</span>
 						{/if}

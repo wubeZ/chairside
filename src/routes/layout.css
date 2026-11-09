@@ -1,64 +1,211 @@
 @import 'tailwindcss';
-@plugin '@tailwindcss/forms';
+@import '@fontsource-variable/inter';
 
-/* One accent colour. Use accent-600 or darker for text on white to meet WCAG AA. */
-@theme {
-	--color-accent-50: #f0fdfa;
-	--color-accent-100: #ccfbf1;
-	--color-accent-500: #14b8a6;
-	--color-accent-600: #0d9488;
-	--color-accent-700: #0f766e;
-	--color-accent-800: #115e59;
+/*
+ * Colour roles. Components use these, never raw palette colours, so light and dark mode both
+ * come from this one file. Every text pair meets WCAG AA (4.5:1) and every border or chart mark
+ * meets 3:1, in both themes. Check new pairs before adding them.
+ *
+ * Each role is light-dark(light value, dark value). The theme follows the device, unless
+ * data-theme on <html> is "light" or "dark", which sets color-scheme and so picks one side.
+ * Stylist colours are the validated eight-colour order, stepped for each theme.
+ */
+:root {
+	color-scheme: light dark;
+	--canvas: light-dark(#fafafa, #09090b);
+	--surface: light-dark(#ffffff, #18181b);
+	--muted: light-dark(#f4f4f5, #27272a);
+	--border: light-dark(#e4e4e7, #3f3f46);
+	--border-input: light-dark(#8a8a93, #71717a);
+	--fg: light-dark(#18181b, #fafafa);
+	--fg-muted: light-dark(#52525b, #a1a1aa);
+	--fg-subtle: light-dark(#71717a, #8b8b94);
+	--primary: light-dark(#18181b, #fafafa);
+	--primary-hover: light-dark(#3f3f46, #d4d4d8);
+	--primary-fg: light-dark(#ffffff, #18181b);
+	--success: light-dark(#047857, #34d399);
+	--success-soft: light-dark(#ecfdf5, #0f2a22);
+	--warning: light-dark(#92400e, #fbbf24);
+	--warning-soft: light-dark(#fffbeb, #2b2210);
+	--danger: light-dark(#b91c1c, #f87171);
+	--danger-soft: light-dark(#fef2f2, #2d1416);
+	--danger-solid: #dc2626;
+	--info: light-dark(#1d4ed8, #60a5fa);
+	--info-soft: light-dark(#eff6ff, #132036);
+	--chart-1: light-dark(#2a78d6, #3987e5);
+	--stylist-1: light-dark(#2a78d6, #3987e5);
+	--stylist-2: light-dark(#eb6834, #d95926);
+	--stylist-3: light-dark(#1baf7a, #199e70);
+	--stylist-4: light-dark(#eda100, #c98500);
+	--stylist-5: light-dark(#e87ba4, #d55181);
+	--stylist-6: #008300;
+	--stylist-7: light-dark(#6250d6, #9085e9);
+	--stylist-8: light-dark(#e34948, #e66767);
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+@theme inline {
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--color-canvas: var(--canvas);
+	--color-surface: var(--surface);
+	--color-muted: var(--muted);
+	--color-border: var(--border);
+	--color-border-input: var(--border-input);
+	--color-fg: var(--fg);
+	--color-fg-muted: var(--fg-muted);
+	--color-fg-subtle: var(--fg-subtle);
+	--color-primary: var(--primary);
+	--color-primary-hover: var(--primary-hover);
+	--color-primary-fg: var(--primary-fg);
+	--color-success: var(--success);
+	--color-success-soft: var(--success-soft);
+	--color-warning: var(--warning);
+	--color-warning-soft: var(--warning-soft);
+	--color-danger: var(--danger);
+	--color-danger-soft: var(--danger-soft);
+	--color-danger-solid: var(--danger-solid);
+	--color-info: var(--info);
+	--color-info-soft: var(--info-soft);
+	--color-chart-1: var(--chart-1);
 }
 
 @layer base {
 	body {
-		@apply bg-white text-neutral-900 antialiased;
+		@apply bg-canvas font-sans text-fg antialiased;
+		font-feature-settings: 'cv11', 'ss01';
 	}
 
 	:focus-visible {
-		@apply outline-2 outline-offset-2 outline-accent-700;
+		@apply outline-2 outline-offset-2 outline-fg;
+	}
+
+	/* Native checkboxes and radios pick a readable tick colour in both themes. */
+	input[type='checkbox'],
+	input[type='radio'] {
+		@apply size-4.5 cursor-pointer;
+		accent-color: var(--primary);
 	}
 }
 
 @layer components {
 	.btn {
-		@apply inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+		@apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+	}
+
+	.btn-sm {
+		@apply min-h-8 px-3 py-1.5 text-xs;
 	}
 
 	.btn-primary {
-		@apply bg-accent-700 text-white hover:bg-accent-800;
+		@apply bg-primary text-primary-fg shadow-sm hover:bg-primary-hover;
 	}
 
 	.btn-secondary {
-		@apply border border-neutral-400 bg-white text-neutral-800 hover:bg-neutral-100;
+		@apply border border-border bg-surface text-fg shadow-sm hover:bg-muted;
+	}
+
+	.btn-ghost {
+		@apply text-fg-muted hover:bg-muted hover:text-fg;
 	}
 
 	.btn-danger {
-		@apply border border-red-700 bg-white text-red-800 hover:bg-red-50;
+		@apply bg-danger-solid text-white shadow-sm hover:opacity-90;
 	}
 
 	.link {
-		@apply font-medium text-accent-700 underline underline-offset-2 hover:text-accent-800;
+		@apply font-medium text-fg underline decoration-border-input underline-offset-4 hover:decoration-fg;
+	}
+
+	.input {
+		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle focus:border-fg focus:ring-2 focus:ring-fg/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
+	}
+
+	.input-invalid {
+		@apply border-danger focus:border-danger focus:ring-danger/20;
+	}
+
+	select.input {
+		@apply cursor-pointer appearance-none pr-9;
+		background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2371717a' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+		background-position: right 0.6rem center;
+		background-repeat: no-repeat;
+		background-size: 1.25rem;
+	}
+
+	.label {
+		@apply block text-sm font-medium text-fg;
+	}
+
+	.card {
+		@apply rounded-xl border border-border bg-surface shadow-xs;
+	}
+
+	.card-header {
+		@apply flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4;
+	}
+
+	.card-body {
+		@apply p-5;
 	}
 
 	.page-title {
-		@apply text-2xl font-semibold tracking-tight;
+		@apply text-2xl font-semibold tracking-tight text-fg;
 	}
 
 	.section-title {
-		@apply text-lg font-semibold;
+		@apply text-base font-semibold text-fg;
 	}
 
 	.data-table {
 		@apply w-full border-collapse text-left text-sm;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.data-table th {
-		@apply border-b border-neutral-300 px-3 py-2 font-medium text-neutral-700;
+		@apply border-b border-border bg-muted/50 px-4 py-2.5 text-xs font-medium tracking-wide text-fg-muted uppercase;
 	}
 
 	.data-table td {
-		@apply border-b border-neutral-200 px-3 py-2;
+		@apply border-b border-border px-4 py-3 text-fg;
+	}
+
+	.data-table tbody tr:last-child td {
+		@apply border-b-0;
+	}
+
+	.data-table tbody tr {
+		@apply transition-colors hover:bg-muted/40;
+	}
+
+	.stylist-1 {
+		--stylist: var(--stylist-1);
+	}
+	.stylist-2 {
+		--stylist: var(--stylist-2);
+	}
+	.stylist-3 {
+		--stylist: var(--stylist-3);
+	}
+	.stylist-4 {
+		--stylist: var(--stylist-4);
+	}
+	.stylist-5 {
+		--stylist: var(--stylist-5);
+	}
+	.stylist-6 {
+		--stylist: var(--stylist-6);
+	}
+	.stylist-7 {
+		--stylist: var(--stylist-7);
+	}
+	.stylist-8 {
+		--stylist: var(--stylist-8);
 	}
 }

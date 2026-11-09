@@ -3,6 +3,7 @@
 	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import Toaster from '#lib/components/ui/Toaster.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -13,6 +14,8 @@
 </svelte:head>
 
 {@render children()}
+
+<Toaster />
 
 <div style="display:none">
 	{#each locales as locale (locale)}

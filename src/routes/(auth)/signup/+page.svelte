@@ -34,7 +34,8 @@
 	<title>{m.signup_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title mb-4">{m.signup_title()}</h1>
+<h1 class="page-title">{m.signup_title()}</h1>
+<p class="mt-1 mb-6 text-sm text-fg-muted">{m.signup_intro()}</p>
 
 <form method="POST" onsubmit={submit} class="space-y-4">
 	<FormMessage kind="error" message={errorMessage} />
@@ -60,7 +61,7 @@
 	<AuthSubmit label={m.signup_submit()} {pending} />
 </form>
 
-<p class="mt-4 text-sm">
+<p class="mt-6 text-sm text-fg-muted">
 	{m.signup_have_account()}
 	<a class="link" href={resolve('/(auth)/login')}>{m.signup_sign_in()}</a>
 </p>

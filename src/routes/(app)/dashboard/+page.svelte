@@ -1,6 +1,16 @@
 <script lang="ts">
+	import {
+		Banknote,
+		CalendarCheck,
+		CalendarDays,
+		CalendarPlus,
+		CircleCheck,
+		Clock
+	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import StatTile from '#lib/components/StatTile.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -18,29 +28,59 @@
 	<title>{m.dashboard_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title">{m.dashboard_title()}</h1>
-<p class="mt-1">{m.dashboard_welcome({ name: data.user.name })}</p>
-<p class="mb-5 text-neutral-700">
-	{activeLocation
-		? m.dashboard_viewing_one({ location: activeLocation.name })
-		: m.dashboard_viewing_all()}
-</p>
+<PageHeader
+	title={m.dashboard_title()}
+	description={`${m.dashboard_welcome({ name: data.user.name })} ${
+		activeLocation
+			? m.dashboard_viewing_one({ location: activeLocation.name })
+			: m.dashboard_viewing_all()
+	}`}
+>
+	{#snippet actions()}
+		<a class="btn btn-secondary" href={resolve('/(app)/calendar')}>
+			<CalendarDays class="size-4" aria-hidden="true" />
+			{m.dashboard_view_calendar()}
+		</a>
+		<a class="btn btn-primary" href={resolve('/(app)/calendar/new')}>
+			<CalendarPlus class="size-4" aria-hidden="true" />
+			{m.calendar_new()}
+		</a>
+	{/snippet}
+</PageHeader>
 
-<div class="max-w-4xl space-y-8">
-	<dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+<div class="space-y-6">
+	<dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 		<StatTile
 			label={m.dashboard_revenue_today()}
 			value={formatMoney(dashboard.revenueMinor, data.company.currency, data.company.locale)}
+			icon={Banknote}
 		/>
-		<StatTile label={m.dashboard_appointments_today()} value={number(dashboard.total)} />
-		<StatTile label={m.dashboard_completed_today()} value={number(dashboard.completed)} />
-		<StatTile label={m.dashboard_still_to_come()} value={number(dashboard.stillToCome)} />
+		<StatTile
+			label={m.dashboard_appointments_today()}
+			value={number(dashboard.total)}
+			icon={CalendarCheck}
+		/>
+		<StatTile
+			label={m.dashboard_completed_today()}
+			value={number(dashboard.completed)}
+			icon={CircleCheck}
+		/>
+		<StatTile
+			label={m.dashboard_still_to_come()}
+			value={number(dashboard.stillToCome)}
+			icon={Clock}
+		/>
 	</dl>
 
-	<section aria-labelledby="next-heading">
-		<h2 id="next-heading" class="section-title mb-2">{m.dashboard_next()}</h2>
+	<section aria-labelledby="next-heading" class="card overflow-hidden">
+		<div class="card-header">
+			<h2 id="next-heading" class="section-title">{m.dashboard_next()}</h2>
+			<a class="text-sm font-medium text-fg-muted hover:text-fg" href={resolve('/(app)/reports')}>
+				{m.dashboard_view_reports()}
+			</a>
+		</div>
 		{#if dashboard.next.length === 0}
-			<p class="text-sm text-neutral-700">{m.dashboard_nothing_next()}</p>
+			<EmptyState icon={CalendarCheck} title={m.dashboard_nothing_next()} />
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="data-table">
@@ -55,14 +95,14 @@
 					<tbody>
 						{#each dashboard.next as row (row.id)}
 							<tr>
-								<td>
+								<td class="font-medium">
 									<a class="link" href={resolve('/(app)/calendar/[id]', { id: row.id })}>
 										{row.time}
 									</a>
 								</td>
 								<td>{row.clientName}</td>
-								<td>{row.staffName}</td>
-								{#if !activeLocation}<td>{row.locationName}</td>{/if}
+								<td class="text-fg-muted">{row.staffName}</td>
+								{#if !activeLocation}<td class="text-fg-muted">{row.locationName}</td>{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -70,11 +110,4 @@
 			</div>
 		{/if}
 	</section>
-
-	<div class="flex flex-wrap gap-2">
-		<a class="btn btn-secondary" href={resolve('/(app)/calendar')}>
-			{m.dashboard_view_calendar()}
-		</a>
-		<a class="btn btn-secondary" href={resolve('/(app)/reports')}>{m.dashboard_view_reports()}</a>
-	</div>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ServiceForm from '#lib/components/ServiceForm.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -11,16 +12,18 @@
 	<title>{m.services_new_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<p class="mb-2 text-sm">
-	<a class="link" href={resolve('/(app)/services')}>{m.common_cancel()}</a>
-</p>
-<h1 class="page-title mb-4">{m.services_new_title()}</h1>
-
-<ServiceForm
-	submitLabel={m.services_create()}
-	currency={data.company.currency}
-	categories={data.categories}
-	initial={{ name: '', category: '', price: '', durationMinutes: '30' }}
-	values={form?.values}
-	errors={form?.errors}
+<PageHeader
+	title={m.services_new_title()}
+	back={{ href: resolve('/(app)/services'), label: m.common_cancel() }}
 />
+
+<div class="card card-body max-w-3xl">
+	<ServiceForm
+		submitLabel={m.services_create()}
+		currency={data.company.currency}
+		categories={data.categories}
+		initial={{ name: '', category: '', price: '', durationMinutes: '30' }}
+		values={form?.values}
+		errors={form?.errors}
+	/>
+</div>

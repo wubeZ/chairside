@@ -1,9 +1,20 @@
 <script lang="ts">
+	import {
+		Banknote,
+		CalendarClock,
+		CalendarX,
+		CircleCheck,
+		Receipt,
+		Repeat,
+		UserPlus,
+		UserX
+	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import Field from '#lib/components/Field.svelte';
 	import RevenueChart from '#lib/components/RevenueChart.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatMoney } from '#lib/money.ts';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -22,64 +33,77 @@
 	<title>{m.reports_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title">{m.reports_title()}</h1>
-<p class="mt-1 mb-4 text-neutral-700">
-	{#if !data.scopeName}
-		{m.reports_scope_all()}
-	{:else if data.locations.length > 1}
-		{m.reports_scope_one({ location: data.scopeName })}
-	{:else}
-		{data.scopeName}
-	{/if}
-</p>
+<PageHeader
+	title={m.reports_title()}
+	description={!data.scopeName
+		? m.reports_scope_all()
+		: data.locations.length > 1
+			? m.reports_scope_one({ location: data.scopeName })
+			: data.scopeName}
+/>
 
-<div class="mb-1 flex flex-wrap items-end gap-3">
-	<form method="GET" class="flex flex-wrap items-end gap-2">
-		<Field label={m.reports_from()} name="from" type="date" required value={data.from} />
-		<Field label={m.reports_to()} name="to" type="date" required value={data.to} />
-		<button type="submit" class="btn btn-secondary">{m.reports_apply()}</button>
-	</form>
-	<div class="flex flex-wrap gap-2">
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
-		<a class="btn btn-secondary" href={rangeHref(data.presets.month)}>{m.reports_this_month()}</a>
-		<a class="btn btn-secondary" href={rangeHref(data.presets.last30)}>{m.reports_last_30()}</a>
-		<a class="btn btn-secondary" href={rangeHref(data.presets.year)}>{m.reports_this_year()}</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+<div class="card mb-6 p-4">
+	<div class="flex flex-wrap items-end justify-between gap-3">
+		<form method="GET" class="flex flex-wrap items-end gap-2">
+			<Field label={m.reports_from()} name="from" type="date" required value={data.from} />
+			<Field label={m.reports_to()} name="to" type="date" required value={data.to} />
+			<button type="submit" class="btn btn-primary">{m.reports_apply()}</button>
+		</form>
+		<div class="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
+			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.month)}
+				>{m.reports_this_month()}</a
+			>
+			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.last30)}>{m.reports_last_30()}</a
+			>
+			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.year)}>{m.reports_this_year()}</a
+			>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</div>
 	</div>
+	<p class="mt-3 text-xs text-fg-muted">{m.reports_date_note()}</p>
 </div>
-<p class="mb-5 text-sm text-neutral-600">{m.reports_date_note()}</p>
 
-<div class="max-w-5xl space-y-8">
-	<dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-		<StatTile label={m.reports_revenue()} value={money(totals.revenueMinor)} />
-		<StatTile label={m.reports_completed()} value={number(totals.completed)} />
-		<StatTile label={m.reports_average()} value={money(totals.averageMinor)} />
+<div class="space-y-6">
+	<dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+		<StatTile label={m.reports_revenue()} icon={Banknote} value={money(totals.revenueMinor)} />
+		<StatTile label={m.reports_completed()} icon={CircleCheck} value={number(totals.completed)} />
+		<StatTile label={m.reports_average()} icon={Receipt} value={money(totals.averageMinor)} />
 		<StatTile
 			label={m.reports_new_clients()}
+			icon={UserPlus}
 			value={number(totals.newClients)}
 			hint={m.reports_new_hint()}
 		/>
-		<StatTile label={m.reports_returning_clients()} value={number(totals.returningClients)} />
-		<StatTile label={m.reports_still_booked()} value={number(totals.booked)} />
-		<StatTile label={m.reports_no_shows()} value={number(totals.noShows)} />
-		<StatTile label={m.reports_cancelled()} value={number(totals.cancelled)} />
+		<StatTile
+			label={m.reports_returning_clients()}
+			icon={Repeat}
+			value={number(totals.returningClients)}
+		/>
+		<StatTile label={m.reports_still_booked()} icon={CalendarClock} value={number(totals.booked)} />
+		<StatTile label={m.reports_no_shows()} icon={UserX} value={number(totals.noShows)} />
+		<StatTile label={m.reports_cancelled()} icon={CalendarX} value={number(totals.cancelled)} />
 	</dl>
 
-	<section aria-labelledby="revenue-heading">
-		<h2 id="revenue-heading" class="section-title mb-3">{m.reports_revenue_over_time()}</h2>
+	<section aria-labelledby="revenue-heading" class="card overflow-hidden">
+		<h2 id="revenue-heading" class="section-title px-5 pt-4 pb-3">
+			{m.reports_revenue_over_time()}
+		</h2>
 		{#if totals.revenueMinor === 0}
-			<p class="text-sm text-neutral-700">{m.reports_no_revenue()}</p>
+			<p class="px-5 pb-5 text-sm text-fg-muted">{m.reports_no_revenue()}</p>
 		{:else}
-			<RevenueChart
-				points={data.revenuePoints}
-				currency={data.company.currency}
-				locale={data.company.locale}
-			/>
+			<div class="px-5 pb-5">
+				<RevenueChart
+					points={data.revenuePoints}
+					currency={data.company.currency}
+					locale={data.company.locale}
+				/>
+			</div>
 		{/if}
 	</section>
 
-	<section aria-labelledby="location-heading">
-		<h2 id="location-heading" class="section-title mb-2">{m.reports_by_location()}</h2>
+	<section aria-labelledby="location-heading" class="card overflow-hidden">
+		<h2 id="location-heading" class="section-title px-5 pt-4 pb-3">{m.reports_by_location()}</h2>
 		<div class="overflow-x-auto">
 			<table class="data-table">
 				<thead>
@@ -102,10 +126,10 @@
 		</div>
 	</section>
 
-	<section aria-labelledby="stylist-heading">
-		<h2 id="stylist-heading" class="section-title mb-2">{m.reports_by_stylist()}</h2>
+	<section aria-labelledby="stylist-heading" class="card overflow-hidden">
+		<h2 id="stylist-heading" class="section-title px-5 pt-4 pb-3">{m.reports_by_stylist()}</h2>
 		{#if data.report.byStylist.length === 0}
-			<p class="text-sm text-neutral-700">{m.reports_no_data()}</p>
+			<p class="px-5 pb-5 text-sm text-fg-muted">{m.reports_no_data()}</p>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="data-table">
@@ -130,12 +154,12 @@
 		{/if}
 	</section>
 
-	<section aria-labelledby="services-heading">
-		<h2 id="services-heading" class="section-title mb-2">{m.reports_top_services()}</h2>
+	<section aria-labelledby="services-heading" class="card overflow-hidden">
+		<h2 id="services-heading" class="section-title px-5 pt-4 pb-3">{m.reports_top_services()}</h2>
 		{#if data.report.topServices.length === 0}
-			<p class="text-sm text-neutral-700">{m.reports_no_data()}</p>
+			<p class="px-5 pb-5 text-sm text-fg-muted">{m.reports_no_data()}</p>
 		{:else}
-			<p class="mb-2 text-sm text-neutral-600">{m.reports_value_hint()}</p>
+			<p class="px-5 pb-3 text-sm text-fg-muted">{m.reports_value_hint()}</p>
 			<div class="overflow-x-auto">
 				<table class="data-table">
 					<thead>

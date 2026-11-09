@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import LocationForm from '#lib/components/LocationForm.svelte';
 	import { defaultOpeningHours } from '#lib/opening-hours.ts';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -12,16 +13,18 @@
 	<title>{m.locations_new_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<p class="mb-2 text-sm">
-	<a class="link" href={resolve('/(app)/settings/locations')}>{m.common_cancel()}</a>
-</p>
-<h1 class="page-title mb-4">{m.locations_new_title()}</h1>
-
-<LocationForm
-	submitLabel={m.locations_create()}
-	locale={data.company.locale}
-	initial={{ name: '', address: '', phone: '', timeZone: data.defaultTimeZone }}
-	hours={defaultOpeningHours()}
-	values={form?.values}
-	errors={form?.errors}
+<PageHeader
+	title={m.locations_new_title()}
+	back={{ href: resolve('/(app)/settings/locations'), label: m.common_cancel() }}
 />
+
+<div class="card card-body max-w-3xl">
+	<LocationForm
+		submitLabel={m.locations_create()}
+		locale={data.company.locale}
+		initial={{ name: '', address: '', phone: '', timeZone: data.defaultTimeZone }}
+		hours={defaultOpeningHours()}
+		values={form?.values}
+		errors={form?.errors}
+	/>
+</div>

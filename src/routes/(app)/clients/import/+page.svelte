@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -37,18 +38,21 @@
 	<title>{m.import_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<p class="mb-2 text-sm">
-	<a class="link" href={resolve('/(app)/clients')}>{m.client_back()}</a>
-</p>
-<h1 class="page-title mb-2">{m.import_title()}</h1>
-<p class="mb-4 max-w-2xl text-sm text-neutral-700">{m.import_intro()}</p>
+<PageHeader
+	title={m.import_title()}
+	description={m.import_intro()}
+	back={{ href: resolve('/(app)/clients'), label: m.client_back() }}
+/>
 
 <div class="max-w-3xl space-y-6">
 	<FormMessage kind="error" message={form?.error ?? preview?.columnError} />
 
 	{#if done}
-		<div role="status" class="rounded-md border border-accent-500 bg-accent-50 p-4 text-sm">
-			<p class="font-medium text-accent-800">{m.import_done({ count: done.imported })}</p>
+		<div
+			role="status"
+			class="rounded-xl border border-success/30 bg-success-soft p-4 text-sm text-fg"
+		>
+			<p class="font-semibold text-success">{m.import_done({ count: done.imported })}</p>
 			{#if done.duplicates > 0}
 				<p class="mt-1">{m.import_done_duplicates({ count: done.duplicates })}</p>
 			{/if}
@@ -65,7 +69,7 @@
 		method="POST"
 		action="?/preview"
 		enctype="multipart/form-data"
-		class="space-y-4"
+		class="card card-body space-y-5"
 		use:enhance={() => {
 			pending = true;
 			return async ({ result, update }) => {
@@ -77,7 +81,7 @@
 		}}
 	>
 		<div>
-			<label for="csv-file" class="block text-sm font-medium text-neutral-800">
+			<label for="csv-file" class="label">
 				{m.import_file()}
 			</label>
 			<input
@@ -86,7 +90,7 @@
 				name="file"
 				accept=".csv,.txt,text/csv"
 				required
-				class="mt-1 block w-full text-sm file:mr-3 file:min-h-10 file:rounded-md file:border file:border-neutral-400 file:bg-white file:px-4 file:py-2 file:text-sm file:font-medium"
+				class="mt-1.5 block w-full rounded-lg border border-dashed border-border-input bg-canvas p-3 text-sm text-fg-muted file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-lg file:border file:border-border file:bg-surface file:px-4 file:py-1.5 file:text-sm file:font-medium file:text-fg"
 			/>
 		</div>
 
@@ -94,7 +98,7 @@
 			<input type="hidden" name="map_submitted" value="1" />
 			<fieldset>
 				<legend class="section-title">{m.import_columns()}</legend>
-				<p class="mb-3 text-sm text-neutral-700">{m.import_columns_hint()}</p>
+				<p class="mb-3 text-sm text-fg-muted">{m.import_columns_hint()}</p>
 				<div class="grid gap-3 sm:grid-cols-2">
 					{#each fields as field (field.key)}
 						<SelectField
@@ -121,7 +125,7 @@
 	</form>
 
 	{#if preview && !preview.columnError}
-		<section aria-labelledby="summary-heading" role="status">
+		<section aria-labelledby="summary-heading" role="status" class="card card-body">
 			<h2 id="summary-heading" class="section-title mb-2">{m.import_summary()}</h2>
 			<ul class="space-y-1 text-sm">
 				<li>{m.import_ready({ count: preview.ready })}</li>
@@ -134,8 +138,8 @@
 		</section>
 
 		{#if preview.sample.length > 0}
-			<section aria-labelledby="sample-heading">
-				<h2 id="sample-heading" class="section-title mb-2">{m.import_sample()}</h2>
+			<section aria-labelledby="sample-heading" class="card overflow-hidden">
+				<h2 id="sample-heading" class="section-title px-5 pt-4 pb-3">{m.import_sample()}</h2>
 				<div class="overflow-x-auto">
 					<table class="data-table">
 						<thead>
@@ -163,8 +167,8 @@
 	{/if}
 
 	{#if report && report.failureCount > 0}
-		<section aria-labelledby="failures-heading">
-			<h2 id="failures-heading" class="section-title mb-2">{m.import_failures()}</h2>
+		<section aria-labelledby="failures-heading" class="card overflow-hidden">
+			<h2 id="failures-heading" class="section-title px-5 pt-4 pb-3">{m.import_failures()}</h2>
 			{#if report.failureCount > report.failures.length}
 				<p class="mb-2 text-sm">
 					{m.import_failures_more({ shown: report.failures.length, total: report.failureCount })}
