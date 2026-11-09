@@ -68,7 +68,8 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 		'/clients',
 		'/calendar',
 		'/reports',
-		'/settings/activity'
+		'/settings/activity',
+		'/account'
 	]) {
 		await page.goto(path);
 		await expectNoViolations(page, `empty ${path}`);

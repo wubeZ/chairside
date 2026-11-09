@@ -26,6 +26,8 @@ const timeZone = z
 
 export const uuidSchema = z.uuid();
 
+export const profileSchema = z.object({ name: required(100) });
+
 export const companySchema = z.object({ name: required(), currency, locale });
 
 export const setupSchema = companySchema.extend({ locationName: required(), timeZone });

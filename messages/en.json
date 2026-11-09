@@ -494,5 +494,22 @@
 	"map_pin_set": "Pin placed.",
 	"map_no_pin": "No pin placed.",
 	"map_open_directions": "Open in Google Maps",
-	"map_aria": "Map for placing the location's pin"
+	"map_aria": "Map for placing the location's pin",
+	"nav_account": "Account settings",
+	"account_title": "Account settings",
+	"account_profile": "Profile",
+	"account_email_note": "You sign in with {email}. Changing your email will be possible once Chairside sends email.",
+	"account_password": "Password",
+	"account_current_password": "Current password",
+	"account_password_hint": "At least 10 characters. Changing it signs you out on every other device.",
+	"account_change_password": "Change password",
+	"account_password_changed": "Password changed. Other devices have been signed out.",
+	"account_wrong_password": "Your current password is incorrect.",
+	"account_sessions": "Where you're signed in",
+	"account_sign_out_others": "Sign out other devices",
+	"account_signed_out_others": "Signed out of every other device.",
+	"account_this_device": "This device",
+	"account_last_active": "Last active {when}",
+	"account_device_on": "on",
+	"account_device_unknown": "Unknown device"
 }

@@ -228,18 +228,22 @@
 
 		<div class="mt-6 space-y-3 border-t border-border p-3">
 			<ThemeToggle />
-			<div class="flex items-center gap-3 px-1">
+			<a
+				href={resolve('/(app)/account')}
+				aria-current={page.url.pathname.startsWith(resolve('/(app)/account')) ? 'page' : undefined}
+				class="flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-muted aria-[current=page]:bg-muted"
+			>
 				<span
 					class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-fg"
 					aria-hidden="true"
 				>
 					{initials}
 				</span>
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-medium text-fg">{data.user.name}</p>
-					<p class="truncate text-xs text-fg-muted">{data.user.email}</p>
-				</div>
-			</div>
+				<span class="min-w-0 flex-1">
+					<span class="block truncate text-sm font-medium text-fg">{data.user.name}</span>
+					<span class="block truncate text-xs text-fg-muted">{m.nav_account()}</span>
+				</span>
+			</a>
 			<button type="button" class="btn btn-secondary w-full" onclick={signOut}>
 				<LogOut class="size-4" aria-hidden="true" />
 				{m.nav_sign_out()}

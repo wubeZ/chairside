@@ -19,6 +19,8 @@ export function authErrorMessage(error: AuthError): string {
 			return m.error_password_short();
 		case 'INVALID_EMAIL':
 			return m.error_email();
+		case 'INVALID_PASSWORD':
+			return m.account_wrong_password();
 		case 'INVALID_TOKEN':
 			return m.reset_invalid();
 		default:
