@@ -1,7 +1,6 @@
-# Salon CRM
+# Chairside
 
-A multi-tenant CRM for salon companies, from single salons to chains. "Salon CRM" is a
-placeholder name. Requirements and the delivery plan are in
+Chairside is a multi-tenant CRM for salon companies, from single salons to chains. Requirements and the delivery plan are in
 [docs/requirements.md](docs/requirements.md).
 
 ## Stack

@@ -1,4 +1,5 @@
 # Local development only. These credentials must never be used in production.
+# Kept from the product's working name: changing it would start a new, empty database volume.
 name: salon-crm
 
 services:

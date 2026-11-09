@@ -1,6 +1,6 @@
-# Salon CRM: Requirements (v1)
+# Chairside: requirements (v1)
 
-Status: v1 built, all phases complete (2026-11-07). "Salon CRM" is a placeholder name.
+Status: v1 built, all phases complete (2026-11-07). The product was called "Salon CRM" until it was named Chairside.
 
 ## 1. Product summary
 
