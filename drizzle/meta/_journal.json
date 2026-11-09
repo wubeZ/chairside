@@ -71,6 +71,13 @@
       "when": 1794226009292,
       "tag": "0009_stylist_colors",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794228483782,
+      "tag": "0010_location_pin",
+      "breakpoints": true
     }
   ]
 }

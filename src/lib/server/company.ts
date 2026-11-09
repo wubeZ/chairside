@@ -12,6 +12,8 @@ export type LocationInput = {
 	phone: string;
 	timeZone: string;
 	openingHours: OpeningHours;
+	latitude?: number | null;
+	longitude?: number | null;
 };
 
 export async function getMembership(userId: string) {

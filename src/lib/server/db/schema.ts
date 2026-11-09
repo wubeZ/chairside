@@ -4,6 +4,7 @@ import {
 	char,
 	check,
 	date,
+	doublePrecision,
 	foreignKey,
 	index,
 	integer,
@@ -84,6 +85,9 @@ export const location = pgTable(
 		phone: text('phone').notNull().default(''),
 		timeZone: text('time_zone').notNull(),
 		openingHours: jsonb('opening_hours').$type<OpeningHours>().notNull(),
+		// The map pin, set by the owner. Null until a pin is placed.
+		latitude: doublePrecision('latitude'),
+		longitude: doublePrecision('longitude'),
 		isActive: boolean('is_active').notNull().default(true),
 		...timestamps
 	},

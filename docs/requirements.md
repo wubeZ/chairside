@@ -212,3 +212,4 @@ Each phase ends with a review from you and its own git commit.
 - An append-only audit log records payments recorded and removed, and client exports and deletions, with who did it and when. The app's database role can't edit or delete it. It never stores client details.
 - Client search ignores accents, using the Postgres `unaccent` extension.
 - Accessibility target is WCAG 2.2 AA, checked automatically on every page with axe, plus keyboard and tablet-width tests. Automated checks can't catch everything, so a manual screen reader review is still worth doing before launch.
+- A location can have an optional map pin, set on its edit page by searching the address or clicking the map. The map loads from OpenStreetMap only when the owner opens it, and the page links to Google Maps for directions.

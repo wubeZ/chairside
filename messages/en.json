@@ -481,5 +481,18 @@
 	"signup_intro": "Set up Chairside for your salon in a couple of minutes.",
 	"reports_filters": "Period",
 	"appointment_summary": "Details",
-	"appointment_total_label": "Total"
+	"appointment_total_label": "Total",
+	"error_map_pin": "The map pin isn't valid. Place it again or remove it.",
+	"map_label": "Map",
+	"map_intro": "Optional. Place a pin so people can find this location. The map loads from OpenStreetMap when you open it.",
+	"map_show": "Show map",
+	"map_find_address": "Find address on map",
+	"map_remove_pin": "Remove pin",
+	"map_instructions": "Click the map to place the pin, or drag it to adjust.",
+	"map_not_found": "That address wasn't found. Check it, or place the pin by clicking the map.",
+	"map_lookup_failed": "The address search isn't available right now. Place the pin by clicking the map.",
+	"map_pin_set": "Pin placed.",
+	"map_no_pin": "No pin placed.",
+	"map_open_directions": "Open in Google Maps",
+	"map_aria": "Map for placing the location's pin"
 }

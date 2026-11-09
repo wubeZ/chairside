@@ -54,3 +54,28 @@ describe('inviteSchema', () => {
 		expect(inviteSchema.safeParse({ email: 'not-an-email' }).success).toBe(false);
 	});
 });
+
+describe('location map pin', () => {
+	const location = { name: 'Main', timeZone: 'UTC' };
+
+	it('treats empty coordinates as no pin', () => {
+		const result = locationSchema.parse({ ...location, latitude: '', longitude: '' });
+
+		expect(result).toMatchObject({ latitude: null, longitude: null });
+	});
+
+	it('reads coordinates sent as text', () => {
+		const result = locationSchema.parse({ ...location, latitude: '40.7128', longitude: '-74.006' });
+
+		expect(result).toMatchObject({ latitude: 40.7128, longitude: -74.006 });
+	});
+
+	it.each([
+		['a latitude past the pole', { latitude: '91', longitude: '0' }],
+		['a longitude past the date line', { latitude: '0', longitude: '-181' }],
+		['text', { latitude: 'north', longitude: '0' }],
+		['only one of the two', { latitude: '40.7', longitude: '' }]
+	])('rejects %s', (_name, pin) => {
+		expect(locationSchema.safeParse({ ...location, ...pin }).success).toBe(false);
+	});
+});

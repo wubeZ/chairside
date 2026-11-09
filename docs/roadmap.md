@@ -50,6 +50,7 @@ Needs from the owner: a Resend account, an API key, and a sending domain verifie
 - Settings: booking on or off, bookable services and stylists, minimum notice, booking window
   and cancellation cutoff, per company.
 - Rate limits on the public page stop bulk fake bookings.
+- Show each location's map pin on the public page. OpenStreetMap's free tiles aren't meant for public traffic, so this needs a tile provider's plan or self-hosted tiles, and the map should load only when a visitor asks for it.
 
 ## Phase 10: pilot launch
 

@@ -30,12 +30,30 @@ export const companySchema = z.object({ name: required(), currency, locale });
 
 export const setupSchema = companySchema.extend({ locationName: required(), timeZone });
 
-export const locationSchema = z.object({
-	name: required(),
-	address: text(500).default(''),
-	phone: text(50).default(''),
-	timeZone
-});
+/** An empty field means no pin. */
+const coordinate = (limit: number) =>
+	z.preprocess(
+		(value) => (value === '' || value === undefined ? null : value),
+		z.coerce
+			.number({ error: () => m.error_map_pin() })
+			.min(-limit, { error: () => m.error_map_pin() })
+			.max(limit, { error: () => m.error_map_pin() })
+			.nullable()
+	);
+
+export const locationSchema = z
+	.object({
+		name: required(),
+		address: text(500).default(''),
+		phone: text(50).default(''),
+		timeZone,
+		latitude: coordinate(90),
+		longitude: coordinate(180)
+	})
+	.refine((value) => (value.latitude === null) === (value.longitude === null), {
+		path: ['latitude'],
+		error: () => m.error_map_pin()
+	});
 
 export const inviteSchema = z.object({
 	email: z
