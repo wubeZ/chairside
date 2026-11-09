@@ -94,4 +94,38 @@ const handleTheme: Handle = ({ event, resolve }) => {
 	});
 };
 
-export const handle: Handle = sequence(handleParaglide, handleTheme, handleAuth, handleRouteGuard);
+/**
+ * Standard protections, on every response the app returns. The content security policy is in
+ * vite.config.ts. Redirects thrown by the route guard are built by SvelteKit after this runs, so
+ * they go without. A redirect has no content to protect, and the page it leads to has them all.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+	'X-Content-Type-Options': 'nosniff',
+	'X-Frame-Options': 'DENY',
+	'Referrer-Policy': 'strict-origin-when-cross-origin',
+	'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+	'Cross-Origin-Opener-Policy': 'same-origin',
+	// Browsers only honour this over HTTPS, so it's harmless in local development.
+	'Strict-Transport-Security': 'max-age=31536000; includeSubDomains'
+};
+
+const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	try {
+		for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+		return response;
+	} catch {
+		// Some responses, such as redirects from libraries, have read-only headers.
+		const copy = new Response(response.body, response);
+		for (const [name, value] of Object.entries(SECURITY_HEADERS)) copy.headers.set(name, value);
+		return copy;
+	}
+};
+
+export const handle: Handle = sequence(
+	handleSecurityHeaders,
+	handleParaglide,
+	handleTheme,
+	handleAuth,
+	handleRouteGuard
+);

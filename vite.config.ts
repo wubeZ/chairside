@@ -5,7 +5,29 @@ import { playwright } from '@vitest/browser-playwright';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 
-export default defineConfig({
+/**
+ * The content security policy, for production builds. SvelteKit adds hashes or nonces for its
+ * own inline scripts. The development server injects scripts for hot reloading, so it runs
+ * without one. Allow a new outside service here only when the app really needs it.
+ */
+const contentSecurityPolicy: NonNullable<NonNullable<Parameters<typeof sveltekit>[0]>['csp']> = {
+	mode: 'auto',
+	directives: {
+		'default-src': ['self'],
+		'script-src': ['self'],
+		// Svelte's style: directives and Leaflet set inline style attributes.
+		'style-src': ['self', 'unsafe-inline'],
+		'img-src': ['self', 'data:', 'https://tile.openstreetmap.org'],
+		'connect-src': ['self', 'https://nominatim.openstreetmap.org'],
+		'font-src': ['self'],
+		'object-src': ['none'],
+		'base-uri': ['self'],
+		'form-action': ['self'],
+		'frame-ancestors': ['none']
+	}
+};
+
+export default defineConfig(({ command }) => ({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
@@ -14,7 +36,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			csp: command === 'build' ? contentSecurityPolicy : undefined
 		}),
 
 		paraglideVitePlugin({
@@ -51,4 +74,4 @@ export default defineConfig({
 			}
 		]
 	}
-});
+}));
