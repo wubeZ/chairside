@@ -54,6 +54,18 @@ run against anything but a local database.
 
 Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
 
+## Support commands
+
+Until Chairside sends email, password resets need a hand from someone with server access:
+
+```sh
+npm run reset-link -- person@example.com
+```
+
+This prints a one-time link that works for an hour, like the one a reset email would contain.
+Send it to the person yourself. It reads `DATABASE_ADMIN_URL` and `ORIGIN` from `.env`. Owners
+share invitation links themselves from the Team page.
+
 ## Before deploying
 
 - Connect an email provider in `src/lib/server/email.ts`. Until then, sending email in production fails, so password reset and invitations will not work.
