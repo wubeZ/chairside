@@ -70,7 +70,9 @@
 
 		const start: [number, number] = hasPin ? [latitude as number, longitude as number] : [20, 0];
 		map = leaflet.map(container).setView(start, hasPin ? 16 : 2);
-		leaflet.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
+		leaflet
+			.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION, className: 'map-tiles' })
+			.addTo(map);
 		map.on('click', (event) => placePin(event.latlng.lat, event.latlng.lng));
 		// Leaflet measures its box once at start, so it would load tiles for only part of the map
 		// if the layout settles afterwards. Re-measure whenever the box changes size.
@@ -159,7 +161,7 @@
 		<p class="text-xs text-fg-muted">{m.map_instructions()}</p>
 		<div
 			bind:this={container}
-			class="h-72 overflow-hidden rounded-lg border border-border"
+			class="location-map h-72 overflow-hidden rounded-lg border border-border"
 			role="application"
 			aria-label={m.map_aria()}
 		></div>

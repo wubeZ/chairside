@@ -209,3 +209,42 @@
 		--stylist: var(--stylist-8);
 	}
 }
+
+/*
+ * Leaflet map. The controls use the colour roles, so they follow the theme. In dark mode the
+ * light OpenStreetMap tiles are inverted, then hue-rotated so water stays blue and parks green.
+ * The filter is on the tile layer only, so the pin keeps its colour.
+ */
+.location-map.leaflet-container {
+	background: var(--muted);
+	font-family: inherit;
+}
+
+.location-map .leaflet-bar a {
+	background: var(--surface);
+	border-color: var(--border);
+	color: var(--fg);
+}
+
+.location-map .leaflet-bar a:hover {
+	background: var(--muted);
+}
+
+.location-map .leaflet-control-attribution {
+	background: color-mix(in oklab, var(--surface) 85%, transparent);
+	color: var(--fg-muted);
+}
+
+.location-map .leaflet-control-attribution a {
+	color: var(--fg);
+}
+
+:root[data-theme='dark'] .location-map .map-tiles {
+	filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .location-map .map-tiles {
+		filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+	}
+}

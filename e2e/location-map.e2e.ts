@@ -104,3 +104,33 @@ test('the server rejects an invalid pin', async ({ page }) => {
 	});
 	expect(JSON.parse(await response.text()).type).toBe('failure');
 });
+
+test.describe('in dark mode', () => {
+	test.use({ colorScheme: 'dark' });
+
+	test('the map darkens with the theme and stays accessible', async ({ page }) => {
+		await stubMapServices(page);
+		await createOwner(page, 'Dark Map Salon');
+		await openEditPage(page);
+
+		await page.getByLabel('Address').fill('1 Main Street, New York');
+		await page.getByRole('button', { name: 'Find address on map' }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Pin placed.' })).toBeVisible();
+
+		const tiles = page.locator('.map-tiles');
+		await expect(tiles).toHaveCSS('filter', /invert\(1\)/);
+		await expect(page.locator('.location-map .leaflet-bar a').first()).not.toHaveCSS(
+			'background-color',
+			'rgb(255, 255, 255)'
+		);
+
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+			.analyze();
+		expect(results.violations.map((violation) => violation.id)).toEqual([]);
+
+		// Choosing light mode in the app wins over the device's dark setting.
+		await page.getByRole('radio', { name: 'Light' }).check({ force: true });
+		await expect(tiles).toHaveCSS('filter', 'none');
+	});
+});
