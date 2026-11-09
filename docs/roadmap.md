@@ -7,7 +7,7 @@ with a review and its own commit, as in v1.
 
 ## Decisions
 
-- Email goes through Resend. Development and tests keep using the console and the test outbox.
+- Email will go through Resend once there's a domain. Until then, invitation and password reset links are shared by hand. Development and tests keep using the console and the test outbox.
 - There is no GitHub repository for now. Instead of running tests on every push, one local
   command runs every check before each commit.
 - The hosting choice waits until Phase 10. Phases 7 to 9 must not depend on any one host.
@@ -16,16 +16,34 @@ with a review and its own commit, as in v1.
 - Salons control whether online booking is on, which services and stylists appear, the
   minimum notice, how far ahead clients can book, and the cancellation cutoff.
 
-## Phase 7: launch foundations
+## Phase 7: launch foundations, without paid services
 
-- Send email through Resend: password resets, admin invitations, and later booking emails.
-  The API key and sender address come from environment variables.
-- Require email verification at sign-up, using a link sent by email.
-- Add `/health`, which reports whether the app can reach the database, for the host to check.
-- Add a production Dockerfile, so the app runs the same way on any host.
-- Add `npm run verify`, which runs type checks, lint and all tests in one command.
+Email needs a domain and a provider, which aren't available yet. This phase prepares
+everything else, and adds a free way to run a small pilot without email.
 
-Needs from the owner: a Resend account, an API key, and a sending domain verified in Resend.
+- Account settings: change your name and password, see where you're signed in, and sign out
+  every other device.
+- Shareable invitation links: the Team page shows each new invitation's link with a copy
+  button, so owners can send it by WhatsApp or text message.
+- A support command, `npm run reset-link`, that prints a one-time password reset link for a
+  person, to send them by hand.
+- Security headers, including a content security policy that allows the OpenStreetMap map.
+- Deployment: a Dockerfile that applies database migrations on start, `/health` for the host
+  to check, and `npm run verify` to run every check in one command.
+- Installable app: a web app manifest and icons, so a salon can add Chairside to a tablet's
+  home screen.
+
+Email through a provider, and email verification at sign-up, wait until there's a domain.
+
+## Small improvements, after Phase 7
+
+- Reminders: a list of tomorrow's appointments, each opening WhatsApp or text messaging with
+  a ready-written message.
+- CSV exports of clients and reports.
+- A warning when adding a client who looks like an existing one.
+- A printable day sheet for each location.
+- Week start per company, such as Sunday in the US.
+- Editable formula notes.
 
 ## Phase 8: faster calendar
 
