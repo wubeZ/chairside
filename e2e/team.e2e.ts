@@ -132,3 +132,25 @@ test('owners cannot invite someone already on the team', async ({ page }) => {
 	await expect(page.getByText('This person is already on your team.')).toBeVisible();
 	await signOut(page);
 });
+
+test('the invitation link is shown to share by hand, and works', async ({ page, browser }) => {
+	await createOwner(page, 'Share Salon');
+	const email = uniqueEmail('shared');
+
+	await page.goto('/settings/team');
+	await page.waitForLoadState('networkidle');
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Send invitation' }).click();
+
+	const share = page.getByRole('region', { name: 'Share the invitation link' });
+	const link = await share.getByLabel('Invitation link').inputValue();
+	expect(link).toBe(await emailedLink(email));
+
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await share.getByRole('button', { name: 'Copy link' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Link copied.' })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+	const admin = await newSession(browser, link);
+	await expect(admin.getByRole('heading', { name: 'Join Share Salon' })).toBeVisible();
+});

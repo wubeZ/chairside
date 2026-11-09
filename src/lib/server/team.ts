@@ -4,7 +4,7 @@ import { ORIGIN } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { company, invitation, membership, session, user } from '#lib/server/db/schema.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
-import { sendEmail } from '#lib/server/email.ts';
+import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import { getMembership } from '#lib/server/company.ts';
 import { uuidSchema } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -49,9 +49,14 @@ export async function listPendingInvitations(companyId: string) {
 	);
 }
 
-export type InviteResult = 'sent' | 'already_member';
+export type InviteResult =
+	{ status: 'created'; link: string; emailed: boolean } | { status: 'already_member' };
 
-/** Creates an invitation, replacing any pending one for the same email, and emails the link. */
+/**
+ * Creates an invitation, replacing any pending one for the same email. Returns its link, which
+ * the owner can share by hand, and emails it too when email is set up. A failed email doesn't
+ * undo the invitation, because the link still works.
+ */
 export async function inviteAdmin(
 	companyId: string,
 	invitedByUserId: string,
@@ -82,18 +87,24 @@ export async function inviteAdmin(
 		return row?.name ?? '';
 	});
 
-	if (companyName === null) return 'already_member';
+	if (companyName === null) return { status: 'already_member' };
 
-	await sendEmail({
-		to: email,
-		subject: m.email_invite_subject({ company: companyName }),
-		text: m.email_invite_body({
-			company: companyName,
-			url: `${ORIGIN}/invite/${companyId}.${secret}`
-		})
-	});
+	const link = `${ORIGIN}/invite/${companyId}.${secret}`;
+	let emailed = false;
+	if (canSendEmail()) {
+		try {
+			await sendEmail({
+				to: email,
+				subject: m.email_invite_subject({ company: companyName }),
+				text: m.email_invite_body({ company: companyName, url: link })
+			});
+			emailed = true;
+		} catch {
+			console.error('Failed to send invitation email');
+		}
+	}
 
-	return 'sent';
+	return { status: 'created', link, emailed };
 }
 
 export async function revokeInvitation(companyId: string, invitationId: string) {

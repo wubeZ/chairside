@@ -1,16 +1,23 @@
 <script lang="ts">
-	import { MailPlus } from '@lucide/svelte';
+	import { Copy, MailPlus } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import Field from '#lib/components/Field.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
+	import { showToast } from '#lib/toast.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const isOwner = $derived(data.role === 'owner');
+	async function copyLink(link: string | undefined) {
+		if (!link) return;
+		await navigator.clipboard.writeText(link);
+		showToast(m.team_share_copied());
+	}
+
 	const dateFormat = $derived(
 		new Intl.DateTimeFormat(data.company.locale, { dateStyle: 'medium' })
 	);
@@ -21,7 +28,11 @@
 </svelte:head>
 
 <Toast
-	message={form?.invitedEmail ? m.team_invite_sent({ email: form.invitedEmail }) : undefined}
+	message={form?.invitedEmail
+		? form.emailed
+			? m.team_invite_sent({ email: form.invitedEmail })
+			: m.team_invite_created({ email: form.invitedEmail })
+		: undefined}
 	source={form}
 />
 
@@ -136,6 +147,39 @@
 			<div class="card-header">
 				<h2 id="invite-heading" class="section-title">{m.team_invite_title()}</h2>
 			</div>
+			{#if form?.inviteLink}
+				<div
+					class="border-b border-border bg-canvas p-5"
+					aria-labelledby="share-heading"
+					role="region"
+				>
+					<h3 id="share-heading" class="text-sm font-semibold">{m.team_share_title()}</h3>
+					<p class="mt-1 text-xs text-fg-muted">
+						{form.emailed
+							? m.team_share_emailed({ email: form.invitedEmail })
+							: m.team_share_manual({ email: form.invitedEmail })}
+					</p>
+					<label for="invite-link" class="sr-only">{m.team_share_label()}</label>
+					<div class="mt-3 flex gap-2">
+						<input
+							id="invite-link"
+							class="input min-w-0 font-mono text-xs"
+							readonly
+							value={form.inviteLink}
+							onfocus={(event) => event.currentTarget.select()}
+						/>
+						<button
+							type="button"
+							class="btn btn-secondary shrink-0"
+							onclick={() => copyLink(form?.inviteLink)}
+						>
+							<Copy class="size-4" aria-hidden="true" />
+							{m.team_share_copy()}
+						</button>
+					</div>
+					<p class="mt-2 text-xs text-fg-muted">{m.team_share_expiry()}</p>
+				</div>
+			{/if}
 			<form method="POST" action="?/invite" use:enhance class="card-body space-y-4">
 				<Field
 					label={m.field_email()}

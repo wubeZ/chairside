@@ -35,17 +35,12 @@ export const actions: Actions = {
 		if (!parsed.success) return fail(400, { errors: fieldErrors(parsed.error) });
 
 		const { email } = parsed.data;
-		try {
-			const result = await inviteAdmin(companyId, user.id, email);
-			if (result === 'already_member') {
-				return fail(400, { errors: { email: m.team_invite_already_member() } });
-			}
-		} catch {
-			console.error('Failed to send invitation email');
-			return fail(502, { errors: { email: m.error_email_send() } });
+		const result = await inviteAdmin(companyId, user.id, email);
+		if (result.status === 'already_member') {
+			return fail(400, { errors: { email: m.team_invite_already_member() } });
 		}
 
-		return { invitedEmail: email };
+		return { invitedEmail: email, inviteLink: result.link, emailed: result.emailed };
 	},
 
 	revoke: async ({ request, locals }) => {

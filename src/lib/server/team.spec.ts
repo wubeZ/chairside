@@ -17,7 +17,10 @@ import {
 
 const sent = vi.hoisted(() => [] as { to: string; text: string }[]);
 
+const emailSetUp = vi.hoisted(() => ({ value: true }));
+
 vi.mock('#lib/server/email.ts', () => ({
+	canSendEmail: () => emailSetUp.value,
 	sendEmail: async (email: { to: string; text: string }) => {
 		sent.push(email);
 	}
@@ -169,7 +172,41 @@ describe('team invitations', () => {
 	});
 
 	it('refuses to invite an existing team member', async () => {
-		expect(await inviteAdmin(companyId, owner.id, owner.email)).toBe('already_member');
+		expect(await inviteAdmin(companyId, owner.id, owner.email)).toEqual({
+			status: 'already_member'
+		});
+	});
+});
+
+describe('invitation links', () => {
+	it('returns the same link that was emailed, so it can be shared by hand', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const invitee = await createUser();
+
+		const result = await inviteAdmin(companyId, owner.id, invitee.email);
+		const emailed = sent.findLast((message) => message.to === invitee.email);
+
+		expect(result).toMatchObject({ status: 'created', emailed: true });
+		expect(result.status === 'created' && emailed?.text.includes(result.link)).toBe(true);
+	});
+
+	it('still creates the invitation when email isn’t set up, and sends nothing', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const invitee = await createUser();
+		emailSetUp.value = false;
+
+		try {
+			const result = await inviteAdmin(companyId, owner.id, invitee.email);
+
+			expect(result).toMatchObject({ status: 'created', emailed: false });
+			expect(sent.some((message) => message.to === invitee.email)).toBe(false);
+			if (result.status === 'created') {
+				const token = result.link.split('/invite/')[1] as string;
+				expect(await findInvitation(token)).toMatchObject({ email: invitee.email });
+			}
+		} finally {
+			emailSetUp.value = true;
+		}
 	});
 });
 

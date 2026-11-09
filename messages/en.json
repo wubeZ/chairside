@@ -511,5 +511,13 @@
 	"account_this_device": "This device",
 	"account_last_active": "Last active {when}",
 	"account_device_on": "on",
-	"account_device_unknown": "Unknown device"
+	"account_device_unknown": "Unknown device",
+	"team_invite_created": "Invitation created for {email}.",
+	"team_share_title": "Share the invitation link",
+	"team_share_emailed": "We emailed this link to {email}. You can also send it yourself, for example by WhatsApp.",
+	"team_share_manual": "Email isn't set up yet, so send this link to {email} yourself, for example by WhatsApp or text message.",
+	"team_share_label": "Invitation link",
+	"team_share_copy": "Copy link",
+	"team_share_copied": "Link copied.",
+	"team_share_expiry": "Anyone with this link can join as an admin, so only send it to them. It works for 7 days, and you won't see it again after leaving this page. To get a new one, invite them again."
 }
