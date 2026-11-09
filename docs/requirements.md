@@ -213,3 +213,6 @@ Each phase ends with a review from you and its own git commit.
 - Client search ignores accents, using the Postgres `unaccent` extension.
 - Accessibility target is WCAG 2.2 AA, checked automatically on every page with axe, plus keyboard and tablet-width tests. Automated checks can't catch everything, so a manual screen reader review is still worth doing before launch.
 - A location can have an optional map pin, set on its edit page by searching the address or clicking the map. The map loads from OpenStreetMap only when the owner opens it, and the page links to Google Maps for directions. In dark mode the map tiles are darkened with a colour filter.
+- Without an email provider, owners share invitation links by hand from the Team page, and password resets use the `npm run reset-link` support command. Email verification at sign-up waits for email.
+- People can change their name and password, and sign out other devices, from Account settings. Changing their email waits for email verification.
+- Chairside can be added to a tablet or phone home screen. It has no offline mode, because bookings must always be current.
