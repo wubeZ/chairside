@@ -141,6 +141,7 @@ export async function listFormulaNotes(companyId: string, clientId: string) {
 				visitDate: formulaNote.visitDate,
 				formula: formulaNote.formula,
 				notes: formulaNote.notes,
+				staffId: formulaNote.staffId,
 				staffName: staff.name
 			})
 			.from(formulaNote)
@@ -172,6 +173,36 @@ export async function addFormulaNote(
 
 		await tx.insert(formulaNote).values({ companyId, clientId, ...input, staffId });
 		return true;
+	});
+}
+
+/** Returns false if the note, client or stylist isn't this company's. */
+export async function updateFormulaNote(
+	companyId: string,
+	clientId: string,
+	noteId: string,
+	input: FormulaNoteInput
+): Promise<boolean> {
+	const staffId = input.staffId || null;
+
+	return withTenant(companyId, async (tx) => {
+		const [person] = await tx
+			.select({ id: client.id })
+			.from(client)
+			.where(and(eq(client.id, clientId), isNull(client.deletedAt)));
+		if (!person) return false;
+
+		if (staffId) {
+			const [stylist] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.id, staffId));
+			if (!stylist) return false;
+		}
+
+		const rows = await tx
+			.update(formulaNote)
+			.set({ ...input, staffId })
+			.where(and(eq(formulaNote.id, noteId), eq(formulaNote.clientId, clientId)))
+			.returning({ id: formulaNote.id });
+		return rows.length > 0;
 	});
 }
 

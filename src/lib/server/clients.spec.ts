@@ -6,16 +6,20 @@ import { db } from '#lib/server/db/index.ts';
 import { client, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { describeError } from '#lib/server/errors.ts';
+import { createStaff } from '#lib/server/staff.ts';
 import {
 	CLIENTS_PER_PAGE,
 	createClient,
+	addFormulaNote,
 	duplicateKeys,
 	findPossibleDuplicates,
 	importClients,
 	listClients,
+	listFormulaNotes,
 	previewClientImport,
 	setClientArchived,
 	splitDuplicates,
+	updateFormulaNote,
 	type ClientInput
 } from './clients';
 
@@ -176,6 +180,42 @@ describe('findPossibleDuplicates', () => {
 		expect(
 			await findPossibleDuplicates(other, person({ firstName: 'Sam', lastName: 'Ng' }))
 		).toEqual([]);
+	});
+});
+
+describe('updateFormulaNote', () => {
+	it('changes every field, and can remove the stylist', async () => {
+		const companyId = await createTestCompany();
+		const staffId = await createStaff(companyId, { name: 'Sam', title: '', email: '', phone: '' });
+		const clientId = await createClient(companyId, person({ firstName: 'Jane' }));
+		await addFormulaNote(companyId, clientId, {
+			visitDate: '2026-01-01',
+			staffId,
+			formula: '7N',
+			notes: ''
+		});
+		const [note] = await listFormulaNotes(companyId, clientId);
+
+		const changed = { visitDate: '2026-01-02', staffId: '', formula: '6N', notes: 'Toned' };
+		expect(await updateFormulaNote(companyId, clientId, note!.id, changed)).toBe(true);
+
+		expect(await listFormulaNotes(companyId, clientId)).toMatchObject([
+			{ id: note!.id, visitDate: '2026-01-02', staffId: null, formula: '6N', notes: 'Toned' }
+		]);
+	});
+
+	it('refuses a note that belongs to another client', async () => {
+		const companyId = await createTestCompany();
+		const jane = await createClient(companyId, person({ firstName: 'Jane' }));
+		const sam = await createClient(companyId, person({ firstName: 'Sam' }));
+		const input = { visitDate: '2026-01-01', staffId: '', formula: '7N', notes: '' };
+		await addFormulaNote(companyId, jane, input);
+		const [note] = await listFormulaNotes(companyId, jane);
+
+		expect(await updateFormulaNote(companyId, sam, note!.id, { ...input, formula: 'X' })).toBe(
+			false
+		);
+		expect((await listFormulaNotes(companyId, jane))[0]?.formula).toBe('7N');
 	});
 });
 

@@ -42,6 +42,17 @@
 		...data.stylists.map((person) => ({ value: person.id, label: person.name }))
 	]);
 
+	const editingId = $derived(form?.editNoteId ?? data.editingNoteId);
+	const clientPath = $derived(resolve('/(app)/clients/[id]', { id: client.id }));
+
+	/** Active stylists, plus the note's own stylist if they've since left. */
+	function noteStylistOptions(note: { staffId: string | null; staffName: string | null }) {
+		if (!note.staffId || stylistOptions.some((option) => option.value === note.staffId)) {
+			return stylistOptions;
+		}
+		return [...stylistOptions, { value: note.staffId, label: note.staffName ?? '' }];
+	}
+
 	// The visit is usually today, in the browser's own time zone.
 	let today = '';
 	let visitDate = $state('');
@@ -236,42 +247,104 @@
 					<ul class="space-y-3">
 						{#each data.notes as note (note.id)}
 							{@const date = formatDate(note.visitDate, locale)}
-							<li class="rounded-lg border border-border bg-canvas p-4">
-								<div class="flex flex-wrap items-start justify-between gap-2">
-									<h4 class="text-sm font-medium">
-										{date}{#if note.staffName}<span class="font-normal text-fg-muted">
-												&nbsp;· {note.staffName}</span
-											>{/if}
-									</h4>
+							<li
+								id="note-{note.id}"
+								class="scroll-mt-6 rounded-lg border border-border bg-canvas p-4"
+							>
+								{#if note.id === editingId}
+									{@const values = form?.editNoteId === note.id ? form.editValues : undefined}
+									{@const errors = form?.editNoteId === note.id ? form.editErrors : undefined}
 									<form
 										method="POST"
-										action="?/deleteNote"
-										use:enhance={({ cancel }) => {
-											if (!confirm(m.note_delete_confirm({ date }))) cancel();
-										}}
+										action="?/updateNote"
+										class="space-y-4"
+										aria-label={m.note_edit_named({ date })}
+										use:enhance
 									>
 										<input type="hidden" name="id" value={note.id} />
-										<button
-											type="submit"
-											class="btn btn-ghost btn-sm"
-											aria-label={m.note_delete_named({ date })}
-										>
-											<Trash2 class="size-3.5" aria-hidden="true" />
-											{m.note_delete()}
-										</button>
+										<div class="grid gap-4 sm:grid-cols-2">
+											<Field
+												label={m.note_visit_date()}
+												name="visitDate"
+												type="date"
+												required
+												value={values?.visitDate ?? note.visitDate}
+												error={errors?.visitDate}
+											/>
+											<SelectField
+												label={m.note_stylist()}
+												name="staffId"
+												options={noteStylistOptions(note)}
+												value={values?.staffId ?? note.staffId ?? ''}
+												error={errors?.staffId}
+											/>
+										</div>
+										<TextAreaField
+											label={m.note_formula()}
+											name="formula"
+											value={values?.formula ?? note.formula}
+											error={errors?.formula}
+										/>
+										<TextAreaField
+											label={m.note_notes()}
+											name="notes"
+											value={values?.notes ?? note.notes}
+											error={errors?.notes}
+										/>
+										<div class="flex flex-wrap gap-2">
+											<button type="submit" class="btn btn-primary">{m.note_save()}</button>
+											<a class="btn btn-secondary" href="{clientPath}#note-{note.id}">
+												{m.common_cancel()}
+											</a>
+										</div>
 									</form>
-								</div>
-								{#if note.formula}
-									<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
-										{m.note_formula()}
-									</p>
-									<p class="mt-0.5 font-mono text-sm whitespace-pre-wrap">{note.formula}</p>
-								{/if}
-								{#if note.notes}
-									<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
-										{m.note_notes()}
-									</p>
-									<p class="mt-0.5 text-sm whitespace-pre-wrap">{note.notes}</p>
+								{:else}
+									<div class="flex flex-wrap items-start justify-between gap-2">
+										<h4 class="text-sm font-medium">
+											{date}{#if note.staffName}<span class="font-normal text-fg-muted">
+													&nbsp;· {note.staffName}</span
+												>{/if}
+										</h4>
+										<div class="flex gap-1">
+											<a
+												class="btn btn-ghost btn-sm"
+												href="{clientPath}?edit={note.id}#note-{note.id}"
+												aria-label={m.note_edit_named({ date })}
+											>
+												<Pencil class="size-3.5" aria-hidden="true" />
+												{m.note_edit()}
+											</a>
+											<form
+												method="POST"
+												action="?/deleteNote"
+												use:enhance={({ cancel }) => {
+													if (!confirm(m.note_delete_confirm({ date }))) cancel();
+												}}
+											>
+												<input type="hidden" name="id" value={note.id} />
+												<button
+													type="submit"
+													class="btn btn-ghost btn-sm"
+													aria-label={m.note_delete_named({ date })}
+												>
+													<Trash2 class="size-3.5" aria-hidden="true" />
+													{m.note_delete()}
+												</button>
+											</form>
+										</div>
+									</div>
+									{#if note.formula}
+										<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
+											{m.note_formula()}
+										</p>
+										<p class="mt-0.5 font-mono text-sm whitespace-pre-wrap">{note.formula}</p>
+									{/if}
+									{#if note.notes}
+										<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
+											{m.note_notes()}
+										</p>
+										<p class="mt-0.5 text-sm whitespace-pre-wrap">{note.notes}</p>
+									{/if}
 								{/if}
 							</li>
 						{/each}

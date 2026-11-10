@@ -133,6 +133,9 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await page.getByRole('button', { name: 'Add note' }).click();
 	await expect(page.getByRole('button', { name: /Delete note/ })).toBeVisible();
 	await expectNoViolations(page, 'client');
+	await page.getByRole('link', { name: 'Edit note from Jan 1, 2026' }).click();
+	await expect(page.getByRole('button', { name: 'Save note' })).toBeVisible();
+	await expectNoViolations(page, 'editing a note');
 	await page.goto('/clients');
 	await expectNoViolations(page, 'clients');
 

@@ -142,6 +142,52 @@ test('formula notes are kept per visit, newest first', async ({ page }) => {
 	await expect(history).toHaveCount(1);
 });
 
+test('a formula note can be corrected', async ({ page }) => {
+	await createOwner(page, 'Edit Note Salon');
+	await page.goto('/staff/new');
+	await page.getByLabel('Name').fill('Sam Rivera');
+	await page.getByRole('button', { name: 'Create staff member' }).click();
+	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
+
+	await addClient(page, 'Jane', 'Doe');
+	await page.getByLabel('Visit date').fill('2026-03-01');
+	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Formula', { exact: true }).fill('7N + 20 vol');
+	await page.getByRole('button', { name: 'Add note' }).click();
+	const history = page.getByRole('region', { name: 'Visit history' });
+	await expect(history.getByRole('listitem')).toContainText('7N + 20 vol');
+
+	await history.getByRole('link', { name: 'Edit note from Mar 1, 2026' }).click();
+	const form = page.getByRole('form', { name: 'Edit note from Mar 1, 2026' });
+	await expect(form.getByLabel('Formula', { exact: true })).toHaveValue('7N + 20 vol');
+	await expect(form.getByLabel('Stylist')).toHaveValue(/[0-9a-f-]{36}/);
+
+	// Clearing both fields is refused, and the form stays open with the error.
+	await form.getByLabel('Formula', { exact: true }).fill('');
+	await form.getByRole('button', { name: 'Save note' }).click();
+	await expect(form.getByText('Add a formula or visit notes.')).toBeVisible();
+
+	await form.getByLabel('Visit date').fill('2026-03-02');
+	await form.getByLabel('Formula', { exact: true }).fill('6N + 20 vol');
+	await form.getByLabel('Stylist').selectOption({ label: 'Not recorded' });
+	await form.getByRole('button', { name: 'Save note' }).click();
+
+	await expect(form).toHaveCount(0);
+	const note = history.getByRole('listitem');
+	await expect(note).toContainText('Mar 2, 2026');
+	await expect(note).toContainText('6N + 20 vol');
+	await expect(note).not.toContainText('Sam Rivera');
+
+	// Cancel leaves the note as it was.
+	await history.getByRole('link', { name: 'Edit note from Mar 2, 2026' }).click();
+	await page
+		.getByRole('form', { name: 'Edit note from Mar 2, 2026' })
+		.getByLabel('Formula', { exact: true })
+		.fill('Never saved');
+	await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+	await expect(note).toContainText('6N + 20 vol');
+});
+
 test('a CSV is previewed, imported with a failure report, and re-import adds nothing', async ({
 	page
 }) => {
@@ -254,6 +300,12 @@ test('one company cannot reach another company’s client', async ({ page }) => 
 		headers: { origin, accept: 'application/json' }
 	});
 	expect(note.status()).toBe(400);
+
+	const edit = await page.request.post(`${url}?/updateNote`, {
+		form: { id: crypto.randomUUID(), visitDate: '2026-01-01', formula: 'Hacked' },
+		headers: { origin, accept: 'application/json' }
+	});
+	expect(edit.status()).toBe(404);
 
 	const archive = await page.request.post(`${url}?/setArchived`, {
 		form: { archived: 'true' },

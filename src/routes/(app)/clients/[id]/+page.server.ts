@@ -5,7 +5,8 @@ import {
 	deleteFormulaNote,
 	getClient,
 	listFormulaNotes,
-	setClientArchived
+	setClientArchived,
+	updateFormulaNote
 } from '#lib/server/clients.ts';
 import { deleteClientData } from '#lib/server/client-privacy.ts';
 import { requireOwner, requireTenant } from '#lib/server/guards.ts';
@@ -22,7 +23,7 @@ function parseId(id: string): string {
 	return parsed.data;
 }
 
-export const load: PageServerLoad = async ({ params, locals, parent }) => {
+export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
 	const { companyId } = requireTenant(locals);
 	const id = parseId(params.id);
 
@@ -36,9 +37,13 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
 		listClientAppointments(companyId, id)
 	]);
 
+	// ?edit=<note id> opens that note as a form, which also works without JavaScript.
+	const editing = url.searchParams.get('edit');
+
 	return {
 		client,
 		notes,
+		editingNoteId: notes.some((note) => note.id === editing) ? editing : null,
 		appointments: appointments.map((appointment) => ({
 			id: appointment.id,
 			status: appointment.status,
@@ -65,6 +70,26 @@ export const actions: Actions = {
 		}
 
 		if (!(await addFormulaNote(companyId, parseId(params.id), parsed.data))) error(400);
+	},
+
+	updateNote: async ({ params, request, locals }) => {
+		const { companyId } = requireTenant(locals);
+		const clientId = parseId(params.id);
+		const data = await request.formData();
+		const noteId = uuidSchema.safeParse(data.get('id'));
+		if (!noteId.success) error(400);
+
+		const parsed = formulaNoteSchema.safeParse(Object.fromEntries(data));
+		if (!parsed.success) {
+			return fail(400, {
+				editNoteId: noteId.data,
+				editErrors: fieldErrors(parsed.error),
+				editValues: formValues(data)
+			});
+		}
+
+		if (!(await updateFormulaNote(companyId, clientId, noteId.data, parsed.data))) error(404);
+		redirect(303, `/clients/${clientId}#note-${noteId.data}`);
 	},
 
 	deleteNote: async ({ params, request, locals }) => {

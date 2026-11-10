@@ -34,7 +34,8 @@ import {
 	listClients,
 	listFormulaNotes,
 	setClientArchived,
-	updateClient
+	updateClient,
+	updateFormulaNote
 } from '#lib/server/clients.ts';
 import {
 	createService,
@@ -839,8 +840,16 @@ describe('clients and formula notes isolation', () => {
 		);
 		expect(await listFormulaNotes(a.companyId, b.clientId)).toEqual([]);
 
+		expect(await updateFormulaNote(a.companyId, b.clientId, b.noteId, note)).toBe(false);
+		// Their note under our own client, and their stylist on our note, are refused too.
+		expect(await updateFormulaNote(a.companyId, a.clientId, b.noteId, note)).toBe(false);
+		expect(
+			await updateFormulaNote(a.companyId, a.clientId, a.noteId, { ...note, staffId: b.staffId })
+		).toBe(false);
+
 		await deleteFormulaNote(a.companyId, b.clientId, b.noteId);
-		expect(await listFormulaNotes(b.companyId, b.clientId)).toHaveLength(1);
+		expect(await listFormulaNotes(b.companyId, b.clientId)).toMatchObject([{ formula: '7N' }]);
+		expect(await listFormulaNotes(a.companyId, a.clientId)).toMatchObject([{ formula: '7N' }]);
 		expect((await getClient(b.companyId, b.clientId))?.archivedAt).toBeNull();
 	});
 });
