@@ -18,7 +18,7 @@
 	} from '@lucide/svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
 	import Logo from '#lib/components/ui/Logo.svelte';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
@@ -111,6 +111,10 @@
 	{m.skip_to_content()}
 </a>
 
+{#if navigating.to}
+	<div class="loading-bar" aria-hidden="true"></div>
+{/if}
+
 <div class="min-h-screen md:flex">
 	<!-- Top bar, only on small screens. -->
 	<div
@@ -144,7 +148,7 @@
 		bind:this={sidebar}
 		id="sidebar"
 		class={[
-			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-surface md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-64 md:shrink-0 print:hidden!',
+			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-canvas md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-64 md:shrink-0 print:hidden!',
 			menuOpen ? 'flex shadow-xl' : 'hidden'
 		]}
 		aria-label={m.nav_sidebar()}
@@ -157,7 +161,7 @@
 			</button>
 		</div>
 
-		<div class="mx-3 mb-4 rounded-lg border border-border bg-canvas p-3">
+		<div class="mx-3 mb-4 rounded-lg border border-border bg-surface p-3">
 			<p class="truncate text-sm font-semibold text-fg">{data.company.name}</p>
 			{#if data.locations.length > 1}
 				<form method="POST" action={resolve('/(app)/switch-location')} class="mt-2">
@@ -198,10 +202,7 @@
 		<nav aria-label={m.nav_main()} class="flex-1 space-y-5 px-3">
 			{#each groups as group (group.id)}
 				<div>
-					<p
-						id="nav-{group.id}"
-						class="mb-1 px-3 text-xs font-medium tracking-wide text-fg-subtle uppercase"
-					>
+					<p id="nav-{group.id}" class="mb-1 px-3 text-xs font-medium text-fg-subtle">
 						{group.label}
 					</p>
 					<ul aria-labelledby="nav-{group.id}" class="space-y-0.5">
@@ -215,7 +216,9 @@
 									aria-current={current ? 'page' : undefined}
 									class={[
 										'flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-										current ? 'bg-muted text-fg' : 'text-fg-muted hover:bg-muted hover:text-fg'
+										current
+											? 'bg-surface text-fg shadow-(--shadow-raised)'
+											: 'text-fg-muted hover:bg-muted hover:text-fg'
 									]}
 								>
 									<Icon class="size-4.5 shrink-0" aria-hidden="true" />
@@ -230,26 +233,35 @@
 
 		<div class="mt-6 space-y-3 border-t border-border p-3">
 			<ThemeToggle />
-			<a
-				href={resolve('/(app)/account')}
-				aria-current={page.url.pathname.startsWith(resolve('/(app)/account')) ? 'page' : undefined}
-				class="flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-muted aria-[current=page]:bg-muted"
-			>
-				<span
-					class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-fg"
-					aria-hidden="true"
+			<div class="flex items-center gap-1">
+				<a
+					href={resolve('/(app)/account')}
+					aria-current={page.url.pathname.startsWith(resolve('/(app)/account'))
+						? 'page'
+						: undefined}
+					class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted aria-[current=page]:bg-surface aria-[current=page]:shadow-(--shadow-raised)"
 				>
-					{initials}
-				</span>
-				<span class="min-w-0 flex-1">
-					<span class="block truncate text-sm font-medium text-fg">{data.user.name}</span>
-					<span class="block truncate text-xs text-fg-muted">{m.nav_account()}</span>
-				</span>
-			</a>
-			<button type="button" class="btn btn-secondary w-full" onclick={signOut}>
-				<LogOut class="size-4" aria-hidden="true" />
-				{m.nav_sign_out()}
-			</button>
+					<span
+						class="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-sm font-semibold text-fg"
+						aria-hidden="true"
+					>
+						{initials}
+					</span>
+					<span class="min-w-0 flex-1">
+						<span class="block truncate text-sm font-medium text-fg">{data.user.name}</span>
+						<span class="block truncate text-xs text-fg-muted">{m.nav_account()}</span>
+					</span>
+				</a>
+				<button
+					type="button"
+					class="btn btn-ghost size-10 shrink-0 px-0"
+					title={m.nav_sign_out()}
+					onclick={signOut}
+				>
+					<LogOut class="size-4" aria-hidden="true" />
+					<span class="sr-only">{m.nav_sign_out()}</span>
+				</button>
+			</div>
 		</div>
 	</aside>
 

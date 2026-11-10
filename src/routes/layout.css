@@ -12,14 +12,14 @@
  */
 :root {
 	color-scheme: light dark;
-	--canvas: light-dark(#fafafa, #09090b);
+	--canvas: light-dark(#f6f6f7, #09090b);
 	--surface: light-dark(#ffffff, #18181b);
 	--muted: light-dark(#f4f4f5, #27272a);
-	--border: light-dark(#e4e4e7, #3f3f46);
+	--border: light-dark(#e6e6e9, #2e2e33);
 	--border-input: light-dark(#8a8a93, #71717a);
 	--fg: light-dark(#18181b, #fafafa);
 	--fg-muted: light-dark(#52525b, #a1a1aa);
-	--fg-subtle: light-dark(#71717a, #8b8b94);
+	--fg-subtle: light-dark(#6b6b74, #93939c);
 	--primary: light-dark(#18181b, #fafafa);
 	--primary-hover: light-dark(#3f3f46, #d4d4d8);
 	--primary-fg: light-dark(#ffffff, #18181b);
@@ -33,6 +33,13 @@
 	--info: light-dark(#1d4ed8, #60a5fa);
 	--info-soft: light-dark(#eff6ff, #132036);
 	--chart-1: light-dark(#2a78d6, #3987e5);
+	/* Shadows show depth in light mode only; on dark surfaces they're invisible, so borders do it. */
+	--shadow-card:
+		0 1px 2px light-dark(rgb(24 24 27 / 0.04), transparent),
+		0 1px 3px light-dark(rgb(24 24 27 / 0.04), transparent);
+	--shadow-raised:
+		0 1px 2px light-dark(rgb(24 24 27 / 0.06), rgb(0 0 0 / 0.4)),
+		0 0 0 1px light-dark(rgb(24 24 27 / 0.06), rgb(255 255 255 / 0.06));
 	--stylist-1: light-dark(#2a78d6, #3987e5);
 	--stylist-2: light-dark(#eb6834, #d95926);
 	--stylist-3: light-dark(#1baf7a, #199e70);
@@ -104,7 +111,7 @@
 
 @layer components {
 	.btn {
-		@apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+		@apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] duration-150 select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-colors motion-reduce:active:scale-100;
 	}
 
 	.btn-sm {
@@ -116,7 +123,7 @@
 	}
 
 	.btn-secondary {
-		@apply border border-border bg-surface text-fg shadow-sm hover:bg-muted;
+		@apply border border-border bg-surface text-fg shadow-xs hover:border-border-input/60 hover:bg-muted;
 	}
 
 	.btn-ghost {
@@ -132,7 +139,7 @@
 	}
 
 	.input {
-		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle focus:border-fg focus:ring-2 focus:ring-fg/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
+		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-fg focus:ring-4 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
 	}
 
 	.input-invalid {
@@ -152,7 +159,8 @@
 	}
 
 	.card {
-		@apply rounded-xl border border-border bg-surface shadow-xs;
+		@apply rounded-xl border border-border bg-surface;
+		box-shadow: var(--shadow-card);
 	}
 
 	.card-header {
@@ -164,7 +172,7 @@
 	}
 
 	.page-title {
-		@apply text-2xl font-semibold tracking-tight text-fg;
+		@apply text-2xl font-semibold tracking-tight text-balance text-fg;
 	}
 
 	.section-title {
@@ -177,11 +185,16 @@
 	}
 
 	.data-table th {
-		@apply border-b border-border bg-muted/50 px-4 py-2.5 text-xs font-medium tracking-wide text-fg-muted uppercase;
+		@apply border-b border-border px-4 py-2.5 text-xs font-medium text-fg-muted;
 	}
 
 	.data-table td {
-		@apply border-b border-border px-4 py-3 text-fg;
+		@apply border-b border-border px-4 py-3.5 text-fg;
+	}
+
+	/* Number columns line up on the right, so digits compare at a glance. */
+	.data-table .num {
+		@apply text-right;
 	}
 
 	.data-table tbody tr:last-child td {
@@ -189,7 +202,15 @@
 	}
 
 	.data-table tbody tr {
-		@apply transition-colors hover:bg-muted/40;
+		@apply transition-colors hover:bg-canvas;
+	}
+
+	/* A thin bar across the top while a page loads. It waits briefly, so quick loads don't flash. */
+	.loading-bar {
+		@apply pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-fg;
+		animation:
+			loading-appear 0s 150ms both,
+			loading-grow 8s 150ms cubic-bezier(0.1, 0.6, 0.2, 1) both;
 	}
 
 	.stylist-1 {
@@ -254,5 +275,30 @@
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) .location-map .map-tiles {
 		filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+	}
+}
+
+@keyframes loading-appear {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes loading-grow {
+	from {
+		scale: 0 1;
+	}
+	to {
+		scale: 0.9 1;
+	}
+}
+
+/* Without motion, the bar still appears, but full width and still. */
+@media (prefers-reduced-motion: reduce) {
+	.loading-bar {
+		animation: loading-appear 0s 150ms both;
 	}
 }

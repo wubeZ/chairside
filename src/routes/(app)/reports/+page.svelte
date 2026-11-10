@@ -124,16 +124,16 @@
 				<thead>
 					<tr>
 						<th scope="col">{m.reports_location()}</th>
-						<th scope="col">{m.reports_completed()}</th>
-						<th scope="col">{m.reports_revenue()}</th>
+						<th scope="col" class="num">{m.reports_completed()}</th>
+						<th scope="col" class="num">{m.reports_revenue()}</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.report.byLocation as row (row.id)}
 						<tr>
 							<td>{row.name}</td>
-							<td>{number(row.completed)}</td>
-							<td>{money(row.revenueMinor)}</td>
+							<td class="num">{number(row.completed)}</td>
+							<td class="num">{money(row.revenueMinor)}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -151,16 +151,16 @@
 					<thead>
 						<tr>
 							<th scope="col">{m.reports_stylist()}</th>
-							<th scope="col">{m.reports_completed()}</th>
-							<th scope="col">{m.reports_revenue()}</th>
+							<th scope="col" class="num">{m.reports_completed()}</th>
+							<th scope="col" class="num">{m.reports_revenue()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each data.report.byStylist as row (row.id)}
 							<tr>
 								<td>{row.name}</td>
-								<td>{number(row.completed)}</td>
-								<td>{money(row.revenueMinor)}</td>
+								<td class="num">{number(row.completed)}</td>
+								<td class="num">{money(row.revenueMinor)}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -180,16 +180,16 @@
 					<thead>
 						<tr>
 							<th scope="col">{m.reports_service()}</th>
-							<th scope="col">{m.reports_times_performed()}</th>
-							<th scope="col">{m.reports_value()}</th>
+							<th scope="col" class="num">{m.reports_times_performed()}</th>
+							<th scope="col" class="num">{m.reports_value()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each data.report.topServices as row (row.id)}
 							<tr>
 								<td>{row.name}</td>
-								<td>{number(row.performed)}</td>
-								<td>{money(row.valueMinor)}</td>
+								<td class="num">{number(row.performed)}</td>
+								<td class="num">{money(row.valueMinor)}</td>
 							</tr>
 						{/each}
 					</tbody>
