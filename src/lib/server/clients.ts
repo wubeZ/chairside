@@ -286,3 +286,46 @@ export async function listAllClients(companyId: string) {
 			)
 	);
 }
+
+const MIN_PHONE_DIGITS = 6;
+
+/**
+ * Clients who may be the person about to be added: the same name, ignoring case, accents and
+ * spacing, or the same email, or the same phone digits. It's only a warning, so a shared family
+ * phone also counts. Deleted clients don't count; archived ones do.
+ */
+export async function findPossibleDuplicates(companyId: string, input: ClientInput) {
+	const name = input.firstName.trim() + ' ' + input.lastName.trim();
+	const email = input.email.trim().toLowerCase();
+	const phone = input.phone.replace(/\D/g, '');
+	const fullName = sql`${client.firstName} || ' ' || ${client.lastName}`;
+	const normalize = (value: SQL) =>
+		sql`lower(unaccent(regexp_replace(trim(${value}), '\\s+', ' ', 'g')))`;
+
+	return withTenant(companyId, (tx) =>
+		tx
+			.select({
+				id: client.id,
+				firstName: client.firstName,
+				lastName: client.lastName,
+				email: client.email,
+				phone: client.phone,
+				archivedAt: client.archivedAt
+			})
+			.from(client)
+			.where(
+				and(
+					isNull(client.deletedAt),
+					or(
+						sql`${normalize(fullName)} = ${normalize(sql`${name}`)}`,
+						email ? eq(sql`lower(${client.email})`, email) : undefined,
+						phone.length >= MIN_PHONE_DIGITS
+							? sql`regexp_replace(${client.phone}, '\\D', '', 'g') = ${phone}`
+							: undefined
+					)
+				)
+			)
+			.orderBy(client.createdAt)
+			.limit(5)
+	);
+}

@@ -264,3 +264,25 @@ test('one company cannot reach another company’s client', async ({ page }) => 
 	await page.goto('/clients');
 	await expect(page.getByText('No clients yet.')).toBeVisible();
 });
+
+test('adding a client who may already exist asks first', async ({ page }) => {
+	await createOwner(page, 'Duplicate Salon');
+	await addClient(page, 'Jane', 'Doe', '555 0100');
+
+	await page.goto('/clients/new');
+	await page.getByLabel('First name').fill('Janet');
+	await page.getByLabel('Phone').fill('(555) 0100');
+	await page.getByRole('button', { name: 'Create client' }).click();
+
+	const warning = page.getByRole('region', { name: 'This client may already exist' });
+	await expect(warning).toBeVisible();
+	await expect(warning.getByRole('link', { name: 'Jane Doe' })).toBeVisible();
+	await expect(page.getByLabel('First name')).toHaveValue('Janet');
+
+	await page.getByRole('button', { name: 'Add anyway' }).click();
+	await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+	await expect(page.getByRole('heading', { name: 'Janet' })).toBeVisible();
+
+	await page.goto('/clients');
+	await expect(page.getByText('2 clients')).toBeVisible();
+});

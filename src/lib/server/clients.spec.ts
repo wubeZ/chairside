@@ -10,6 +10,7 @@ import {
 	CLIENTS_PER_PAGE,
 	createClient,
 	duplicateKeys,
+	findPossibleDuplicates,
 	importClients,
 	listClients,
 	previewClientImport,
@@ -132,6 +133,49 @@ describe('importClients', () => {
 
 		expect((await importClients(companyId, rows)).imported).toBe(1201);
 		expect((await listClients(companyId)).total).toBe(1201);
+	});
+});
+
+describe('findPossibleDuplicates', () => {
+	let companyId: string;
+	let deletedId: string;
+
+	const matches = async (input: Partial<ClientInput> & { firstName: string }) =>
+		(await findPossibleDuplicates(companyId, person(input))).map((row) => row.firstName);
+
+	beforeAll(async () => {
+		companyId = await createTestCompany();
+		await importClients(companyId, [
+			person({ firstName: 'José', lastName: 'Ávila' }),
+			person({ firstName: 'Sam', lastName: 'Ng', email: 'sam@example.com' }),
+			person({ firstName: 'Ana', lastName: 'Lee', phone: '+1 (555) 010-0100' }),
+			person({ firstName: 'Kim', phone: '12' })
+		]);
+		deletedId = await createClient(companyId, person({ firstName: 'Gone', lastName: 'Person' }));
+		await withTenant(companyId, (tx) =>
+			tx.update(client).set({ deletedAt: new Date() }).where(eq(client.id, deletedId))
+		);
+	});
+
+	it('matches the same name, ignoring case, accents and spacing', async () => {
+		expect(await matches({ firstName: ' jose ', lastName: 'AVILA' })).toEqual(['José']);
+	});
+
+	it('matches the same email or phone digits under a different name', async () => {
+		expect(await matches({ firstName: 'Samuel', email: 'SAM@example.com' })).toEqual(['Sam']);
+		expect(await matches({ firstName: 'Bo', phone: '15550100100' })).toEqual(['Ana']);
+	});
+
+	it('ignores very short phone numbers and deleted clients', async () => {
+		expect(await matches({ firstName: 'Lou', phone: '12' })).toEqual([]);
+		expect(await matches({ firstName: 'Gone', lastName: 'Person' })).toEqual([]);
+	});
+
+	it('only looks at the same company', async () => {
+		const other = await createTestCompany();
+		expect(
+			await findPossibleDuplicates(other, person({ firstName: 'Sam', lastName: 'Ng' }))
+		).toEqual([]);
 	});
 });
 

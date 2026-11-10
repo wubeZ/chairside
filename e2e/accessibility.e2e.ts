@@ -303,6 +303,11 @@ test.describe('in dark mode', () => {
 			page.getByRole('alert').filter({ hasText: 'This field is required.' })
 		).toBeVisible();
 		await expectNoViolations(page, 'dark form errors');
+
+		await page.getByLabel('First name').fill('Jane');
+		await page.getByRole('button', { name: 'Create client' }).click();
+		await expect(page.getByRole('button', { name: 'Add anyway' })).toBeVisible();
+		await expectNoViolations(page, 'dark duplicate warning');
 	});
 });
 

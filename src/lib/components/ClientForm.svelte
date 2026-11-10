@@ -17,9 +17,11 @@
 		};
 		values?: Record<string, string>;
 		errors?: Record<string, string>;
+		/** Set after a duplicate warning, so the next submit adds the client anyway. */
+		addAnyway?: boolean;
 	};
 
-	let { submitLabel, initial, values, errors }: Props = $props();
+	let { submitLabel, initial, values, errors, addAnyway = false }: Props = $props();
 </script>
 
 <form method="POST" use:enhance={keepValues} class="max-w-lg space-y-4">
@@ -71,5 +73,8 @@
 		value={values?.preferences ?? initial.preferences}
 		error={errors?.preferences}
 	/>
+	{#if addAnyway}
+		<input type="hidden" name="addAnyway" value="1" />
+	{/if}
 	<button type="submit" class="btn btn-primary">{submitLabel}</button>
 </form>
