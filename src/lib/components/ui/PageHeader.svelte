@@ -4,12 +4,14 @@
 
 	type Props = {
 		title: string;
+		/** A short line above the title, such as today's date. */
+		eyebrow?: string;
 		description?: string;
 		back?: { href: string; label: string };
 		actions?: Snippet;
 	};
 
-	let { title, description, back, actions }: Props = $props();
+	let { title, eyebrow, description, back, actions }: Props = $props();
 </script>
 
 <header class="mb-6">
@@ -26,6 +28,9 @@
 	{/if}
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div class="min-w-0">
+			{#if eyebrow}
+				<p class="mb-1 text-sm font-medium text-accent-text">{eyebrow}</p>
+			{/if}
 			<h1 class="page-title">{title}</h1>
 			{#if description}
 				<p class="mt-1 text-sm text-fg-muted">{description}</p>

@@ -12,6 +12,7 @@
 	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import { firstName } from '#lib/greeting.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -22,6 +23,11 @@
 	const activeLocation = $derived(
 		data.locations.find((location) => location.id === data.activeLocationId)
 	);
+	const greetings = {
+		morning: m.dashboard_good_morning,
+		afternoon: m.dashboard_good_afternoon,
+		evening: m.dashboard_good_evening
+	};
 	const number = (value: number) => new Intl.NumberFormat(data.company.locale).format(value);
 </script>
 
@@ -30,12 +36,11 @@
 </svelte:head>
 
 <PageHeader
-	title={m.dashboard_title()}
-	description={`${m.dashboard_welcome({ name: data.user.name })} ${
-		activeLocation
-			? m.dashboard_viewing_one({ location: activeLocation.name })
-			: m.dashboard_viewing_all()
-	}`}
+	eyebrow={data.greeting.date}
+	title={greetings[data.greeting.partOfDay]({ name: firstName(data.user.name) })}
+	description={activeLocation
+		? m.dashboard_viewing_one({ location: activeLocation.name })
+		: m.dashboard_viewing_all()}
 >
 	{#snippet actions()}
 		<a class="btn btn-secondary" href={resolve('/(app)/calendar')}>
