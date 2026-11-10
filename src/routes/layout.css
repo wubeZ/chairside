@@ -45,13 +45,7 @@
 	--info: light-dark(#1d4ed8, #60a5fa);
 	--info-soft: light-dark(#eff6ff, #132036);
 	--chart-1: var(--accent);
-	/* Shadows show depth in light mode only; on dark surfaces they're invisible, so borders do it. */
-	--shadow-card:
-		0 1px 2px light-dark(rgb(27 36 64 / 0.04), transparent),
-		0 1px 3px light-dark(rgb(27 36 64 / 0.04), transparent);
-	--shadow-raised:
-		0 1px 2px light-dark(rgb(27 36 64 / 0.06), rgb(0 0 0 / 0.4)),
-		0 0 0 1px light-dark(rgb(27 36 64 / 0.06), rgb(255 255 255 / 0.06));
+	/* Only things that float above the page get a shadow: dialogs, search, the mobile menu. */
 	--stylist-1: light-dark(#2a78d6, #3987e5);
 	--stylist-2: light-dark(#eb6834, #d95926);
 	--stylist-3: light-dark(#1baf7a, #199e70);
@@ -135,11 +129,11 @@
 	}
 
 	.btn-primary {
-		@apply bg-primary text-primary-fg shadow-sm hover:bg-primary-hover;
+		@apply bg-primary text-primary-fg hover:bg-primary-hover;
 	}
 
 	.btn-secondary {
-		@apply border border-border bg-surface text-fg shadow-xs hover:border-border-input/60 hover:bg-muted;
+		@apply border border-border bg-surface text-fg hover:border-border-input/60 hover:bg-muted;
 	}
 
 	.btn-ghost {
@@ -147,7 +141,7 @@
 	}
 
 	.btn-danger {
-		@apply bg-danger-solid text-white shadow-sm hover:opacity-90;
+		@apply bg-danger-solid text-white hover:opacity-90;
 	}
 
 	.link {
@@ -155,7 +149,7 @@
 	}
 
 	.input {
-		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
+		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
 	}
 
 	.input-invalid {
@@ -176,7 +170,6 @@
 
 	.card {
 		@apply rounded-xl border border-border bg-surface;
-		box-shadow: var(--shadow-card);
 	}
 
 	.card-header {

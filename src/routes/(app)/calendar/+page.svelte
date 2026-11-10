@@ -84,7 +84,7 @@
 		</div>
 	</header>
 
-	<div class="card mb-4 flex flex-wrap items-end gap-3 p-3">
+	<div class="mb-4 flex flex-wrap items-end gap-3 border-b border-border pb-4">
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- all built from resolve -->
 		<div class="flex items-center gap-1">
 			<a

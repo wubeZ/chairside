@@ -29,7 +29,7 @@
 
 <PageHeader title={m.reminders_title()} description={m.reminders_intro()} />
 
-<div class="card mb-4 flex flex-wrap items-end justify-between gap-3 p-4">
+<div class="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5">
 	<form method="GET" class="flex items-end gap-2">
 		<div>
 			<label for="reminder-date" class="label">{m.reminders_date()}</label>

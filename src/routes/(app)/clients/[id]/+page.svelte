@@ -90,7 +90,9 @@
 	{/snippet}
 </PageHeader>
 
-<dl class="card mb-6 grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x">
+<dl
+	class="mb-6 grid grid-cols-2 gap-y-2 border-y border-border py-2 lg:grid-cols-4 lg:divide-x lg:divide-border"
+>
 	<div class="p-4 sm:px-5">
 		<dt class="text-sm text-fg-muted">{m.client_summary_visits()}</dt>
 		<dd class="mt-1 text-xl font-semibold">{number(data.summary.visits)}</dd>

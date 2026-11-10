@@ -62,7 +62,7 @@
 	{/snippet}
 </PageHeader>
 
-<div class="card mb-6 p-4">
+<div class="mb-6 border-b border-border pb-5">
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<form method="GET" class="flex flex-wrap items-end gap-2">
 			<Field label={m.reports_from()} name="from" type="date" required value={data.from} />

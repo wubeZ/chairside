@@ -207,7 +207,7 @@
 		<div class="mx-3 mb-4">
 			<button
 				type="button"
-				class="flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg-muted shadow-xs transition-colors hover:border-border-input/60 hover:text-fg"
+				class="flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg-muted transition-colors hover:border-border-input/60 hover:text-fg"
 				aria-haspopup="dialog"
 				onclick={() => {
 					closeMenu();
