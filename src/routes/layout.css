@@ -21,18 +21,18 @@
 	--fg-muted: light-dark(#52525b, #a1a1aa);
 	--fg-subtle: light-dark(#6b6b74, #93939c);
 	/*
-	 * The brand accent, a deep plum. Use it sparingly: primary buttons, the current page, the logo,
-	 * charts and focus. Text, cards and tables stay neutral, and status colours keep their meaning.
-	 * Pairs: white on primary 8.7:1, primary on canvas 8.1:1, accent text on accent-soft 7.9:1;
-	 * dark mode: #18181b on primary 9.0:1, accent text on accent-soft 8.5:1.
+	 * The brand accent, a deep indigo. Use it sparingly: primary buttons, the current page, the
+	 * logo, charts and focus. Text, cards and tables stay neutral, and status colours keep their
+	 * meaning. Pairs: white on primary 7.9:1, primary on canvas 7.3:1, accent text on accent-soft
+	 * 7.0:1; dark mode: #18181b on primary 8.9:1, accent text on accent-soft 8.0:1.
 	 */
-	--primary: light-dark(#7a2e64, #e3a6cf);
-	--primary-hover: light-dark(#622450, #ecbfdd);
+	--primary: light-dark(#4338ca, #a5b4fc);
+	--primary-hover: light-dark(#3730a3, #c7d2fe);
 	--primary-fg: light-dark(#ffffff, #18181b);
-	--accent-soft: light-dark(#fbf1f7, #2c1626);
-	--accent-text: light-dark(#7a2e64, #e3a6cf);
-	/* The sign-in brand panel stays deep plum in both themes. White on it: 8.7:1 and 13.9:1. */
-	--brand-panel: light-dark(#7a2e64, #4a1a3d);
+	--accent-soft: light-dark(#eef0fe, #1e1f3f);
+	--accent-text: light-dark(#4338ca, #a5b4fc);
+	/* The sign-in brand panel stays deep indigo in both themes. White on it: 9.9:1 and 16.0:1. */
+	--brand-panel: light-dark(#3730a3, #1e1b4b);
 	--brand-panel-fg: #ffffff;
 	--success: light-dark(#047857, #34d399);
 	--success-soft: light-dark(#ecfdf5, #0f2a22);
