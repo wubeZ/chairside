@@ -380,7 +380,12 @@ describe('tenant isolation', () => {
 		});
 
 		it('does not rename another company', async () => {
-			await updateCompany(a.companyId, { name: 'Company A', currency: 'USD', locale: 'en-US' });
+			await updateCompany(a.companyId, {
+				name: 'Company A',
+				currency: 'USD',
+				locale: 'en-US',
+				weekStart: 1
+			});
 
 			await withTenant(b.companyId, async (tx) => {
 				const [row] = await tx.select().from(company);
@@ -649,9 +654,34 @@ describe('staff and service rules', () => {
 		);
 	});
 
+	it('starts weeks on the locale’s usual day, until the owner changes it', async () => {
+		const tenant = await createTenant('Weeks');
+		const weekStart = async () =>
+			(await withTenant(tenant.companyId, (tx) => tx.select().from(company)))[0]?.weekStart;
+
+		// createTenant uses en-US, where weeks start on Sunday.
+		expect(await weekStart()).toBe(7);
+
+		await updateCompany(tenant.companyId, {
+			name: 'Weeks',
+			currency: 'USD',
+			locale: 'en-US',
+			weekStart: 1
+		});
+		expect(await weekStart()).toBe(1);
+
+		await expect(
+			withTenant(tenant.companyId, (tx) => tx.update(company).set({ weekStart: 3 }))
+		).rejects.toThrow();
+
+		await withTenant(tenant.companyId, (tx) =>
+			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
+	});
+
 	it('locks the currency once a service exists', async () => {
 		const tenant = await createTenant('Currency');
-		const settings = { name: 'Currency', locale: 'en-US' };
+		const settings = { name: 'Currency', locale: 'en-US', weekStart: 1 };
 
 		expect(await updateCompany(tenant.companyId, { ...settings, currency: 'EUR' })).toBe(true);
 

@@ -161,7 +161,8 @@ const WEEKLY_LIMIT = 200;
 export function revenueSeries(
 	byDay: { date: string; amountMinor: number }[],
 	from: string,
-	to: string
+	to: string,
+	weekStart = 1
 ) {
 	const days: string[] = [];
 	for (let date = from; date <= to; date = addDays(date, 1)) days.push(date);
@@ -171,7 +172,7 @@ export function revenueSeries(
 
 	const keyFor = (date: string) => {
 		if (granularity === 'day') return date;
-		if (granularity === 'week') return weekDates(date)[0] as string;
+		if (granularity === 'week') return weekDates(date, weekStart)[0] as string;
 		return `${date.slice(0, 7)}-01`;
 	};
 

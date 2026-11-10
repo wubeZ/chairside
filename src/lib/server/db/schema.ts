@@ -14,6 +14,7 @@ import {
 	pgRole,
 	pgTable,
 	primaryKey,
+	smallint,
 	text,
 	timestamp,
 	unique,
@@ -61,9 +62,12 @@ export const company = pgTable(
 		name: text('name').notNull(),
 		currency: char('currency', { length: 3 }).notNull(),
 		locale: text('locale').notNull(),
+		/** ISO weekday the week starts on: 1 Monday, 6 Saturday, 7 Sunday. */
+		weekStart: smallint('week_start').notNull().default(1),
 		...timestamps
 	},
-	() => [
+	(t) => [
+		check('company_week_start', sql`${t.weekStart} in (1, 6, 7)`),
 		pgPolicy('company_tenant', {
 			for: 'all',
 			to: appRole,

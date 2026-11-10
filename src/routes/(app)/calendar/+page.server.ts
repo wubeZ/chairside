@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	const date = isValidDate(requested) ? requested : today;
 	const view = url.searchParams.get('view') === 'week' ? ('week' as const) : ('day' as const);
 
-	const dates = view === 'week' ? weekDates(date) : [date];
+	const dates = view === 'week' ? weekDates(date, company.weekStart) : [date];
 	const firstDate = dates[0] as string;
 	const lastDate = dates.at(-1) as string;
 

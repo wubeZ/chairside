@@ -375,6 +375,22 @@ describe('revenueSeries', () => {
 		expect(points.find((point) => point.date === '2026-01-19')?.amountMinor).toBe(400);
 	});
 
+	it('groups by Sunday-starting week when the company starts weeks on Sunday', () => {
+		const { points } = revenueSeries(
+			[
+				{ date: '2026-01-17', amountMinor: 100 },
+				{ date: '2026-01-18', amountMinor: 200 },
+				{ date: '2026-01-24', amountMinor: 400 }
+			],
+			'2026-01-04',
+			'2026-03-31',
+			7
+		);
+
+		expect(points.find((point) => point.date === '2026-01-11')?.amountMinor).toBe(100);
+		expect(points.find((point) => point.date === '2026-01-18')?.amountMinor).toBe(600);
+	});
+
 	it('groups a year by month, keeping every cent', () => {
 		const byDay = [
 			{ date: '2026-01-31', amountMinor: 1 },

@@ -4,6 +4,7 @@
 	import SelectField from '#lib/components/SelectField.svelte';
 	import { keepValues } from '#lib/forms.ts';
 	import { currencyOptions, localeOptions } from '#lib/settings-options.ts';
+	import { weekStartOptions } from '#lib/week-start.ts';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -13,6 +14,7 @@
 
 	const currencies = currencyOptions('en');
 	const locales = localeOptions();
+	const weekStarts = $derived(weekStartOptions(data.company.locale));
 </script>
 
 <svelte:head>
@@ -52,6 +54,15 @@
 		options={locales}
 		value={form?.values?.locale ?? data.company.locale}
 		error={form?.errors?.locale}
+	/>
+	<SelectField
+		label={m.company_week_start()}
+		name="weekStart"
+		required
+		options={weekStarts}
+		value={form?.values?.weekStart ?? String(data.company.weekStart)}
+		error={form?.errors?.weekStart}
+		hint={m.company_week_start_hint()}
 	/>
 	<button type="submit" class="btn btn-primary">{m.common_save()}</button>
 </form>

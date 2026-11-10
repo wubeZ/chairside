@@ -116,6 +116,23 @@ describe('calendar dates', () => {
 		expect(weekDates('2026-01-15')).toEqual(week);
 		expect(weekDates('2026-01-18')).toEqual(week);
 	});
+
+	it('starts the week on Sunday or Saturday when the company chooses', () => {
+		// 2026-01-15 is a Thursday.
+		expect(weekDates('2026-01-15', 7)).toEqual([
+			'2026-01-11',
+			'2026-01-12',
+			'2026-01-13',
+			'2026-01-14',
+			'2026-01-15',
+			'2026-01-16',
+			'2026-01-17'
+		]);
+		expect(weekDates('2026-01-15', 6)[0]).toBe('2026-01-10');
+		// The first day of the week is the start of its own week.
+		expect(weekDates('2026-01-11', 7)[0]).toBe('2026-01-11');
+		expect(weekDates('2026-01-10', 6)[0]).toBe('2026-01-10');
+	});
 });
 
 describe('formatMinutes', () => {

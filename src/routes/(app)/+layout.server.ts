@@ -23,7 +23,12 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	return {
 		user: { id: tenant.user.id, name: tenant.user.name, email: tenant.user.email },
 		role: tenant.role,
-		company: { name: company.name, currency: company.currency, locale: company.locale },
+		company: {
+			name: company.name,
+			currency: company.currency,
+			locale: company.locale,
+			weekStart: company.weekStart
+		},
 		locations,
 		activeLocationId
 	};

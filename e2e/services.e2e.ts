@@ -96,7 +96,7 @@ test('currency locks once a service has a price', async ({ page }) => {
 
 	// The server enforces the lock too.
 	const response = await page.request.post('/settings/company', {
-		form: { name: 'Renamed Salon', currency: 'USD', locale: 'en-US' },
+		form: { name: 'Renamed Salon', currency: 'USD', locale: 'en-US', weekStart: '1' },
 		headers: { origin: new URL(page.url()).origin, accept: 'application/json' }
 	});
 	expect(JSON.parse(await response.text()).type).toBe('failure');

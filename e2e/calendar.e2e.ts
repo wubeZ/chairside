@@ -518,3 +518,22 @@ test('the day sheet lists each stylist’s appointments and prints without the a
 	await page.goto('/calendar/day-sheet?date=2030-01-08');
 	await expect(page.getByText('No appointments on this day.')).toBeVisible();
 });
+
+test('the week view starts on the company’s chosen day', async ({ page }) => {
+	await createSalon(page, 'Week Start Salon');
+	const firstDay = () => page.getByRole('columnheader').nth(1);
+
+	// New US companies start the week on Sunday, as US calendars do.
+	await page.goto('/calendar?date=2030-01-09&view=week');
+	await expect(firstDay()).toContainText(/Sun/);
+
+	await page.goto('/settings/company');
+	await expect(page.getByLabel('First day of the week')).toHaveValue('7');
+	await page.getByLabel('First day of the week').selectOption({ label: 'Monday' });
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+
+	await page.goto('/calendar?date=2030-01-09&view=week');
+	await expect(firstDay()).toContainText(/Mon/);
+	await expect(firstDay()).toContainText(/7/);
+});

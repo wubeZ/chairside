@@ -1,0 +1,2 @@
+ALTER TABLE "company" ADD COLUMN "week_start" smallint DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "company" ADD CONSTRAINT "company_week_start" CHECK ("company"."week_start" in (1, 6, 7));

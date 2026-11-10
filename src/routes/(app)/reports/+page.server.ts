@@ -32,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		locationId: active && activeLocationId !== 'all' ? activeLocationId : null
 	});
 
-	const series = revenueSeries(report.revenueByDay, from, to);
+	const series = revenueSeries(report.revenueByDay, from, to, company.weekStart);
 	const monthFormat = new Intl.DateTimeFormat(company.locale, {
 		month: 'short',
 		year: 'numeric',

@@ -3,6 +3,7 @@ import { isValidDate } from '#lib/dates.ts';
 import { parseMoney } from '#lib/money.ts';
 import { isCurrency, isLocale, isTimeZone } from '#lib/settings-options.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { isWeekStart } from '#lib/week-start.ts';
 
 const text = (max: number) =>
 	z
@@ -28,9 +29,16 @@ export const uuidSchema = z.uuid();
 
 export const profileSchema = z.object({ name: required(100) });
 
-export const companySchema = z.object({ name: required(), currency, locale });
+export const companySchema = z.object({
+	name: required(),
+	currency,
+	locale,
+	weekStart: z.coerce.number().refine(isWeekStart, { error: () => m.error_week_start() })
+});
 
-export const setupSchema = companySchema.extend({ locationName: required(), timeZone });
+export const setupSchema = companySchema
+	.omit({ weekStart: true })
+	.extend({ locationName: required(), timeZone });
 
 /** An empty field means no pin. */
 const coordinate = (limit: number) =>

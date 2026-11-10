@@ -43,10 +43,13 @@ export function dayOfWeek(date: string): Day {
 	return DAYS[parseDate(date).weekday - 1] as Day;
 }
 
-/** The seven dates of the Monday-to-Sunday week containing `date`. */
-export function weekDates(date: string): string[] {
-	const monday = addDays(date, 1 - parseDate(date).weekday);
-	return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+/**
+ * The seven dates of the week containing `date`. `weekStart` is the ISO weekday the week
+ * starts on: 1 for Monday, 7 for Sunday.
+ */
+export function weekDates(date: string, weekStart = 1): string[] {
+	const first = addDays(date, -((parseDate(date).weekday - weekStart + 7) % 7));
+	return Array.from({ length: 7 }, (_, index) => addDays(first, index));
 }
 
 export function formatInstant(instant: Date, locale: string, zone: string): string {

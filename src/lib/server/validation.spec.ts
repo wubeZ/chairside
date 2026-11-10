@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { companySchema, fieldErrors, inviteSchema, locationSchema } from './validation';
 
-const validCompany = { name: 'Salon', currency: 'EUR', locale: 'de-DE' };
+const validCompany = { name: 'Salon', currency: 'EUR', locale: 'de-DE', weekStart: '1' };
 
 describe('companySchema', () => {
 	it('accepts valid settings and trims the name', () => {
 		const result = companySchema.parse({ ...validCompany, name: '  Salon  ' });
 
 		expect(result.name).toBe('Salon');
+		expect(result.weekStart).toBe(1);
 	});
 
 	it.each([
 		['a blank name', { name: '   ' }, 'name'],
 		['an unknown currency', { currency: 'ZZZ' }, 'currency'],
 		['a lowercase currency', { currency: 'eur' }, 'currency'],
-		['an unknown locale', { locale: 'xx-XX' }, 'locale']
+		['an unknown locale', { locale: 'xx-XX' }, 'locale'],
+		['a Wednesday week start', { weekStart: '3' }, 'weekStart'],
+		['a missing week start', { weekStart: '' }, 'weekStart']
 	])('rejects %s', (_name, change, field) => {
 		const result = companySchema.safeParse({ ...validCompany, ...change });
 

@@ -2,10 +2,11 @@ import { and, asc, eq, gt, ne } from 'drizzle-orm';
 import { appointment, company, location, membership, service } from '#lib/server/db/schema.ts';
 import { withTenant, withUser } from '#lib/server/db/tenant.ts';
 import { defaultOpeningHours, type OpeningHours } from '#lib/opening-hours.ts';
+import { defaultWeekStart } from '#lib/week-start.ts';
 
 export const ACTIVE_LOCATION_COOKIE = 'active_location';
 
-export type CompanyInput = { name: string; currency: string; locale: string };
+export type CompanyInput = { name: string; currency: string; locale: string; weekStart: number };
 export type LocationInput = {
 	name: string;
 	address: string;
@@ -29,7 +30,11 @@ export async function getMembership(userId: string) {
 /** Creates a company, its first location and the owner's membership, all or nothing. */
 export async function createCompany(
 	userId: string,
-	input: CompanyInput & { locationName: string; timeZone: string }
+	input: Omit<CompanyInput, 'weekStart'> & {
+		weekStart?: number;
+		locationName: string;
+		timeZone: string;
+	}
 ) {
 	const companyId = crypto.randomUUID();
 
@@ -38,7 +43,8 @@ export async function createCompany(
 			id: companyId,
 			name: input.name,
 			currency: input.currency,
-			locale: input.locale
+			locale: input.locale,
+			weekStart: input.weekStart ?? defaultWeekStart(input.locale)
 		});
 		await tx.insert(location).values({
 			companyId,

@@ -136,7 +136,7 @@ Authentication uses Better Auth, with Argon2id password hashing and its database
 
 ## 5. Core data model
 
-- `company`: name, currency, locale
+- `company`: name, currency, locale, first day of the week
 - `location`: company, name, address, phone, time zone, opening hours, active status
 - `user`, `session`, `membership`: login and link to a company, with a role field for later
 - `client`: contact details, preferences, archived status (company-wide)
@@ -199,7 +199,7 @@ Each phase ends with a review from you and its own git commit.
 - Appointments can't be completed or marked a no-show before they start, but past dates can be booked, for entering history from paper.
 - A cancelled appointment or no-show can be reopened. A paid appointment can't: its payment must be removed first, so reports always match the appointments.
 - When clocks go forward, a time that doesn't exist is rejected. When clocks go back, a repeated time means its first occurrence.
-- The week view has one row per stylist and one column per day. The week runs Monday to Sunday everywhere.
+- The week view has one row per stylist and one column per day. Each company chooses whether its week starts on Monday, Saturday or Sunday, in company settings. New companies get their locale's usual first day, and companies created before this setting existed keep Monday. Weekly report totals use the same week.
 - Formula notes aren't linked to a specific appointment in v1. They carry their own date and stylist.
 - A location or stylist with upcoming booked appointments can't be deactivated until those are moved or cancelled.
 - Each appointment has one payment: one amount and one method, with no split payments, tips or partial payments. The amount starts from the booked price and can be changed, including to zero.
