@@ -19,7 +19,7 @@ async function addService(
 
 test('services are added, grouped by category and edited', async ({ page }) => {
 	await createOwner(page, 'Menu Salon');
-	await page.getByRole('link', { name: 'Services' }).click();
+	await page.getByRole('link', { name: 'Services', exact: true }).click();
 	await expect(page.getByText('No services yet.')).toBeVisible();
 
 	await addService(page, 'Balayage', 'Colour', '120');

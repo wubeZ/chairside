@@ -16,7 +16,7 @@ function csv(content: string, name = 'clients.csv') {
 
 test('a client is created, edited, and allergies stand out', async ({ page }) => {
 	await createOwner(page, 'Client Salon');
-	await page.getByRole('link', { name: 'Clients' }).click();
+	await page.getByRole('link', { name: 'Clients', exact: true }).click();
 	await expect(page.getByText('No clients yet.')).toBeVisible();
 
 	await addClient(page, 'Jane', 'Doe', '555 0100');

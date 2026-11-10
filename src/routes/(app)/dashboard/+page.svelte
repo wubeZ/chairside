@@ -8,6 +8,7 @@
 		Clock
 	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import SetupChecklist from '#lib/components/SetupChecklist.svelte';
 	import StatTile from '#lib/components/StatTile.svelte';
 	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -55,6 +56,10 @@
 </PageHeader>
 
 <div class="space-y-6">
+	{#if data.setup}
+		<SetupChecklist steps={data.setup} />
+	{/if}
+
 	<dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 		<StatTile
 			label={m.dashboard_revenue_today()}

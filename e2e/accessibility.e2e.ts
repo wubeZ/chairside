@@ -364,7 +364,7 @@ test.describe('on a phone', () => {
 		await expect(button).toBeFocused();
 
 		await button.click();
-		await nav.getByRole('link', { name: 'Clients' }).click();
+		await nav.getByRole('link', { name: 'Clients', exact: true }).click();
 		await expect(page).toHaveURL('/clients');
 		await expect(nav).toBeHidden();
 
