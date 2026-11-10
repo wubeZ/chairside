@@ -22,7 +22,7 @@
 			</span>
 		{/if}
 	</dt>
-	<dd class="mt-3 text-3xl font-semibold tracking-tight text-fg tabular-nums">{value}</dd>
+	<dd class="mt-3 text-3xl font-semibold tracking-tight text-fg">{value}</dd>
 	{#if hint}
 		<dd class="mt-1.5 text-xs text-fg-muted">{hint}</dd>
 	{/if}

@@ -179,7 +179,7 @@
 						<div class="relative" style:height={px(gridHeight)} aria-hidden="true">
 							{#each day.slotLabels.filter((slot) => slot.minute % 60 === 0) as slot (slot.minute)}
 								<span
-									class="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-fg-muted tabular-nums"
+									class="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-fg-muted"
 									style:top={px(slot.minute - day.startMinute)}
 								>
 									{slot.label}
@@ -269,8 +269,7 @@
 											</span>
 										</span>
 										{#if !short}
-											<span class="block truncate text-fg-muted tabular-nums">{card.timeLabel}</span
-											>
+											<span class="block truncate text-fg-muted">{card.timeLabel}</span>
 											<span class="block truncate text-fg-muted">{card.serviceNames}</span>
 										{/if}
 									</a>
@@ -391,7 +390,7 @@
 															isToday && index < nowIndex && 'bg-surface shadow-none'
 														]}
 													>
-														<span class="font-semibold text-fg tabular-nums">{card.timeLabel}</span>
+														<span class="font-semibold text-fg">{card.timeLabel}</span>
 														<span class="block truncate">{card.clientName}</span>
 													</a>
 												</li>

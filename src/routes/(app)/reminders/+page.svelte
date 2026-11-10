@@ -60,7 +60,7 @@
 				{@const whatsApp = reminder.phone ? whatsAppLink(reminder.phone, message) : null}
 				{@const text = reminder.phone ? textMessageLink(reminder.phone, message) : null}
 				<li class={['flex flex-wrap items-center gap-4 px-5 py-4', reminder.sent && 'bg-muted/40']}>
-					<div class="w-20 shrink-0 font-semibold tabular-nums">{reminder.time}</div>
+					<div class="w-20 shrink-0 font-semibold">{reminder.time}</div>
 					<div class="min-w-48 flex-1">
 						<p class="font-medium">
 							<a

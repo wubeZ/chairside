@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/schibsted-grotesk';
 
 /*
  * Colour roles. Components use these, never raw palette colours, so light and dark mode both
@@ -79,7 +79,7 @@
 }
 
 @theme inline {
-	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
 	--color-canvas: var(--canvas);
 	--color-surface: var(--surface);
 	--color-muted: var(--muted);
@@ -111,7 +111,6 @@
 @layer base {
 	body {
 		@apply bg-canvas font-sans text-fg antialiased;
-		font-feature-settings: 'cv11', 'ss01';
 	}
 
 	:focus-visible {
@@ -188,17 +187,20 @@
 		@apply p-5;
 	}
 
+	/*
+	 * Type scale: 13 / 14 / 16 / 20 / 28. Headings get their presence from weight and tight
+	 * spacing rather than size, so dense screens keep room for content.
+	 */
 	.page-title {
-		@apply text-2xl font-semibold tracking-tight text-balance text-fg;
+		@apply text-[1.75rem] leading-tight font-bold tracking-[-0.02em] text-balance text-fg;
 	}
 
 	.section-title {
-		@apply text-base font-semibold text-fg;
+		@apply text-base font-bold tracking-[-0.01em] text-fg;
 	}
 
 	.data-table {
 		@apply w-full border-collapse text-left text-sm;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.data-table th {

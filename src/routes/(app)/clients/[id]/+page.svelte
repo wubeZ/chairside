@@ -93,11 +93,11 @@
 <dl class="card mb-6 grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x">
 	<div class="p-4 sm:px-5">
 		<dt class="text-sm text-fg-muted">{m.client_summary_visits()}</dt>
-		<dd class="mt-1 text-xl font-semibold tabular-nums">{number(data.summary.visits)}</dd>
+		<dd class="mt-1 text-xl font-semibold">{number(data.summary.visits)}</dd>
 	</div>
 	<div class="p-4 sm:px-5">
 		<dt class="text-sm text-fg-muted">{m.client_summary_spent()}</dt>
-		<dd class="mt-1 text-xl font-semibold tabular-nums">{money(data.summary.spentMinor)}</dd>
+		<dd class="mt-1 text-xl font-semibold">{money(data.summary.spentMinor)}</dd>
 	</div>
 	<div class="p-4 sm:px-5">
 		<dt class="text-sm text-fg-muted">{m.client_summary_last()}</dt>

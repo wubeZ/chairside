@@ -14,7 +14,7 @@
 <div class="flex min-h-screen flex-col items-center justify-center bg-canvas px-6">
 	<header class="mb-8"><Logo /></header>
 	<main class="card w-full max-w-md p-8 text-center">
-		<p class="text-sm font-semibold text-fg-muted tabular-nums">{page.status}</p>
+		<p class="text-sm font-semibold text-fg-muted">{page.status}</p>
 		<h1 class="page-title mt-2">
 			{notFound ? m.error_not_found_title() : m.error_generic_title()}
 		</h1>

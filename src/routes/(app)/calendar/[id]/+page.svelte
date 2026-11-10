@@ -91,13 +91,13 @@
 						{#each appointment.services as line (line.serviceId)}
 							<li class="flex justify-between gap-3">
 								<span>{line.name}</span>
-								<span class="text-fg-muted tabular-nums">{price(line.priceMinor)}</span>
+								<span class="text-fg-muted">{price(line.priceMinor)}</span>
 							</li>
 						{/each}
 					</ul>
 					<p class="mt-2 flex justify-between gap-3 border-t border-border pt-2 font-semibold">
 						<span>{m.appointment_total_label()}</span>
-						<span class="tabular-nums">{price(appointment.totalMinor)}</span>
+						<span>{price(appointment.totalMinor)}</span>
 					</p>
 				</dd>
 				{#if appointment.notes}
@@ -116,7 +116,7 @@
 						<Banknote class="size-4 text-success" aria-hidden="true" />
 						{m.payment_title()}
 					</h2>
-					<p class="mt-2 text-lg font-semibold tabular-nums">
+					<p class="mt-2 text-lg font-semibold">
 						{m.payment_summary({
 							amount: price(appointment.payment.amountMinor),
 							method: methodLabels[appointment.payment.method]()
