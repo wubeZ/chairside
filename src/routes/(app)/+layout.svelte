@@ -21,6 +21,7 @@
 	import { navigating, page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
 	import Logo from '#lib/components/ui/Logo.svelte';
+	import { initials } from '#lib/initials.ts';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
@@ -62,14 +63,7 @@
 	]);
 
 	const returnTo = $derived(page.url.pathname + page.url.search);
-	const initials = $derived(
-		data.user.name
-			.split(/\s+/)
-			.filter(Boolean)
-			.slice(0, 2)
-			.map((part) => part[0]?.toUpperCase())
-			.join('')
-	);
+	const userInitials = $derived(initials(data.user.name));
 
 	// On small screens the sidebar opens over the page as a menu.
 	let menuOpen = $state(false);
@@ -245,7 +239,7 @@
 						class="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-sm font-semibold text-fg"
 						aria-hidden="true"
 					>
-						{initials}
+						{userInitials}
 					</span>
 					<span class="min-w-0 flex-1">
 						<span class="block truncate text-sm font-medium text-fg">{data.user.name}</span>

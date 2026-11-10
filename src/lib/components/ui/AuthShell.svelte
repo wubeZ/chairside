@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { CalendarDays, ChartColumn, Users } from '@lucide/svelte';
 	import Logo from '#lib/components/ui/Logo.svelte';
+	import { initials } from '#lib/initials.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
 	type Props = { children: Snippet; wide?: boolean };
@@ -14,11 +15,7 @@
 		{ icon: ChartColumn, text: () => m.auth_feature_reports() }
 	];
 
-	const sampleInitials = m
-		.auth_sample_client()
-		.split(' ')
-		.map((word) => word[0])
-		.join('');
+	const sampleInitials = initials(m.auth_sample_client());
 </script>
 
 <div class="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">

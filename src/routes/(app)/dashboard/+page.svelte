@@ -9,6 +9,7 @@
 	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import StatTile from '#lib/components/StatTile.svelte';
+	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoney } from '#lib/money.ts';
@@ -100,7 +101,12 @@
 										{row.time}
 									</a>
 								</td>
-								<td>{row.clientName}</td>
+								<td>
+									<span class="flex items-center gap-3">
+										<Avatar name={row.clientName} />
+										{row.clientName}
+									</span>
+								</td>
 								<td class="text-fg-muted">{row.staffName}</td>
 								{#if !activeLocation}<td class="text-fg-muted">{row.locationName}</td>{/if}
 							</tr>

@@ -9,6 +9,7 @@
 		Users
 	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -126,12 +127,13 @@
 					{#each result.rows as client (client.id)}
 						<tr>
 							<td>
-								<span class="font-medium">{fullName(client)}</span>
-								{#if client.allergies}
-									<span class="ml-1.5"
-										><Badge tone="danger">{m.clients_allergy_badge()}</Badge></span
-									>
-								{/if}
+								<span class="flex items-center gap-3">
+									<Avatar name={fullName(client)} />
+									<span class="font-medium">{fullName(client)}</span>
+									{#if client.allergies}
+										<Badge tone="danger">{m.clients_allergy_badge()}</Badge>
+									{/if}
+								</span>
 							</td>
 							<td class="text-fg-muted">{client.email}</td>
 							<td class="text-fg-muted">{client.phone}</td>
