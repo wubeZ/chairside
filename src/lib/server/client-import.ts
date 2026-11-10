@@ -69,6 +69,14 @@ export function decodeCsv(bytes: Uint8Array): string {
 	}
 }
 
+/**
+ * Undoes the apostrophe that exports put before a value starting with =, +, - or @, which stops
+ * spreadsheets running it as a formula. Spreadsheets hide that apostrophe, so it isn't data.
+ */
+function unprotect(value: string): string {
+	return /^'[=+\-@]/.test(value) ? value.slice(1) : value;
+}
+
 export function detectMapping(headers: string[]): ColumnMapping {
 	const normalized = headers.map(normalizeHeader);
 	const mapping = {} as ColumnMapping;
@@ -123,7 +131,7 @@ export function parseClientCsv(text: string, mapping?: ColumnMapping): ParsedImp
 
 	const cell = (row: string[], field: ImportField) => {
 		const index = columns[field];
-		return index === null ? '' : (row[index] ?? '');
+		return index === null ? '' : unprotect(row[index] ?? '');
 	};
 
 	let dataRows = 0;

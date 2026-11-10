@@ -271,3 +271,18 @@ export async function importClients(companyId: string, rows: ClientInput[]) {
 		return { imported: fresh.length, duplicates };
 	});
 }
+
+/** Every client who hasn't been deleted, archived or not, for a full export. */
+export async function listAllClients(companyId: string) {
+	return withTenant(companyId, (tx) =>
+		tx
+			.select()
+			.from(client)
+			.where(isNull(client.deletedAt))
+			.orderBy(
+				sql`lower(coalesce(nullif(${client.lastName}, ''), ${client.firstName}))`,
+				sql`lower(${client.firstName})`,
+				client.id
+			)
+	);
+}

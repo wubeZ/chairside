@@ -85,6 +85,13 @@
       "when": 1794255537721,
       "tag": "0011_reminder_sent",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794255921812,
+      "tag": "0012_clients_exported_audit",
+      "breakpoints": true
     }
   ]
 }

@@ -435,7 +435,8 @@ export const auditAction = pgEnum('audit_action', [
 	'payment_recorded',
 	'payment_removed',
 	'client_exported',
-	'client_deleted'
+	'client_deleted',
+	'clients_exported'
 ]);
 
 export type AuditDetails = { amountMinor?: number; currency?: string; method?: string };

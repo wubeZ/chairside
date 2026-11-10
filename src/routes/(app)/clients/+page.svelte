@@ -1,5 +1,13 @@
 <script lang="ts">
-	import { ChevronLeft, ChevronRight, Search, Upload, UserPlus, Users } from '@lucide/svelte';
+	import {
+		ChevronLeft,
+		ChevronRight,
+		Download,
+		Search,
+		Upload,
+		UserPlus,
+		Users
+	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -31,6 +39,18 @@
 
 <PageHeader title={m.clients_title()}>
 	{#snippet actions()}
+		{#if data.role === 'owner'}
+			<!-- A file download, so the browser must load it rather than the client router. -->
+			<a
+				class="btn btn-secondary"
+				href={resolve('/(app)/clients/export.csv')}
+				download
+				data-sveltekit-reload
+			>
+				<Download class="size-4" aria-hidden="true" />
+				{m.clients_export()}
+			</a>
+		{/if}
 		<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
 			<Upload class="size-4" aria-hidden="true" />
 			{m.clients_import()}

@@ -4,6 +4,7 @@
 		CalendarClock,
 		CalendarX,
 		CircleCheck,
+		Download,
 		Receipt,
 		Repeat,
 		UserPlus,
@@ -40,7 +41,21 @@
 		: data.locations.length > 1
 			? m.reports_scope_one({ location: data.scopeName })
 			: data.scopeName}
-/>
+>
+	{#snippet actions()}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
+		<a
+			class="btn btn-secondary"
+			href={`${resolve('/(app)/reports/export.csv')}?from=${data.from}&to=${data.to}&location=${data.activeLocationId}`}
+			download
+			data-sveltekit-reload
+		>
+			<Download class="size-4" aria-hidden="true" />
+			{m.reports_download()}
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/snippet}
+</PageHeader>
 
 <div class="card mb-6 p-4">
 	<div class="flex flex-wrap items-end justify-between gap-3">

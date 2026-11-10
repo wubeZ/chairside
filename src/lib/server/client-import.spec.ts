@@ -182,3 +182,38 @@ describe('readMapping', () => {
 		expect(readMapping(data)).toMatchObject({ firstName: 2, email: null, phone: null });
 	});
 });
+
+describe('formula protection', () => {
+	it('removes the apostrophe exports add before a formula character, and nothing else', () => {
+		const { valid } = parseOk("First name,Last name\n'=Formula,O'Brien\n'Quoted,'+44 number\n");
+
+		expect(valid.map((row) => [row.firstName, row.lastName])).toEqual([
+			['=Formula', "O'Brien"],
+			["'Quoted", '+44 number']
+		]);
+	});
+});
+
+describe('round trip', () => {
+	it('reads the client export’s columns straight back in', () => {
+		const exported =
+			'\ufeff"First name","Last name","Email","Phone","Allergies","Preferences","Archived","Added"\r\n' +
+			'"Jane","Doe","jane@example.com","555 0100","Peroxide","Mornings","No","2026-01-01"\r\n';
+
+		const { mapping, valid } = parseOk(exported);
+
+		expect(mapping).toMatchObject({
+			firstName: 0,
+			lastName: 1,
+			email: 2,
+			phone: 3,
+			allergies: 4,
+			preferences: 5
+		});
+		expect(valid[0]).toMatchObject({
+			firstName: 'Jane',
+			allergies: 'Peroxide',
+			preferences: 'Mornings'
+		});
+	});
+});

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
 	appointment,
 	appointmentService,
@@ -242,5 +242,64 @@ export async function getDashboard(
 			completed: statusCount('completed'),
 			next
 		};
+	});
+}
+
+/** Every completed visit in a period, with what was paid, for a spreadsheet. */
+export async function listCompletedVisits(companyId: string, filter: ReportFilter) {
+	return withTenant(companyId, async (tx) => {
+		const rows = await tx
+			.select({
+				id: appointment.id,
+				date: sql<string>`${localDate}::text`,
+				startsAt: appointment.startsAt,
+				timeZone: location.timeZone,
+				locationName: location.name,
+				staffName: staff.name,
+				clientFirstName: client.firstName,
+				clientLastName: client.lastName,
+				paidMinor: payment.amountMinor,
+				method: payment.method
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.innerJoin(client, eq(client.id, appointment.clientId))
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.where(
+				and(
+					eq(appointment.status, 'completed'),
+					sql`${localDate} between ${filter.from}::date and ${filter.to}::date`,
+					filter.locationId ? eq(appointment.locationId, filter.locationId) : undefined
+				)
+			)
+			.orderBy(appointment.startsAt);
+
+		const lines =
+			rows.length === 0
+				? []
+				: await tx
+						.select({
+							appointmentId: appointmentService.appointmentId,
+							name: service.name,
+							priceMinor: appointmentService.priceMinor
+						})
+						.from(appointmentService)
+						.innerJoin(service, eq(service.id, appointmentService.serviceId))
+						.where(
+							inArray(
+								appointmentService.appointmentId,
+								rows.map((row) => row.id)
+							)
+						);
+
+		return rows.map((row) => {
+			const own = lines.filter((line) => line.appointmentId === row.id);
+			return {
+				...row,
+				services: own.map((line) => line.name),
+				bookedMinor: own.reduce((sum, line) => sum + line.priceMinor, 0)
+			};
+		});
 	});
 }

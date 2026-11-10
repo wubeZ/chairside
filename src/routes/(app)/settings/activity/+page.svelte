@@ -22,6 +22,8 @@
 				return m.audit_client_exported({ actor });
 			case 'client_deleted':
 				return m.audit_client_deleted({ actor });
+			case 'clients_exported':
+				return m.audit_clients_exported({ actor });
 		}
 	}
 </script>
