@@ -39,6 +39,8 @@
 
 	/** Minutes since midnight at the location, updated every minute, for the current-time line. */
 	let nowMinute = $state<number | null>(null);
+	/** The same moment as a time, in the company's format, for the label on the "now" rule. */
+	let nowLabel = $state('');
 
 	onMount(() => {
 		const update = () => {
@@ -51,6 +53,10 @@
 			}).formatToParts(new Date());
 			const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
 			nowMinute = value('hour') * 60 + value('minute');
+			nowLabel = new Intl.DateTimeFormat(data.company.locale, {
+				timeStyle: 'short',
+				timeZone: calendar.zone
+			}).format(new Date());
 		};
 		update();
 		const timer = setInterval(update, 60_000);
@@ -179,7 +185,7 @@
 						<div class="relative" style:height={px(gridHeight)} aria-hidden="true">
 							{#each day.slotLabels.filter((slot) => slot.minute % 60 === 0) as slot (slot.minute)}
 								<span
-									class="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-fg-muted"
+									class="absolute right-2 -translate-y-1/2 text-[11px] font-semibold text-fg"
 									style:top={px(slot.minute - day.startMinute)}
 								>
 									{slot.label}
@@ -196,12 +202,11 @@
 							]}
 							aria-labelledby="column-{column.id}"
 						>
+							<!-- A name tab, underlined in the stylist's colour, like a column in the salon's book. -->
 							<h2
 								id="column-{column.id}"
-								class="flex h-12 items-center gap-2 border-b border-border px-3 text-sm font-semibold"
+								class="flex h-12 items-center gap-2 border-b-[3px] border-(--stylist) px-3 text-sm font-bold"
 							>
-								<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"
-								></span>
 								<span class="truncate">{column.name}</span>
 								{#if column.isOff}
 									<span
@@ -213,7 +218,7 @@
 							</h2>
 							<!-- Outside working hours is shaded and striped, so it doesn't rely on colour alone. -->
 							<div
-								class="relative bg-muted bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_oklab,var(--border)_60%,transparent)_6px_7px)]"
+								class="relative bg-canvas bg-[repeating-linear-gradient(135deg,transparent_0_7px,color-mix(in_oklab,var(--border)_70%,transparent)_7px_8px)]"
 								style:height={px(gridHeight)}
 							>
 								{#if column.working && !column.isOff}
@@ -232,8 +237,10 @@
 										href={`${newBase}?date=${calendar.date}&time=${slot.value}&staff=${column.id}`}
 										aria-label={m.calendar_book_slot({ stylist: column.name, time: slot.label })}
 										class={[
-											'absolute inset-x-0 border-t transition-colors hover:bg-muted/70',
-											slot.minute % 60 === 0 ? 'border-border' : 'border-border/40'
+											'absolute inset-x-0 border-t transition-colors hover:bg-accent-soft/60',
+											slot.minute % 60 === 0
+												? 'border-border-input/40'
+												: 'border-dashed border-border/70'
 										]}
 										style:top={px(slot.minute - day.startMinute)}
 										style:height={px(day.slotMinutes)}
@@ -251,7 +258,7 @@
 											services: card.serviceNames
 										}) + `, ${statusLabels[card.status]?.()}`}
 										class={[
-											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-md border border-l-[3px] px-2 py-1 text-xs leading-snug shadow-sm transition-shadow hover:shadow-md',
+											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border border-l-[3px] px-2 py-1 text-xs leading-snug transition-colors hover:brightness-[0.97]',
 											card.status === 'completed' && 'bg-muted text-fg-muted'
 										]}
 										style:top={`calc(${px(card.startMinute - day.startMinute)} + 1px)`}
@@ -285,8 +292,11 @@
 							aria-hidden="true"
 							data-now-line
 						>
-							<span class="ml-12 size-2.5 rounded-full bg-accent"></span>
-							<span class="h-0.5 flex-1 bg-accent"></span>
+							<span
+								class="ml-1 w-[3.75rem] shrink-0 rounded-full bg-accent py-0.5 text-center text-[10px] font-bold text-primary-fg"
+								>{nowLabel}</span
+							>
+							<span class="h-[2px] flex-1 bg-accent"></span>
 						</div>
 					{/if}
 				</div>
@@ -383,7 +393,7 @@
 													<a
 														href={resolve('/(app)/calendar/[id]', { id: card.id })}
 														class={[
-															'stylist-card block rounded-md border border-l-[3px] px-2 py-1 leading-snug shadow-xs hover:shadow-sm',
+															'stylist-card block rounded-sm border border-l-[3px] px-2 py-1 leading-snug hover:brightness-[0.97]',
 															card.status === 'completed' && 'bg-muted text-fg-muted',
 															// Already over: drop the tint. Fading the text would cost contrast.
 															isToday && index < nowIndex && 'bg-surface shadow-none'
