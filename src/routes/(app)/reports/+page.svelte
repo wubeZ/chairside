@@ -1,19 +1,8 @@
 <script lang="ts">
-	import {
-		Banknote,
-		CalendarClock,
-		CalendarX,
-		CircleCheck,
-		Download,
-		Receipt,
-		Repeat,
-		UserPlus,
-		UserX
-	} from '@lucide/svelte';
+	import { Download } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import Field from '#lib/components/Field.svelte';
 	import RevenueChart from '#lib/components/RevenueChart.svelte';
-	import StatTile from '#lib/components/StatTile.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -85,24 +74,36 @@
 </div>
 
 <div class="space-y-6">
-	<dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-		<StatTile label={m.reports_revenue()} icon={Banknote} value={money(totals.revenueMinor)} />
-		<StatTile label={m.reports_completed()} icon={CircleCheck} value={number(totals.completed)} />
-		<StatTile label={m.reports_average()} icon={Receipt} value={money(totals.averageMinor)} />
-		<StatTile
-			label={m.reports_new_clients()}
-			icon={UserPlus}
-			value={number(totals.newClients)}
-			hint={m.reports_new_hint()}
-		/>
-		<StatTile
-			label={m.reports_returning_clients()}
-			icon={Repeat}
-			value={number(totals.returningClients)}
-		/>
-		<StatTile label={m.reports_still_booked()} icon={CalendarClock} value={number(totals.booked)} />
-		<StatTile label={m.reports_no_shows()} icon={UserX} value={number(totals.noShows)} />
-		<StatTile label={m.reports_cancelled()} icon={CalendarX} value={number(totals.cancelled)} />
+	<!-- Revenue leads; the counts that explain it sit beside it, the rest underneath. -->
+	<dl
+		class="grid grid-cols-2 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]"
+	>
+		<div class="col-span-2 lg:col-span-1">
+			<dt class="text-sm text-fg-muted">{m.reports_revenue()}</dt>
+			<dd class="mt-1 text-5xl leading-none font-bold tracking-[-0.03em]">
+				{money(totals.revenueMinor)}
+			</dd>
+		</div>
+		<div class="lg:border-l lg:border-border lg:pl-10">
+			<dt class="text-sm text-fg-muted">{m.reports_completed()}</dt>
+			<dd class="mt-1 text-3xl font-bold tracking-[-0.02em]">{number(totals.completed)}</dd>
+		</div>
+		<div class="lg:border-l lg:border-border lg:pl-10">
+			<dt class="text-sm text-fg-muted">{m.reports_average()}</dt>
+			<dd class="mt-1 text-3xl font-bold tracking-[-0.02em]">{money(totals.averageMinor)}</dd>
+		</div>
+	</dl>
+
+	<dl
+		class="grid grid-cols-2 gap-y-4 border-y border-border py-4 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-border"
+	>
+		{#each [{ label: m.reports_new_clients(), value: totals.newClients, hint: m.reports_new_hint() }, { label: m.reports_returning_clients(), value: totals.returningClients }, { label: m.reports_still_booked(), value: totals.booked }, { label: m.reports_no_shows(), value: totals.noShows }, { label: m.reports_cancelled(), value: totals.cancelled }] as figure (figure.label)}
+			<div class="px-0 lg:px-5 lg:first:pl-0">
+				<dt class="text-sm text-fg-muted">{figure.label}</dt>
+				<dd class="mt-0.5 text-xl font-bold">{number(figure.value)}</dd>
+				{#if figure.hint}<dd class="mt-0.5 text-xs text-fg-muted">{figure.hint}</dd>{/if}
+			</div>
+		{/each}
 	</dl>
 
 	<section aria-labelledby="revenue-heading" class="card overflow-hidden">
