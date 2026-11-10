@@ -287,8 +287,8 @@
 							aria-hidden="true"
 							data-now-line
 						>
-							<span class="ml-12 size-2.5 rounded-full bg-primary"></span>
-							<span class="h-0.5 flex-1 bg-primary"></span>
+							<span class="ml-12 size-2.5 rounded-full bg-accent"></span>
+							<span class="h-0.5 flex-1 bg-accent"></span>
 						</div>
 					{/if}
 				</div>

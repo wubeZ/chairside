@@ -45,7 +45,7 @@
 		<!-- Decorative: the text above gives the same count. -->
 		<div class="h-1.5 w-32 overflow-hidden rounded-full bg-muted" aria-hidden="true">
 			<div
-				class="h-full rounded-full bg-primary transition-[width]"
+				class="h-full rounded-full bg-accent transition-[width]"
 				style:width={`${(doneCount / steps.length) * 100}%`}
 			></div>
 		</div>

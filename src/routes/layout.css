@@ -12,27 +12,28 @@
  */
 :root {
 	color-scheme: light dark;
-	--canvas: light-dark(#f6f6f7, #09090b);
-	--surface: light-dark(#ffffff, #18181b);
-	--muted: light-dark(#f4f4f5, #27272a);
-	--border: light-dark(#e6e6e9, #2e2e33);
-	--border-input: light-dark(#8a8a93, #71717a);
-	--fg: light-dark(#18181b, #fafafa);
-	--fg-muted: light-dark(#52525b, #a1a1aa);
-	--fg-subtle: light-dark(#6b6b74, #93939c);
 	/*
-	 * The brand accent, a deep indigo. Use it sparingly: primary buttons, the current page, the
-	 * logo, charts and focus. Text, cards and tables stay neutral, and status colours keep their
-	 * meaning. Pairs: white on primary 7.9:1, primary on canvas 7.3:1, accent text on accent-soft
-	 * 7.0:1; dark mode: #18181b on primary 8.9:1, accent text on accent-soft 8.0:1.
+	 * Ink on paper, after the salon appointment book: cool paper, navy ink for text and primary
+	 * buttons, and one brighter ink accent for "now", the current page, charts and focus.
 	 */
-	--primary: light-dark(#4338ca, #a5b4fc);
-	--primary-hover: light-dark(#3730a3, #c7d2fe);
-	--primary-fg: light-dark(#ffffff, #18181b);
-	--accent-soft: light-dark(#eef0fe, #1e1f3f);
-	--accent-text: light-dark(#4338ca, #a5b4fc);
-	/* The sign-in brand panel stays deep indigo in both themes. White on it: 9.9:1 and 16.0:1. */
-	--brand-panel: light-dark(#3730a3, #1e1b4b);
+	--canvas: light-dark(#f7f8fa, #0e1116);
+	--surface: light-dark(#ffffff, #161a21);
+	--muted: light-dark(#eef0f4, #212733);
+	--border: light-dark(#e3e6ee, #262c38);
+	--border-input: light-dark(#8a90a0, #6e7690);
+	--fg: light-dark(#1b2440, #e6e9f2);
+	--fg-muted: light-dark(#515a70, #a3aabb);
+	--fg-subtle: light-dark(#626a80, #8c93a6);
+	/* Pairs: ink text 13.4:1 / 12.3:1, muted 6.0:1 / 6.4:1, subtle 4.7:1 / 4.9:1 on any fill. */
+	--primary: light-dark(#1b2440, #e6e9f2);
+	--primary-hover: light-dark(#2a3560, #c9cfdd);
+	--primary-fg: light-dark(#ffffff, #161a21);
+	/* Accent text on any fill 7.8:1 / 7.5:1, on accent-soft 7.8:1 / 7.7:1. */
+	--accent: light-dark(#2e3fa3, #a9b4f5);
+	--accent-soft: light-dark(#eceffc, #1d2342);
+	--accent-text: var(--accent);
+	/* The sign-in brand panel is navy ink in both themes. White on it: 15.3:1. */
+	--brand-panel: #1b2440;
 	--brand-panel-fg: #ffffff;
 	--success: light-dark(#047857, #34d399);
 	--success-soft: light-dark(#ecfdf5, #0f2a22);
@@ -43,14 +44,14 @@
 	--danger-solid: #dc2626;
 	--info: light-dark(#1d4ed8, #60a5fa);
 	--info-soft: light-dark(#eff6ff, #132036);
-	--chart-1: var(--primary);
+	--chart-1: var(--accent);
 	/* Shadows show depth in light mode only; on dark surfaces they're invisible, so borders do it. */
 	--shadow-card:
-		0 1px 2px light-dark(rgb(24 24 27 / 0.04), transparent),
-		0 1px 3px light-dark(rgb(24 24 27 / 0.04), transparent);
+		0 1px 2px light-dark(rgb(27 36 64 / 0.04), transparent),
+		0 1px 3px light-dark(rgb(27 36 64 / 0.04), transparent);
 	--shadow-raised:
-		0 1px 2px light-dark(rgb(24 24 27 / 0.06), rgb(0 0 0 / 0.4)),
-		0 0 0 1px light-dark(rgb(24 24 27 / 0.06), rgb(255 255 255 / 0.06));
+		0 1px 2px light-dark(rgb(27 36 64 / 0.06), rgb(0 0 0 / 0.4)),
+		0 0 0 1px light-dark(rgb(27 36 64 / 0.06), rgb(255 255 255 / 0.06));
 	--stylist-1: light-dark(#2a78d6, #3987e5);
 	--stylist-2: light-dark(#eb6834, #d95926);
 	--stylist-3: light-dark(#1baf7a, #199e70);
@@ -90,6 +91,7 @@
 	--color-primary: var(--primary);
 	--color-primary-hover: var(--primary-hover);
 	--color-primary-fg: var(--primary-fg);
+	--color-accent: var(--accent);
 	--color-accent-soft: var(--accent-soft);
 	--color-accent-text: var(--accent-text);
 	--color-brand-panel: var(--brand-panel);
@@ -113,7 +115,7 @@
 	}
 
 	:focus-visible {
-		@apply outline-2 outline-offset-2 outline-primary;
+		@apply outline-2 outline-offset-2 outline-accent;
 	}
 
 	/* Native checkboxes and radios pick a readable tick colour in both themes. */
@@ -154,7 +156,7 @@
 	}
 
 	.input {
-		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
+		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-accent focus:ring-4 focus:ring-accent/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
 	}
 
 	.input-invalid {
@@ -222,7 +224,7 @@
 
 	/* A thin bar across the top while a page loads. It waits briefly, so quick loads don't flash. */
 	.loading-bar {
-		@apply pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-primary;
+		@apply pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-accent;
 		animation:
 			loading-appear 0s 150ms both,
 			loading-grow 8s 150ms cubic-bezier(0.1, 0.6, 0.2, 1) both;
