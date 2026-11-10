@@ -175,7 +175,7 @@ test('a chain sees company totals, a comparison, and can filter to one location'
 
 	await page.goto('/dashboard');
 	await switcher.selectOption({ label: 'Downtown' });
-	await expect(page.getByText('You are viewing Downtown.')).toBeVisible();
+	await expect(page.getByText(/ at Downtown\. /)).toBeVisible();
 	await visit(page, {
 		client: 'Jane Doe',
 		stylist: 'Sam Rivera',
@@ -186,7 +186,7 @@ test('a chain sees company totals, a comparison, and can filter to one location'
 
 	await page.goto('/dashboard');
 	await switcher.selectOption({ label: 'Uptown' });
-	await expect(page.getByText('You are viewing Uptown.')).toBeVisible();
+	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 	await visit(page, {
 		client: 'Priya Shah',
 		stylist: 'Alex Kim',
@@ -217,8 +217,10 @@ test('the dashboard shows today, and the client’s history shows what was paid'
 	await addStylist(page, 'Sam Rivera', 'Downtown');
 
 	await page.goto('/dashboard');
-	await expect(statValue(page, 'Revenue today')).toHaveText('$0.00');
-	await expect(page.getByText('Nothing else is booked today.')).toBeVisible();
+	await expect(
+		page.getByText('0 booked today, 0 still to come, $0.00 taken so far.')
+	).toBeVisible();
+	await expect(page.getByText('Nothing is booked today.')).toBeVisible();
 
 	const now = new Date();
 	const today = [
@@ -245,12 +247,13 @@ test('the dashboard shows today, and the client’s history shows what was paid'
 	});
 
 	await page.goto('/dashboard');
-	await expect(statValue(page, 'Revenue today')).toHaveText('$40.00');
-	await expect(statValue(page, 'Appointments today')).toHaveText('2');
-	await expect(statValue(page, 'Completed today')).toHaveText('1');
-	await expect(statValue(page, 'Still to come')).toHaveText('1');
-	await expect(page.getByRole('row', { name: /Priya Shah/ })).toBeVisible();
-	await expect(page.getByRole('row', { name: /Jane Doe/ })).toHaveCount(0);
+	await expect(
+		page.getByText('2 booked today, 1 still to come, $40.00 taken so far.')
+	).toBeVisible();
+	// The whole day shows, done and to come, with the finished visit marked.
+	const todayList = page.getByRole('region', { name: 'Today' });
+	await expect(todayList.getByRole('row', { name: /Jane Doe/ })).toContainText('Completed');
+	await expect(todayList.getByRole('row', { name: /Priya Shah/ })).toBeVisible();
 
 	await page.goto('/clients');
 	await page.getByRole('link', { name: 'View Jane Doe' }).click();

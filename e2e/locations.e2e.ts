@@ -25,16 +25,16 @@ test('a chain can add locations and switch between them', async ({ page }) => {
 
 	await page.goto('/dashboard');
 	const switcher = page.getByLabel('Location', { exact: true });
-	await expect(page.getByText('You are viewing all locations.')).toBeVisible();
+	await expect(page.getByText(/ at all locations\. /)).toBeVisible();
 
 	await switcher.selectOption({ label: 'Uptown' });
-	await expect(page.getByText('You are viewing Uptown.')).toBeVisible();
+	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 
 	await page.reload();
-	await expect(page.getByText('You are viewing Uptown.')).toBeVisible();
+	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 
 	await switcher.selectOption({ label: 'All locations' });
-	await expect(page.getByText('You are viewing all locations.')).toBeVisible();
+	await expect(page.getByText(/ at all locations\. /)).toBeVisible();
 });
 
 test('opening hours are validated and saved', async ({ page }) => {
@@ -77,7 +77,7 @@ test('the only active location cannot be deactivated, others can', async ({ page
 	// One active location remains, so the switcher goes away.
 	await page.goto('/dashboard');
 	await expect(page.getByLabel('Location', { exact: true })).toHaveCount(0);
-	await expect(page.getByText('You are viewing Uptown.')).toBeVisible();
+	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 });
 
 test('one company cannot open or switch to another company’s location', async ({ page }) => {

@@ -26,7 +26,7 @@ test('a new owner signs up, creates a company, signs out and back in', async ({ 
 	const email = await createOwner(page, 'Glow Studio');
 
 	await expect(page.getByText('Glow Studio')).toBeVisible();
-	await expect(page.getByText('You are viewing Downtown.')).toBeVisible();
+	await expect(page.getByText(/ at Downtown\. /)).toBeVisible();
 
 	await signOut(page);
 	await signIn(page, email);

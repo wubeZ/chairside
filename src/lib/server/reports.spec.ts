@@ -317,6 +317,13 @@ describe('getDashboard', () => {
 			time: '14:00',
 			staffId: chain.alex
 		});
+		// Today in Tokyo, but over by `now` and never marked complete.
+		await visit(chain, {
+			locationId: chain.tokyo,
+			clientId: jane,
+			date: '2026-03-15',
+			time: '01:00'
+		});
 		// Tomorrow in Honolulu, so not today anywhere.
 		await visit(chain, {
 			locationId: chain.honolulu,
@@ -328,14 +335,22 @@ describe('getDashboard', () => {
 
 		const all = await getDashboard(chain.companyId, null, now);
 		expect(all.revenueMinor).toBe(500);
-		expect(all.total).toBe(3);
+		expect(all.total).toBe(4);
 		expect(all.completed).toBe(1);
 		expect(all.stillToCome).toBe(2);
-		// In order of the actual moment, which isn't the order of the local clock times.
-		expect(all.next.map((row) => row.locationName)).toEqual(['Honolulu', 'Tokyo']);
+		// The whole day, done and to come, in order of the actual moment rather than the local
+		// clock: 09:00 in Tokyo and 14:00 the day before in Honolulu are the same instant.
+		expect(all.today).toHaveLength(4);
+		expect(all.today.map((row) => row.status).sort()).toEqual([
+			'booked',
+			'booked',
+			'booked',
+			'completed'
+		]);
+		expect(all.today.at(-1)).toMatchObject({ locationName: 'Tokyo', status: 'booked' });
 
 		const tokyo = await getDashboard(chain.companyId, chain.tokyo, now);
-		expect(tokyo.total).toBe(2);
+		expect(tokyo.total).toBe(3);
 
 		const honolulu = await getDashboard(chain.companyId, chain.honolulu, now);
 		expect(honolulu.total).toBe(1);

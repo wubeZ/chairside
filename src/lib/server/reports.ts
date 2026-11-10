@@ -214,10 +214,13 @@ export async function getDashboard(
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.where(where);
 
-		const next = await tx
+		// The whole day's book, in time order: what's done and what's still to come.
+		const today = await tx
 			.select({
 				id: appointment.id,
+				status: appointment.status,
 				startsAt: appointment.startsAt,
+				endsAt: appointment.endsAt,
 				timeZone: location.timeZone,
 				locationName: location.name,
 				staffName: staff.name,
@@ -228,9 +231,9 @@ export async function getDashboard(
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.innerJoin(client, eq(client.id, appointment.clientId))
-			.where(and(where, eq(appointment.status, 'booked')))
-			.orderBy(appointment.startsAt)
-			.limit(8);
+			.where(and(where, inArray(appointment.status, ['booked', 'completed'])))
+			.orderBy(appointment.startsAt, appointment.id)
+			.limit(100);
 
 		const statusCount = (status: string) =>
 			statusRows.find((row) => row.status === status)?.total ?? 0;
@@ -239,9 +242,11 @@ export async function getDashboard(
 			revenueMinor: revenue?.amountMinor ?? 0,
 			// Everything still expected or done; cancellations and no-shows aren't "today's work".
 			total: statusCount('booked') + statusCount('completed'),
-			stillToCome: statusCount('booked'),
+			// Booked and not over yet. A booking whose time has passed isn't still to come, even
+			// if nobody has marked it complete.
+			stillToCome: today.filter((row) => row.status === 'booked' && row.endsAt > now).length,
 			completed: statusCount('completed'),
-			next
+			today
 		};
 	});
 }

@@ -87,7 +87,7 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 
 	await page.goto('/dashboard');
 	await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Downtown' });
-	await expect(page.getByText('You are viewing Downtown.')).toBeVisible();
+	await expect(page.getByText(/ at Downtown\. /)).toBeVisible();
 	await expectNoViolations(page, 'dashboard with switcher');
 
 	await page.goto('/services/new');

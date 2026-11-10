@@ -10,8 +10,9 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 	const { companyId } = requireTenant(locals);
 	const { activeLocationId, company } = await parent();
 
+	const instant = new Date();
 	const [dashboard, locations, setup] = await Promise.all([
-		getDashboard(companyId, activeLocationId === 'all' ? null : activeLocationId),
+		getDashboard(companyId, activeLocationId === 'all' ? null : activeLocationId, instant),
 		listLocations(companyId),
 		getSetupProgress(companyId)
 	]);
@@ -21,7 +22,9 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 		locations.find((location) => location.id === activeLocationId)?.timeZone ??
 		locations.find((location) => location.isActive)?.timeZone ??
 		'UTC';
-	const now = toLocal(new Date(), zone);
+	const now = toLocal(instant, zone);
+	// The "now" line goes before the first appointment that isn't over yet.
+	const firstNotOver = dashboard.today.findIndex((row) => row.endsAt > instant);
 
 	return {
 		// Only shown until every step is done.
@@ -32,8 +35,11 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 		},
 		dashboard: {
 			...dashboard,
-			next: dashboard.next.map((row) => ({
+			nowIndex: firstNotOver === -1 ? dashboard.today.length : firstNotOver,
+			today: dashboard.today.map((row) => ({
 				id: row.id,
+				status: row.status,
+				isOver: row.endsAt <= instant,
 				time: formatTime(row.startsAt, company.locale, row.timeZone),
 				clientName: `${row.clientFirstName} ${row.clientLastName}`.trim(),
 				staffName: row.staffName,
