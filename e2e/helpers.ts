@@ -65,7 +65,11 @@ export async function emailedLink(email: string): Promise<string> {
 
 /** For tests about something else: confirms every "Are you sure?" dialog as it appears. */
 export async function acceptConfirmations(page: Page) {
-	await page.addLocatorHandler(page.getByRole('dialog'), async (dialog) => {
+	// Only the confirm dialog: other dialogs, such as quick search, have no confirm button.
+	const confirmDialog = page
+		.getByRole('dialog')
+		.filter({ has: page.locator('button[value="confirm"]') });
+	await page.addLocatorHandler(confirmDialog, async (dialog) => {
 		await dialog.locator('button[value="confirm"]').click();
 		await expect(dialog).toBeHidden();
 	});

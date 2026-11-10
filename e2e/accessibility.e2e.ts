@@ -136,6 +136,11 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await page.getByRole('link', { name: 'Edit note from Jan 1, 2026' }).click();
 	await expect(page.getByRole('button', { name: 'Save note' })).toBeVisible();
 	await expectNoViolations(page, 'editing a note');
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.getByRole('combobox', { name: 'Quick search' }).fill('jane');
+	await expect(page.getByRole('option', { name: /Jane Doe/ })).toBeVisible();
+	await expectNoViolations(page, 'quick search');
+	await page.keyboard.press('Escape');
 	await page.goto('/clients');
 	await expectNoViolations(page, 'clients');
 

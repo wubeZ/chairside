@@ -12,6 +12,7 @@
 		Menu,
 		MessageCircle,
 		Scissors,
+		Search,
 		Users,
 		UsersRound,
 		X
@@ -20,6 +21,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
+	import CommandPalette from '#lib/components/CommandPalette.svelte';
 	import Logo from '#lib/components/ui/Logo.svelte';
 	import { initials } from '#lib/initials.ts';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
@@ -27,6 +29,13 @@
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	let searchOpen = $state(false);
+	// The hint matches the keyboard: ⌘K on Apple devices, Ctrl K elsewhere. Set after load.
+	let shortcut = $state('Ctrl K');
+	$effect(() => {
+		if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut = '⌘K';
+	});
 
 	const groups = $derived([
 		{
@@ -108,6 +117,8 @@
 {#if navigating.to}
 	<div class="loading-bar" aria-hidden="true"></div>
 {/if}
+
+<CommandPalette pages={groups.flatMap((group) => group.items)} bind:open={searchOpen} />
 
 <div class="min-h-screen md:flex">
 	<!-- Top bar, only on small screens. -->
@@ -191,6 +202,24 @@
 					{data.locations[0].name}
 				</p>
 			{/if}
+		</div>
+
+		<div class="mx-3 mb-4">
+			<button
+				type="button"
+				class="flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg-muted shadow-xs transition-colors hover:border-border-input/60 hover:text-fg"
+				aria-haspopup="dialog"
+				onclick={() => {
+					closeMenu();
+					searchOpen = true;
+				}}
+			>
+				<Search class="size-4 shrink-0" aria-hidden="true" />
+				<span class="flex-1 text-left">{m.search_open()}</span>
+				<kbd class="rounded border border-border px-1.5 text-[11px]" aria-hidden="true">
+					{shortcut}
+				</kbd>
+			</button>
 		</div>
 
 		<nav aria-label={m.nav_main()} class="flex-1 space-y-5 px-3">

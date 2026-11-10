@@ -63,7 +63,7 @@ test('clients can be searched, and search survives in the URL', async ({ page })
 	await expect(page.getByText('2 clients')).toBeVisible();
 
 	await page.getByLabel('Search clients').fill('5550100');
-	await page.getByRole('button', { name: 'Search' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'Search' }).click();
 	await expect(page).toHaveURL(/q=5550100/);
 	await expect(page.getByRole('row', { name: /Jane Doe/ })).toBeVisible();
 	await expect(page.getByRole('row', { name: /Sam Ng/ })).toHaveCount(0);
@@ -73,7 +73,7 @@ test('clients can be searched, and search survives in the URL', async ({ page })
 	await expect(page.getByRole('row', { name: /Sam Ng/ })).toHaveCount(0);
 
 	await page.getByLabel('Search clients').fill('nobody');
-	await page.getByRole('button', { name: 'Search' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'Search' }).click();
 	await expect(page.getByText('No clients match your search.')).toBeVisible();
 });
 
@@ -368,4 +368,45 @@ test('archiving asks first in the app’s own dialog, and backing out changes no
 	await archive.click();
 	await dialog.getByRole('button', { name: 'Archive client' }).click();
 	await expect(page.getByText('This client is archived.')).toBeVisible();
+});
+
+test('quick search finds clients and pages from the keyboard', async ({ page }) => {
+	await createOwner(page, 'Quick Search Salon');
+	await addClient(page, 'Jane', 'Doe', '555 0100');
+	await page.goto('/dashboard');
+	await page.waitForLoadState('networkidle');
+
+	const search = page.getByRole('dialog', { name: 'Search' });
+	const box = search.getByRole('combobox', { name: 'Quick search' });
+
+	await page.keyboard.press('ControlOrMeta+k');
+	await expect(search).toBeVisible();
+	await expect(box).toBeFocused();
+
+	await box.fill('jane');
+	await expect(search.getByRole('option', { name: /Jane Doe/ })).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+	await expect(search).toBeHidden();
+
+	// Pages are found by name, and arrow keys move between results.
+	await page.getByRole('button', { name: 'Search', exact: true }).first().click();
+	await box.fill('re');
+	await expect(search.getByRole('option', { name: 'Reminders' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await page.keyboard.press('ArrowDown');
+	await expect(search.getByRole('option', { name: 'Reports' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL('/reports');
+
+	await page.keyboard.press('ControlOrMeta+k');
+	await box.fill('nothing like this');
+	await expect(search.getByText('No matches.')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(search).toBeHidden();
 });
