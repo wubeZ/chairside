@@ -41,7 +41,7 @@
 					{@const Icon = feature.icon}
 					<li class="flex items-center gap-3 opacity-90">
 						<span class="flex size-9 items-center justify-center rounded-lg bg-white/10">
-							<Icon class="size-5" />
+							<Icon class="size-5" aria-hidden="true" />
 						</span>
 						{feature.text()}
 					</li>

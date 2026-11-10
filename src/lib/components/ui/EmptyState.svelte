@@ -2,7 +2,7 @@
 	import type { Component, Snippet } from 'svelte';
 
 	type Props = {
-		icon: Component<{ class?: string }>;
+		icon: Component<{ class?: string; 'aria-hidden'?: 'true' }>;
 		title: string;
 		description?: string;
 		children?: Snippet;
@@ -13,7 +13,7 @@
 
 <div class="flex flex-col items-center px-6 py-12 text-center">
 	<div class="mb-3 flex size-12 items-center justify-center rounded-xl bg-muted text-fg-muted">
-		<Icon class="size-6" />
+		<Icon class="size-6" aria-hidden="true" />
 	</div>
 	<p class="font-semibold text-fg">{title}</p>
 	{#if description}
