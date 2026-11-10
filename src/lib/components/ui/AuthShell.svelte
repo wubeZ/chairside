@@ -18,15 +18,15 @@
 <div class="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
 	<!-- Decorative brand panel. It repeats nothing a screen reader user needs. -->
 	<aside
-		class="hidden flex-col justify-between bg-primary p-10 text-primary-fg lg:flex"
+		class="hidden flex-col justify-between bg-brand-panel p-10 text-brand-panel-fg lg:flex"
 		aria-hidden="true"
 	>
 		<span class="flex items-center gap-2.5 text-lg font-semibold">
 			<svg class="size-9" viewBox="0 0 32 32" fill="none">
-				<rect width="32" height="32" rx="8" fill="var(--primary-fg)" />
+				<rect width="32" height="32" rx="8" fill="var(--brand-panel-fg)" />
 				<path
 					d="M11 8.5v9.5h10.5M11 18l-1.5 5.5M21.5 18l1.5 5.5M14.5 13.5h7"
-					stroke="var(--primary)"
+					stroke="var(--brand-panel)"
 					stroke-width="2.2"
 					stroke-linecap="round"
 					stroke-linejoin="round"

@@ -20,9 +20,20 @@
 	--fg: light-dark(#18181b, #fafafa);
 	--fg-muted: light-dark(#52525b, #a1a1aa);
 	--fg-subtle: light-dark(#6b6b74, #93939c);
-	--primary: light-dark(#18181b, #fafafa);
-	--primary-hover: light-dark(#3f3f46, #d4d4d8);
+	/*
+	 * The brand accent, a deep plum. Use it sparingly: primary buttons, the current page, the logo,
+	 * charts and focus. Text, cards and tables stay neutral, and status colours keep their meaning.
+	 * Pairs: white on primary 8.7:1, primary on canvas 8.1:1, accent text on accent-soft 7.9:1;
+	 * dark mode: #18181b on primary 9.0:1, accent text on accent-soft 8.5:1.
+	 */
+	--primary: light-dark(#7a2e64, #e3a6cf);
+	--primary-hover: light-dark(#622450, #ecbfdd);
 	--primary-fg: light-dark(#ffffff, #18181b);
+	--accent-soft: light-dark(#fbf1f7, #2c1626);
+	--accent-text: light-dark(#7a2e64, #e3a6cf);
+	/* The sign-in brand panel stays deep plum in both themes. White on it: 8.7:1 and 13.9:1. */
+	--brand-panel: light-dark(#7a2e64, #4a1a3d);
+	--brand-panel-fg: #ffffff;
 	--success: light-dark(#047857, #34d399);
 	--success-soft: light-dark(#ecfdf5, #0f2a22);
 	--warning: light-dark(#92400e, #fbbf24);
@@ -32,7 +43,7 @@
 	--danger-solid: #dc2626;
 	--info: light-dark(#1d4ed8, #60a5fa);
 	--info-soft: light-dark(#eff6ff, #132036);
-	--chart-1: light-dark(#2a78d6, #3987e5);
+	--chart-1: var(--primary);
 	/* Shadows show depth in light mode only; on dark surfaces they're invisible, so borders do it. */
 	--shadow-card:
 		0 1px 2px light-dark(rgb(24 24 27 / 0.04), transparent),
@@ -79,6 +90,10 @@
 	--color-primary: var(--primary);
 	--color-primary-hover: var(--primary-hover);
 	--color-primary-fg: var(--primary-fg);
+	--color-accent-soft: var(--accent-soft);
+	--color-accent-text: var(--accent-text);
+	--color-brand-panel: var(--brand-panel);
+	--color-brand-panel-fg: var(--brand-panel-fg);
 	--color-success: var(--success);
 	--color-success-soft: var(--success-soft);
 	--color-warning: var(--warning);
@@ -98,7 +113,7 @@
 	}
 
 	:focus-visible {
-		@apply outline-2 outline-offset-2 outline-fg;
+		@apply outline-2 outline-offset-2 outline-primary;
 	}
 
 	/* Native checkboxes and radios pick a readable tick colour in both themes. */
@@ -139,7 +154,7 @@
 	}
 
 	.input {
-		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-fg focus:ring-4 focus:ring-fg/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
+		@apply block min-h-10 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-fg shadow-sm transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-fg-muted;
 	}
 
 	.input-invalid {
@@ -207,7 +222,7 @@
 
 	/* A thin bar across the top while a page loads. It waits briefly, so quick loads don't flash. */
 	.loading-bar {
-		@apply pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-fg;
+		@apply pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left bg-primary;
 		animation:
 			loading-appear 0s 150ms both,
 			loading-grow 8s 150ms cubic-bezier(0.1, 0.6, 0.2, 1) both;

@@ -39,7 +39,7 @@
 			{@const Icon = option.icon}
 			<label
 				class={[
-					'flex min-h-8 flex-1 cursor-pointer items-center justify-center rounded-md has-focus-visible:outline-2 has-focus-visible:outline-fg',
+					'flex min-h-8 flex-1 cursor-pointer items-center justify-center rounded-md has-focus-visible:outline-2 has-focus-visible:outline-primary',
 					theme === option.value ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'
 				]}
 				title={option.label()}

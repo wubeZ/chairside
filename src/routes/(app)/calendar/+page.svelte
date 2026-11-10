@@ -285,8 +285,8 @@
 							aria-hidden="true"
 							data-now-line
 						>
-							<span class="ml-12 size-2.5 rounded-full bg-danger-solid"></span>
-							<span class="h-0.5 flex-1 bg-danger-solid"></span>
+							<span class="ml-12 size-2.5 rounded-full bg-primary"></span>
+							<span class="h-0.5 flex-1 bg-primary"></span>
 						</div>
 					{/if}
 				</div>
@@ -334,7 +334,9 @@
 									scope="col"
 									class={[
 										'border-b border-l border-border px-3 py-2.5 text-sm font-medium',
-										weekDay.date === calendar.today ? 'bg-muted' : 'bg-muted/50'
+										weekDay.date === calendar.today
+											? 'bg-accent-soft text-accent-text'
+											: 'bg-muted/50'
 									]}
 								>
 									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->

@@ -217,7 +217,7 @@
 									class={[
 										'flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
 										current
-											? 'bg-surface text-fg shadow-(--shadow-raised)'
+											? 'bg-accent-soft text-accent-text'
 											: 'text-fg-muted hover:bg-muted hover:text-fg'
 									]}
 								>
@@ -239,7 +239,7 @@
 					aria-current={page.url.pathname.startsWith(resolve('/(app)/account'))
 						? 'page'
 						: undefined}
-					class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted aria-[current=page]:bg-surface aria-[current=page]:shadow-(--shadow-raised)"
+					class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted aria-[current=page]:bg-accent-soft"
 				>
 					<span
 						class="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-sm font-semibold text-fg"
