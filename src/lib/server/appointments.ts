@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, ne } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
 import { recordEvent, type Actor } from '#lib/server/audit.ts';
 import { bookingWarnings, type BookingWarning } from '#lib/server/availability.ts';
 import {
@@ -581,4 +581,56 @@ export async function getDaySheet(
 		else stylists.push({ id: row.staffId, name: row.staffName, appointments: [row] });
 	}
 	return stylists;
+}
+
+/**
+ * A client's headline numbers across all locations: completed visits, what they've paid in
+ * total, their last completed visit and their next booking after `now`.
+ */
+export async function getClientSummary(companyId: string, clientId: string, now = new Date()) {
+	return withTenant(companyId, async (tx) => {
+		const [totals] = await tx
+			.select({
+				visits: count(),
+				spentMinor: sql<number>`coalesce(sum(${payment.amountMinor}), 0)`.mapWith(Number)
+			})
+			.from(appointment)
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.where(and(eq(appointment.clientId, clientId), eq(appointment.status, 'completed')));
+
+		const [last] = await tx
+			.select({ startsAt: appointment.startsAt, timeZone: location.timeZone })
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.where(and(eq(appointment.clientId, clientId), eq(appointment.status, 'completed')))
+			.orderBy(desc(appointment.startsAt))
+			.limit(1);
+
+		const [next] = await tx
+			.select({
+				id: appointment.id,
+				startsAt: appointment.startsAt,
+				timeZone: location.timeZone,
+				staffName: staff.name
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.where(
+				and(
+					eq(appointment.clientId, clientId),
+					eq(appointment.status, 'booked'),
+					gt(appointment.startsAt, now)
+				)
+			)
+			.orderBy(asc(appointment.startsAt))
+			.limit(1);
+
+		return {
+			visits: totals?.visits ?? 0,
+			spentMinor: totals?.spentMinor ?? 0,
+			last: last ?? null,
+			next: next ?? null
+		};
+	});
 }

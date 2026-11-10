@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { listClientAppointments } from '#lib/server/appointments.ts';
+import { getClientSummary, listClientAppointments } from '#lib/server/appointments.ts';
 import {
 	addFormulaNote,
 	deleteFormulaNote,
@@ -12,7 +12,7 @@ import { deleteClientData } from '#lib/server/client-privacy.ts';
 import { requireOwner, requireTenant } from '#lib/server/guards.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { listStaff } from '#lib/server/staff.ts';
-import { formatInstant } from '#lib/server/time.ts';
+import { formatInstant, toLocal } from '#lib/server/time.ts';
 import { fieldErrors, formValues, formulaNoteSchema, uuidSchema } from '#lib/server/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,10 +31,11 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
 	if (!client) error(404);
 
 	const { company } = await parent();
-	const [notes, staff, appointments] = await Promise.all([
+	const [notes, staff, appointments, summary] = await Promise.all([
 		listFormulaNotes(companyId, id),
 		listStaff(companyId),
-		listClientAppointments(companyId, id)
+		listClientAppointments(companyId, id),
+		getClientSummary(companyId, id)
 	]);
 
 	// ?edit=<note id> opens that note as a form, which also works without JavaScript.
@@ -43,6 +44,21 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
 	return {
 		client,
 		notes,
+		summary: {
+			visits: summary.visits,
+			spentMinor: summary.spentMinor,
+			// The local date at the visit's location; the page formats it.
+			lastVisitDate: summary.last
+				? toLocal(summary.last.startsAt, summary.last.timeZone).date
+				: null,
+			next: summary.next
+				? {
+						id: summary.next.id,
+						when: formatInstant(summary.next.startsAt, company.locale, summary.next.timeZone),
+						staffName: summary.next.staffName
+					}
+				: null
+		},
 		editingNoteId: notes.some((note) => note.id === editing) ? editing : null,
 		appointments: appointments.map((appointment) => ({
 			id: appointment.id,

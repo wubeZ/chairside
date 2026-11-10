@@ -30,6 +30,7 @@ import {
 	completeAppointment,
 	createAppointment,
 	getAppointment,
+	getClientSummary,
 	getDaySheet,
 	listClientAppointments,
 	removePayment,
@@ -662,5 +663,43 @@ describe('getDaySheet', () => {
 		expect(
 			await getDaySheet(other.companyId, setup.locationId, dayBounds(MONDAY, 'Asia/Tokyo'))
 		).toEqual([]);
+	});
+});
+
+describe('getClientSummary', () => {
+	it('counts completed visits and payments, and finds the last and next visits', async () => {
+		const setup = await createSetup();
+		// Monday 2030-01-07 in Tokyo; 10:00 there is 01:00 UTC.
+		const after = new Date('2030-01-07T06:00:00Z');
+		const first = await book(setup, { time: '10:00' });
+		const second = await book(setup, { time: '11:00' });
+		await completeAppointment(setup.companyId, first, PAID, after);
+		await completeAppointment(
+			setup.companyId,
+			second,
+			{ amountMinor: 2500, method: 'cash' },
+			after
+		);
+		const cancelled = await book(setup, { time: '13:00' });
+		await setAppointmentStatus(setup.companyId, cancelled, 'cancelled', after);
+		const upcoming = await book(setup, { date: '2030-01-09', time: '10:00' });
+		await book(setup, { date: '2030-01-10', time: '10:00' });
+
+		const summary = await getClientSummary(setup.companyId, setup.clientId, after);
+
+		expect(summary.visits).toBe(2);
+		expect(summary.spentMinor).toBe(6500);
+		expect(summary.last?.startsAt.toISOString()).toBe('2030-01-07T02:00:00.000Z');
+		expect(summary.next).toMatchObject({ id: upcoming, staffName: 'Sam' });
+	});
+
+	it('is empty for a new client, and for another company’s client', async () => {
+		const setup = await createSetup();
+		await book(setup);
+		const other = await createSetup();
+
+		const empty = { visits: 0, spentMinor: 0, last: null, next: null };
+		expect(await getClientSummary(other.companyId, other.clientId)).toEqual(empty);
+		expect(await getClientSummary(other.companyId, setup.clientId)).toEqual(empty);
 	});
 });

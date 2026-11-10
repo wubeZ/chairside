@@ -9,9 +9,11 @@
 		description?: string;
 		back?: { href: string; label: string };
 		actions?: Snippet;
+		/** Shown before the title, such as an avatar. */
+		leading?: Snippet;
 	};
 
-	let { title, eyebrow, description, back, actions }: Props = $props();
+	let { title, eyebrow, description, back, actions, leading }: Props = $props();
 </script>
 
 <header class="mb-6">
@@ -27,14 +29,17 @@
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/if}
 	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div class="min-w-0">
-			{#if eyebrow}
-				<p class="mb-1 text-sm font-medium text-accent-text">{eyebrow}</p>
-			{/if}
-			<h1 class="page-title">{title}</h1>
-			{#if description}
-				<p class="mt-1 text-sm text-fg-muted">{description}</p>
-			{/if}
+		<div class="flex min-w-0 items-center gap-4">
+			{#if leading}{@render leading()}{/if}
+			<div class="min-w-0">
+				{#if eyebrow}
+					<p class="mb-1 text-sm font-medium text-accent-text">{eyebrow}</p>
+				{/if}
+				<h1 class="page-title">{title}</h1>
+				{#if description}
+					<p class="mt-1 text-sm text-fg-muted">{description}</p>
+				{/if}
+			</div>
 		</div>
 		{#if actions}
 			<div class="flex flex-wrap items-center gap-2">{@render actions()}</div>

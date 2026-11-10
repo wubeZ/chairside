@@ -17,6 +17,7 @@
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import TextAreaField from '#lib/components/TextAreaField.svelte';
+	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
@@ -38,6 +39,7 @@
 	const name = $derived(`${client.firstName} ${client.lastName}`.trim());
 	const locale = $derived(data.company.locale);
 	const money = (minor: number) => formatMoney(minor, data.company.currency, locale);
+	const number = (value: number) => new Intl.NumberFormat(locale).format(value);
 	const stylistOptions = $derived([
 		{ value: '', label: m.note_stylist_none() },
 		...data.stylists.map((person) => ({ value: person.id, label: person.name }))
@@ -70,6 +72,9 @@
 </svelte:head>
 
 <PageHeader title={name} back={{ href: resolve('/(app)/clients'), label: m.client_back() }}>
+	{#snippet leading()}
+		<Avatar {name} size="lg" />
+	{/snippet}
 	{#snippet actions()}
 		<a class="btn btn-secondary" href={resolve('/(app)/clients/[id]/edit', { id: client.id })}>
 			<Pencil class="size-4" aria-hidden="true" />
@@ -84,6 +89,40 @@
 		{/if}
 	{/snippet}
 </PageHeader>
+
+<dl class="card mb-6 grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x">
+	<div class="p-4 sm:px-5">
+		<dt class="text-sm text-fg-muted">{m.client_summary_visits()}</dt>
+		<dd class="mt-1 text-xl font-semibold tabular-nums">{number(data.summary.visits)}</dd>
+	</div>
+	<div class="p-4 sm:px-5">
+		<dt class="text-sm text-fg-muted">{m.client_summary_spent()}</dt>
+		<dd class="mt-1 text-xl font-semibold tabular-nums">{money(data.summary.spentMinor)}</dd>
+	</div>
+	<div class="p-4 sm:px-5">
+		<dt class="text-sm text-fg-muted">{m.client_summary_last()}</dt>
+		<dd class="mt-1 font-semibold">
+			{data.summary.lastVisitDate
+				? formatDate(data.summary.lastVisitDate, locale)
+				: m.client_summary_none()}
+		</dd>
+	</div>
+	<div class="p-4 sm:px-5">
+		<dt class="text-sm text-fg-muted">{m.client_summary_next()}</dt>
+		<dd class="mt-1 font-semibold">
+			{#if data.summary.next}
+				<a class="link" href={resolve('/(app)/calendar/[id]', { id: data.summary.next.id })}>
+					{data.summary.next.when}
+				</a>
+				<span class="block text-sm font-normal text-fg-muted">
+					{m.client_summary_with({ name: data.summary.next.staffName })}
+				</span>
+			{:else}
+				{m.client_summary_none_booked()}
+			{/if}
+		</dd>
+	</div>
+</dl>
 
 <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 	<div class="space-y-6">
@@ -117,14 +156,14 @@
 						<p class="flex items-center gap-2.5">
 							<Mail class="size-4 text-fg-subtle" aria-hidden="true" />
 							<span class="sr-only">{m.client_email()}:</span>
-							<span class="truncate">{client.email}</span>
+							<a class="link truncate" href="mailto:{client.email}">{client.email}</a>
 						</p>
 					{/if}
 					{#if client.phone}
 						<p class="flex items-center gap-2.5">
 							<Phone class="size-4 text-fg-subtle" aria-hidden="true" />
 							<span class="sr-only">{m.client_phone()}:</span>
-							{client.phone}
+							<a class="link" href="tel:{client.phone.replace(/[^\d+]/g, '')}">{client.phone}</a>
 						</p>
 					{/if}
 				{:else}

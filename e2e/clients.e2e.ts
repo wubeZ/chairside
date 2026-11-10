@@ -21,6 +21,9 @@ test('a client is created, edited, and allergies stand out', async ({ page }) =>
 
 	await addClient(page, 'Jane', 'Doe', '555 0100');
 	await expect(page.getByRole('heading', { name: 'Jane Doe' })).toBeVisible();
+	await expect(page.getByRole('definition').filter({ hasText: 'Nothing booked' })).toBeVisible();
+	await expect(page.getByRole('definition').filter({ hasText: 'None yet' })).toBeVisible();
+	await expect(page.getByRole('link', { name: '555 0100' })).toHaveAttribute('href', 'tel:5550100');
 	await expect(page.getByRole('region', { name: 'Allergies and sensitivities' })).toHaveCount(0);
 
 	await page.getByRole('link', { name: 'Edit details' }).click();
