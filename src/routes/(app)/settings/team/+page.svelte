@@ -6,6 +6,7 @@
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { showToast } from '#lib/toast.svelte.ts';
+	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -75,8 +76,14 @@
 											<form
 												method="POST"
 												action="?/remove"
-												use:enhance={({ cancel }) => {
-													if (!confirm(m.team_remove_confirm({ name: member.name }))) cancel();
+												use:enhance={async ({ cancel }) => {
+													const confirmed = await ask({
+														title: m.team_remove_confirm({ name: member.name }),
+														message: m.team_remove_confirm_detail(),
+														confirmLabel: m.team_remove(),
+														danger: true
+													});
+													if (!confirmed) cancel();
 												}}
 											>
 												<input type="hidden" name="id" value={member.id} />

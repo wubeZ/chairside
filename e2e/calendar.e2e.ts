@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signOut } from './helpers';
+import { acceptConfirmations, createOwner, signOut } from './helpers';
 
 const MONDAY = '2030-01-07';
 const PAST_MONDAY = '2026-01-12';
@@ -105,7 +105,7 @@ test('clicking an empty slot starts a booking for that stylist and time', async 
 });
 
 test('a stylist can’t be double-booked, and cancelling frees the slot', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createSalon(page);
 	await book(page);
 
@@ -243,7 +243,7 @@ test('an appointment is rescheduled, keeping the price it was booked at', async 
 });
 
 test('completing records a payment, which must be removed before reopening', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createSalon(page);
 
 	// Past dates can be entered, for example from a paper diary.
@@ -292,7 +292,7 @@ test('an appointment in the future can’t be completed', async ({ page }) => {
 });
 
 test('a location or stylist with upcoming appointments can’t be deactivated', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createSalon(page);
 
 	await page.goto('/settings/locations/new');

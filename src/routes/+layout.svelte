@@ -3,6 +3,7 @@
 	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Toaster from '#lib/components/ui/Toaster.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -16,6 +17,7 @@
 {@render children()}
 
 <Toaster />
+<ConfirmDialog />
 
 <div style="display:none">
 	{#each locales as locale (locale)}

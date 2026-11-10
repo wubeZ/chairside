@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signOut } from './helpers';
+import { acceptConfirmations, createOwner, signOut } from './helpers';
 
 async function addClient(page: Page, firstName: string, lastName = '', phone = '') {
 	await page.goto('/clients/new');
@@ -75,7 +75,7 @@ test('clients can be searched, and search survives in the URL', async ({ page })
 });
 
 test('archived clients leave the list but keep their record', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Archive Salon');
 	await addClient(page, 'Old', 'Client');
 	const url = page.url();
@@ -98,7 +98,7 @@ test('archived clients leave the list but keep their record', async ({ page }) =
 });
 
 test('formula notes are kept per visit, newest first', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Formula Salon');
 
 	await page.goto('/staff/new');
@@ -337,4 +337,32 @@ test('adding a client who may already exist asks first', async ({ page }) => {
 
 	await page.goto('/clients');
 	await expect(page.getByText('2 clients')).toBeVisible();
+});
+
+test('archiving asks first in the app’s own dialog, and backing out changes nothing', async ({
+	page
+}) => {
+	await createOwner(page, 'Dialog Salon');
+	await addClient(page, 'Jane', 'Doe');
+	await page.waitForLoadState('networkidle');
+
+	const dialog = page.getByRole('dialog', { name: 'Archive Jane Doe?' });
+	const archive = page.getByRole('button', { name: 'Archive client' });
+
+	// Focus starts on the safe choice.
+	await archive.click();
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('their history is kept');
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+
+	await archive.click();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(page.getByText('This client is archived.')).toHaveCount(0);
+
+	await archive.click();
+	await dialog.getByRole('button', { name: 'Archive client' }).click();
+	await expect(page.getByText('This client is archived.')).toBeVisible();
 });

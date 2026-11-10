@@ -5,6 +5,7 @@
 	import { minorToInput } from '#lib/money.ts';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
+	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -45,10 +46,14 @@
 	method="POST"
 	action="?/setActive"
 	class="mt-6"
-	use:enhance={({ cancel }) => {
-		if (service.isActive && !confirm(m.services_deactivate_confirm({ name: service.name }))) {
-			cancel();
-		}
+	use:enhance={async ({ cancel }) => {
+		if (!service.isActive) return;
+		const confirmed = await ask({
+			title: m.services_deactivate_confirm({ name: service.name }),
+			message: m.services_deactivate_confirm_detail(),
+			confirmLabel: m.services_deactivate()
+		});
+		if (!confirmed) cancel();
 	}}
 >
 	<input type="hidden" name="isActive" value={service.isActive ? 'false' : 'true'} />

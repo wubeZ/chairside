@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signOut } from './helpers';
+import { acceptConfirmations, createOwner, signOut } from './helpers';
 
 async function addStaff(page: Page, name: string, title = 'Stylist') {
 	await page.goto('/staff/new');
@@ -72,7 +72,7 @@ test('the services someone performs are saved', async ({ page }) => {
 });
 
 test('someone can work at several locations with different hours', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Chain Staff', 'Downtown');
 	await addLocation(page, 'Uptown');
 	await addStaff(page, 'Jo Park');
@@ -136,7 +136,7 @@ test('time off is validated, listed and removed', async ({ page }) => {
 });
 
 test('a staff member can be deactivated and reactivated', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Leaving Salon');
 	await addStaff(page, 'Morgan Lee');
 

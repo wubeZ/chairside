@@ -11,6 +11,7 @@
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { formatDateRange } from '#lib/dates.ts';
 	import { keepValues } from '#lib/forms.ts';
+	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -150,12 +151,17 @@
 							method="POST"
 							action="?/removeLocation"
 							class="mt-2"
-							use:enhance={({ cancel }) => {
-								const text = m.staff_hours_remove_confirm({
-									name: person.name,
-									location: location.name
+							use:enhance={async ({ cancel }) => {
+								const confirmed = await ask({
+									title: m.staff_hours_remove_confirm({
+										name: person.name,
+										location: location.name
+									}),
+									message: m.staff_hours_remove_confirm_detail(),
+									confirmLabel: m.staff_hours_remove({ location: location.name }),
+									danger: true
 								});
-								if (!confirm(text)) cancel();
+								if (!confirmed) cancel();
 							}}
 						>
 							<input type="hidden" name="locationId" value={location.id} />
@@ -265,10 +271,14 @@
 	<form
 		method="POST"
 		action="?/setActive"
-		use:enhance={({ cancel }) => {
-			if (person.isActive && !confirm(m.staff_deactivate_confirm({ name: person.name }))) {
-				cancel();
-			}
+		use:enhance={async ({ cancel }) => {
+			if (!person.isActive) return;
+			const confirmed = await ask({
+				title: m.staff_deactivate_confirm({ name: person.name }),
+				message: m.staff_deactivate_confirm_detail(),
+				confirmLabel: m.staff_deactivate()
+			});
+			if (!confirmed) cancel();
 		}}
 	>
 		<input type="hidden" name="isActive" value={person.isActive ? 'false' : 'true'} />

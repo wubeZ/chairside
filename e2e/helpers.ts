@@ -62,3 +62,11 @@ export async function emailedLink(email: string): Promise<string> {
 
 	return link.value;
 }
+
+/** For tests about something else: confirms every "Are you sure?" dialog as it appears. */
+export async function acceptConfirmations(page: Page) {
+	await page.addLocatorHandler(page.getByRole('dialog'), async (dialog) => {
+		await dialog.locator('button[value="confirm"]').click();
+		await expect(dialog).toBeHidden();
+	});
+}

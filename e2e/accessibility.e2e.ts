@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, emailedLink, signOut, uniqueEmail } from './helpers';
+import { acceptConfirmations, createOwner, emailedLink, signOut, uniqueEmail } from './helpers';
 
 // WCAG 2.2 AA, plus axe's check that all content sits inside a page landmark.
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -45,7 +45,7 @@ test('signed-out pages meet WCAG AA', async ({ page }) => {
 
 test('every page in the app meets WCAG AA, with real data and error states', async ({ page }) => {
 	test.setTimeout(180_000);
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 
 	await page.goto('/signup');
 	await page.waitForLoadState('networkidle');
@@ -316,6 +316,14 @@ test.describe('in dark mode', () => {
 		await page.getByRole('button', { name: 'Create client' }).click();
 		await expect(page.getByRole('button', { name: 'Add anyway' })).toBeVisible();
 		await expectNoViolations(page, 'dark duplicate warning');
+
+		// The confirm dialog, open over a client page.
+		await page.getByRole('button', { name: 'Add anyway' }).click();
+		await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('button', { name: 'Archive client' }).click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expectNoViolations(page, 'dark confirm dialog');
 	});
 });
 

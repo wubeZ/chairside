@@ -1,5 +1,12 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { createOwner, emailedLink, PASSWORD, signOut, uniqueEmail } from './helpers';
+import {
+	acceptConfirmations,
+	createOwner,
+	emailedLink,
+	PASSWORD,
+	signOut,
+	uniqueEmail
+} from './helpers';
 
 async function addClient(page: Page, allergies = 'Peroxide') {
 	await page.goto('/clients/new');
@@ -158,7 +165,7 @@ test('a client with upcoming appointments can’t be deleted', async ({ page }) 
 test('payment changes show who made them, on the appointment and the activity page', async ({
 	page
 }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Audit Salon');
 	await addClient(page);
 	const appointmentUrl = await addPaidVisit(page);

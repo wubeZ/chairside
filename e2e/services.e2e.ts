@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signOut } from './helpers';
+import { acceptConfirmations, createOwner, signOut } from './helpers';
 
 async function addService(
 	page: Page,
@@ -61,7 +61,7 @@ test('invalid prices and durations are rejected by the server', async ({ page })
 });
 
 test('a service can be deactivated and reactivated', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Active Menu');
 	await addService(page, 'Perm', 'Treatments', '80');
 

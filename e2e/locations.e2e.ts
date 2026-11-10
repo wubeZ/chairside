@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signOut } from './helpers';
+import { acceptConfirmations, createOwner, signOut } from './helpers';
 
 async function addLocation(page: Page, name: string, timeZone = 'Europe/Paris') {
 	await page.goto('/settings/locations/new');
@@ -60,7 +60,7 @@ test('opening hours are validated and saved', async ({ page }) => {
 });
 
 test('the only active location cannot be deactivated, others can', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Deactivate Salon', 'Downtown');
 
 	await page.goto('/settings/locations');

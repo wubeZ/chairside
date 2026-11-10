@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signIn, signOut } from './helpers';
+import { acceptConfirmations, createOwner, signIn, signOut } from './helpers';
 
 async function addService(page: Page, name: string, price: string) {
 	await page.goto('/services/new');
@@ -132,7 +132,7 @@ test('reports show revenue, stylists, services and clients for a period', async 
 });
 
 test('removing a payment takes it out of revenue', async ({ page }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Remove Salon');
 	await addService(page, 'Dry cut', '40');
 	await addStylist(page, 'Sam Rivera', 'Downtown');

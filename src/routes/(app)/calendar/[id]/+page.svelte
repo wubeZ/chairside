@@ -10,6 +10,7 @@
 	import { stylistClass } from '#lib/stylist-colors.ts';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import { formatMoney, minorToInput } from '#lib/money.ts';
+	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -128,8 +129,14 @@
 						method="POST"
 						action="?/removePayment"
 						class="mt-3"
-						use:enhance={({ cancel }) => {
-							if (!confirm(m.payment_remove_confirm())) cancel();
+						use:enhance={async ({ cancel }) => {
+							const confirmed = await ask({
+								title: m.payment_remove_confirm(),
+								message: m.payment_remove_confirm_detail(),
+								confirmLabel: m.payment_remove(),
+								danger: true
+							});
+							if (!confirmed) cancel();
 						}}
 					>
 						<button type="submit" class="btn btn-secondary btn-sm">{m.payment_remove()}</button>
@@ -187,8 +194,18 @@
 						name="status"
 						value="cancelled"
 						class="btn btn-secondary text-danger hover:text-danger"
-						onclick={(event) => {
-							if (!confirm(m.appointment_cancel_confirm())) event.preventDefault();
+						onclick={async (event) => {
+							// Ask first, then submit with this button so its status value is sent.
+							const button = event.currentTarget;
+							event.preventDefault();
+							const confirmed = await ask({
+								title: m.appointment_cancel_confirm(),
+								message: m.appointment_cancel_confirm_detail(),
+								confirmLabel: m.appointment_cancel(),
+								dismissLabel: m.appointment_keep(),
+								danger: true
+							});
+							if (confirmed) button.form?.requestSubmit(button);
 						}}
 					>
 						<CalendarX class="size-4" aria-hidden="true" />

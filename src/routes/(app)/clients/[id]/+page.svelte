@@ -22,6 +22,7 @@
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { formatDate } from '#lib/dates.ts';
 	import { formatMoney } from '#lib/money.ts';
+	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -317,8 +318,14 @@
 											<form
 												method="POST"
 												action="?/deleteNote"
-												use:enhance={({ cancel }) => {
-													if (!confirm(m.note_delete_confirm({ date }))) cancel();
+												use:enhance={async ({ cancel }) => {
+													const confirmed = await ask({
+														title: m.note_delete_confirm({ date }),
+														message: m.note_delete_confirm_detail(),
+														confirmLabel: m.note_delete(),
+														danger: true
+													});
+													if (!confirmed) cancel();
 												}}
 											>
 												<input type="hidden" name="id" value={note.id} />
@@ -401,8 +408,14 @@
 		<form
 			method="POST"
 			action="?/setArchived"
-			use:enhance={({ cancel }) => {
-				if (!client.archivedAt && !confirm(m.client_archive_confirm({ name }))) cancel();
+			use:enhance={async ({ cancel }) => {
+				if (client.archivedAt) return;
+				const confirmed = await ask({
+					title: m.client_archive_confirm({ name }),
+					message: m.client_archive_confirm_detail(),
+					confirmLabel: m.client_archive()
+				});
+				if (!confirmed) cancel();
 			}}
 		>
 			<input type="hidden" name="archived" value={client.archivedAt ? 'false' : 'true'} />

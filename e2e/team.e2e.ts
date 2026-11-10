@@ -1,5 +1,13 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { createOwner, emailedLink, PASSWORD, signOut, signUp, uniqueEmail } from './helpers';
+import {
+	acceptConfirmations,
+	createOwner,
+	emailedLink,
+	PASSWORD,
+	signOut,
+	signUp,
+	uniqueEmail
+} from './helpers';
 
 async function invite(page: Page, email: string) {
 	await page.goto('/settings/team');
@@ -27,7 +35,7 @@ test('an invited admin joins, gets access, and is removed by the owner', async (
 	page,
 	browser
 }) => {
-	page.on('dialog', (dialog) => dialog.accept());
+	await acceptConfirmations(page);
 	await createOwner(page, 'Team Salon');
 
 	const email = uniqueEmail('admin');
