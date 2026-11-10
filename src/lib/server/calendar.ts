@@ -170,7 +170,12 @@ export function buildWeekView(dates: string[], input: CalendarInput) {
 							appointment.staffId === person.id &&
 							toLocal(appointment.startsAt, input.zone).date === date
 					)
-					.map((appointment) => card(appointment, input))
+					.map((appointment) => ({
+						...card(appointment, input),
+						// Local minutes since midnight, so today's column can show what's past.
+						startMinute: toLocal(appointment.startsAt, input.zone).minutes,
+						endMinute: toLocal(appointment.endsAt, input.zone).minutes
+					}))
 			}))
 		}))
 	};

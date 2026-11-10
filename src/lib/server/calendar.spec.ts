@@ -192,6 +192,15 @@ describe('buildWeekView', () => {
 		expect(days?.[2]?.appointments).toHaveLength(1);
 	});
 
+	it('gives each card its local start and end in minutes', () => {
+		const view = buildWeekView(dates, input({ appointments: [appt('sam', '10:00', 60)] }));
+
+		expect(view.rows[0]?.days[0]?.appointments[0]).toMatchObject({
+			startMinute: 600,
+			endMinute: 660
+		});
+	});
+
 	it('uses the location’s date, not UTC', () => {
 		// 01:00 on Tuesday in Tokyo is still Monday in UTC.
 		const view = buildWeekView(

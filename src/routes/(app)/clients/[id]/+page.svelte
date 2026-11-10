@@ -171,7 +171,7 @@
 				{/if}
 				{#if client.preferences}
 					<div class="border-t border-border pt-3">
-						<h3 class="text-xs font-medium tracking-wide text-fg-muted uppercase">
+						<h3 class="text-xs font-medium text-fg-muted">
 							{m.client_preferences()}
 						</h3>
 						<p class="mt-1 whitespace-pre-wrap">{client.preferences}</p>
@@ -380,13 +380,13 @@
 										</div>
 									</div>
 									{#if note.formula}
-										<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
+										<p class="mt-2 text-xs font-medium text-fg-muted">
 											{m.note_formula()}
 										</p>
 										<p class="mt-0.5 font-mono text-sm whitespace-pre-wrap">{note.formula}</p>
 									{/if}
 									{#if note.notes}
-										<p class="mt-2 text-xs font-medium tracking-wide text-fg-muted uppercase">
+										<p class="mt-2 text-xs font-medium text-fg-muted">
 											{m.note_notes()}
 										</p>
 										<p class="mt-0.5 text-sm whitespace-pre-wrap">{note.notes}</p>

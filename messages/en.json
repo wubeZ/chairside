@@ -319,6 +319,7 @@
 	"error_client": "Choose a client.",
 	"calendar_title": "Calendar",
 	"calendar_new": "New appointment",
+	"calendar_now": "Now",
 	"calendar_day_sheet": "Day sheet",
 	"day_sheet_title": "Day sheet",
 	"day_sheet_back": "Calendar",

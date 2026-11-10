@@ -11,6 +11,8 @@
 	import { resolve } from '$app/paths';
 	import ChooseLocation from '#lib/components/ChooseLocation.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import NowMarker from '#lib/components/ui/NowMarker.svelte';
+	import { nowIndexIn } from '#lib/now-marker.ts';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { stylistClass } from '#lib/stylist-colors.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -359,6 +361,8 @@
 									</span>
 								</th>
 								{#each row.days as cell (cell.date)}
+									{@const isToday = cell.date === calendar.today && nowMinute !== null}
+									{@const nowIndex = isToday ? nowIndexIn(cell.appointments, nowMinute ?? 0) : -1}
 									<td
 										class={[
 											'h-20 border-b border-l border-border p-1.5 align-top',
@@ -373,13 +377,18 @@
 											</p>
 										{/if}
 										<ul class="space-y-1">
-											{#each cell.appointments as card (card.id)}
+											{#each cell.appointments as card, index (card.id)}
+												{#if index === nowIndex}
+													<li aria-hidden="true" data-now-marker><NowMarker /></li>
+												{/if}
 												<li>
 													<a
 														href={resolve('/(app)/calendar/[id]', { id: card.id })}
 														class={[
 															'stylist-card block rounded-md border border-l-[3px] px-2 py-1 leading-snug shadow-xs hover:shadow-sm',
-															card.status === 'completed' && 'bg-muted text-fg-muted'
+															card.status === 'completed' && 'bg-muted text-fg-muted',
+															// Already over: drop the tint. Fading the text would cost contrast.
+															isToday && index < nowIndex && 'bg-surface shadow-none'
 														]}
 													>
 														<span class="font-semibold text-fg tabular-nums">{card.timeLabel}</span>
@@ -387,6 +396,9 @@
 													</a>
 												</li>
 											{/each}
+											{#if nowIndex === cell.appointments.length && nowIndex > 0}
+												<li aria-hidden="true" data-now-marker><NowMarker /></li>
+											{/if}
 										</ul>
 									</td>
 								{/each}
