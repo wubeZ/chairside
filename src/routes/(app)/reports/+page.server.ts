@@ -1,7 +1,7 @@
 import { isValidDate } from '#lib/dates.ts';
 import { listLocations } from '#lib/server/company.ts';
 import { requireTenant } from '#lib/server/guards.ts';
-import { getReport, revenueSeries } from '#lib/server/reports.ts';
+import { getReport, revenueSeries, withStylistRatios } from '#lib/server/reports.ts';
 import { addDays, formatShortDay, todayIn } from '#lib/server/time.ts';
 import type { PageServerLoad } from './$types';
 
@@ -44,7 +44,10 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		to,
 		presets,
 		scopeName: activeLocationId === 'all' ? null : (active?.name ?? null),
-		report,
+		report: {
+			...report,
+			byStylist: withStylistRatios(report.byStylist, report.totals.revenueMinor)
+		},
 		revenuePoints: series.points.map((point) => ({
 			...point,
 			label:

@@ -14,7 +14,7 @@ import { company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { createService, listServices, updateService } from '#lib/server/services.ts';
 import { addStaffToLocation, createStaff } from '#lib/server/staff.ts';
-import { getDashboard, getReport, revenueSeries } from './reports';
+import { getDashboard, getReport, revenueSeries, withStylistRatios } from './reports';
 
 const userIds: string[] = [];
 const companyIds: string[] = [];
@@ -403,5 +403,24 @@ describe('revenueSeries', () => {
 		expect(granularity).toBe('month');
 		expect(points).toHaveLength(12);
 		expect(points.reduce((sum, point) => sum + point.amountMinor, 0)).toBe(7);
+	});
+});
+
+describe('withStylistRatios', () => {
+	it('adds the average per visit and the share of revenue', () => {
+		const rows = withStylistRatios(
+			[
+				{ name: 'Sam', completed: 3, revenueMinor: 10000 },
+				{ name: 'Alex', completed: 0, revenueMinor: 0 }
+			],
+			10000
+		);
+
+		expect(rows[0]).toMatchObject({ averageMinor: 3333, share: 1 });
+		expect(rows[1]).toMatchObject({ averageMinor: 0, share: 0 });
+	});
+
+	it('gives no share when there was no revenue at all', () => {
+		expect(withStylistRatios([{ completed: 2, revenueMinor: 0 }], 0)[0]?.share).toBe(0);
 	});
 });

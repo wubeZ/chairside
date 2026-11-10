@@ -23,6 +23,11 @@
 
 	const totals = $derived(data.report.totals);
 	const money = (minor: number) => formatMoney(minor, data.company.currency, data.company.locale);
+	const percent = (value: number) =>
+		new Intl.NumberFormat(data.company.locale, {
+			style: 'percent',
+			maximumFractionDigits: 0
+		}).format(value);
 	const number = (value: number) => new Intl.NumberFormat(data.company.locale).format(value);
 
 	const base = resolve('/(app)/reports');
@@ -152,7 +157,9 @@
 						<tr>
 							<th scope="col">{m.reports_stylist()}</th>
 							<th scope="col" class="num">{m.reports_completed()}</th>
+							<th scope="col" class="num">{m.reports_average()}</th>
 							<th scope="col" class="num">{m.reports_revenue()}</th>
+							<th scope="col" class="num">{m.reports_share()}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -160,7 +167,23 @@
 							<tr>
 								<td>{row.name}</td>
 								<td class="num">{number(row.completed)}</td>
+								<td class="num">{money(row.averageMinor)}</td>
 								<td class="num">{money(row.revenueMinor)}</td>
+								<td class="num">
+									<span class="inline-flex items-center justify-end gap-2">
+										<!-- Decorative: the percentage beside it is the value. -->
+										<span
+											class="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block"
+											aria-hidden="true"
+										>
+											<span
+												class="block h-full rounded-full bg-chart-1"
+												style:width={`${row.share * 100}%`}
+											></span>
+										</span>
+										{percent(row.share)}
+									</span>
+								</td>
 							</tr>
 						{/each}
 					</tbody>

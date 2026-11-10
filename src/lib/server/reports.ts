@@ -305,3 +305,18 @@ export async function listCompletedVisits(companyId: string, filter: ReportFilte
 		});
 	});
 }
+
+/**
+ * Adds each stylist's average per completed visit and share of the period's revenue. Both are
+ * rounded only for display: the average to a whole minor unit, the share as a fraction.
+ */
+export function withStylistRatios<T extends { completed: number; revenueMinor: number }>(
+	rows: T[],
+	totalRevenueMinor: number
+) {
+	return rows.map((row) => ({
+		...row,
+		averageMinor: row.completed > 0 ? Math.round(row.revenueMinor / row.completed) : 0,
+		share: totalRevenueMinor > 0 ? row.revenueMinor / totalRevenueMinor : 0
+	}));
+}

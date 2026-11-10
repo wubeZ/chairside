@@ -115,6 +115,9 @@ test('reports show revenue, stylists, services and clients for a period', async 
 	await expect(stylists.getByRole('row').nth(1)).toContainText('Alex Kim');
 	await expect(stylists.getByRole('row').nth(1)).toContainText('$40.00');
 	await expect(stylists.getByRole('row').nth(2)).toContainText('$35.50');
+	// Each stylist's share of the period's $75.50.
+	await expect(stylists.getByRole('row').nth(1)).toContainText('53%');
+	await expect(stylists.getByRole('row').nth(2)).toContainText('47%');
 
 	const services = page.getByRole('region', { name: 'Top services' });
 	await expect(services.getByRole('row', { name: /Dry cut/ })).toContainText('$80.00');
