@@ -410,3 +410,23 @@ test('quick search finds clients and pages from the keyboard', async ({ page }) 
 	await page.keyboard.press('Escape');
 	await expect(search).toBeHidden();
 });
+
+test('clients due back can be invited, and the list starts empty', async ({ page }) => {
+	await createOwner(page, 'Due Back Salon');
+	await page.goto('/clients');
+	await page.getByRole('link', { name: 'Due back' }).click();
+	await expect(page).toHaveURL('/clients/due-back');
+	await expect(page.getByRole('heading', { name: 'Clients due back' })).toBeVisible();
+	await expect(
+		page.getByText('Everyone has visited recently or has something booked.')
+	).toBeVisible();
+
+	await page.getByLabel('Last visit more than').selectOption('26');
+	await page.getByRole('button', { name: 'Show' }).click();
+	await expect(page).toHaveURL('/clients/due-back?weeks=26');
+	await expect(page.getByLabel('Last visit more than')).toHaveValue('26');
+
+	// Anything else falls back to eight weeks.
+	await page.goto('/clients/due-back?weeks=3');
+	await expect(page.getByLabel('Last visit more than')).toHaveValue('8');
+});

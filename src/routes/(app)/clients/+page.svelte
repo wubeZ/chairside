@@ -6,6 +6,7 @@
 		Search,
 		Upload,
 		UserPlus,
+		UserRoundCheck,
 		Users
 	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
@@ -40,6 +41,10 @@
 
 <PageHeader title={m.clients_title()}>
 	{#snippet actions()}
+		<a class="btn btn-secondary" href={resolve('/(app)/clients/due-back')}>
+			<UserRoundCheck class="size-4" aria-hidden="true" />
+			{m.due_back_link()}
+		</a>
 		{#if data.role === 'owner'}
 			<!-- A file download, so the browser must load it rather than the client router. -->
 			<a

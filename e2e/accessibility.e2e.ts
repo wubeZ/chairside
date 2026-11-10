@@ -68,6 +68,7 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 		'/clients',
 		'/calendar',
 		'/calendar/day-sheet',
+		'/clients/due-back',
 		'/reports',
 		'/settings/activity',
 		'/account',
@@ -226,8 +227,10 @@ test('the app can be used from the keyboard', async ({ page }) => {
 
 	// Tab goes on to the page's own controls, not back through the navigation.
 	await page.keyboard.press('Tab');
-	// The page header's links come first, starting with the owner's export. The empty list
-	// repeats the import and add links further down.
+	// The page header's links come first: clients due back, then the owner's export. The empty
+	// list repeats the import and add links further down.
+	await expect(page.getByRole('link', { name: 'Due back' })).toBeFocused();
+	await page.keyboard.press('Tab');
 	await expect(page.getByRole('link', { name: 'Export CSV' })).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(page.getByRole('link', { name: 'Import from CSV' }).first()).toBeFocused();
