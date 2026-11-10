@@ -533,3 +533,52 @@ export async function listClientAppointments(companyId: string, clientId: string
 		return withLines(tx, rows);
 	});
 }
+
+/**
+ * A location's appointments for one local day, grouped by stylist in name order, for printing.
+ * Cancelled appointments are left out. Allergies are included because stylists need them at
+ * the chair.
+ */
+export async function getDaySheet(
+	companyId: string,
+	locationId: string,
+	range: { start: Date; end: Date }
+) {
+	const rows = await withTenant(companyId, async (tx) => {
+		const found = await tx
+			.select({
+				id: appointment.id,
+				startsAt: appointment.startsAt,
+				endsAt: appointment.endsAt,
+				status: appointment.status,
+				notes: appointment.notes,
+				staffId: staff.id,
+				staffName: staff.name,
+				clientFirstName: client.firstName,
+				clientLastName: client.lastName,
+				clientPhone: client.phone,
+				clientAllergies: client.allergies
+			})
+			.from(appointment)
+			.innerJoin(client, eq(client.id, appointment.clientId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.where(
+				and(
+					eq(appointment.locationId, locationId),
+					ne(appointment.status, 'cancelled'),
+					lt(appointment.startsAt, range.end),
+					gt(appointment.endsAt, range.start)
+				)
+			)
+			.orderBy(staff.name, staff.id, appointment.startsAt);
+		return withLines(tx, found);
+	});
+
+	const stylists: { id: string; name: string; appointments: typeof rows }[] = [];
+	for (const row of rows) {
+		const last = stylists.at(-1);
+		if (last?.id === row.staffId) last.appointments.push(row);
+		else stylists.push({ id: row.staffId, name: row.staffName, appointments: [row] });
+	}
+	return stylists;
+}

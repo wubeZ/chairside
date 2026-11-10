@@ -493,3 +493,28 @@ test('a line marks the current time on today’s calendar only', async ({ page }
 	await page.goto(`/calendar?date=${MONDAY}&view=day`);
 	await expect(page.locator('[data-now-line]')).toHaveCount(0);
 });
+
+test('the day sheet lists each stylist’s appointments and prints without the app around it', async ({
+	page
+}) => {
+	await createOwner(page, 'Sheet Salon');
+	await addService(page, 'Dry cut');
+	await addStylist(page, 'Sam Rivera', ['Downtown'], ['Dry cut']);
+	await addClient(page, 'Ana', 'Lopez', 'Peroxide');
+	await book(page, { client: 'Ana Lopez' });
+
+	await page.getByRole('link', { name: 'Day sheet' }).click();
+	await expect(page).toHaveURL(`/calendar/day-sheet?date=${MONDAY}`);
+	const stylist = page.getByRole('region', { name: 'Sam Rivera' });
+	await expect(stylist.getByRole('row', { name: /Ana Lopez/ })).toContainText('Dry cut');
+	await expect(stylist).toContainText('Allergies: Peroxide');
+
+	await page.emulateMedia({ media: 'print' });
+	await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
+	await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+	await expect(stylist).toBeVisible();
+
+	await page.emulateMedia({ media: 'screen' });
+	await page.goto('/calendar/day-sheet?date=2030-01-08');
+	await expect(page.getByText('No appointments on this day.')).toBeVisible();
+});

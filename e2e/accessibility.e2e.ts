@@ -67,6 +67,7 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 		'/staff',
 		'/clients',
 		'/calendar',
+		'/calendar/day-sheet',
 		'/reports',
 		'/settings/activity',
 		'/account',
@@ -170,6 +171,9 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await page.getByRole('button', { name: 'Complete and record payment' }).click();
 	await expect(page.getByRole('button', { name: 'Remove payment' })).toBeVisible();
 	await expectNoViolations(page, 'paid appointment');
+
+	await page.goto('/calendar/day-sheet?date=2026-02-02');
+	await expectNoViolations(page, 'day sheet');
 
 	await page.goto('/reports?from=2026-02-01&to=2026-02-28');
 	await page.getByText('View as table').click();
@@ -285,6 +289,7 @@ test.describe('in dark mode', () => {
 		for (const path of [
 			'/dashboard',
 			'/clients',
+			'/calendar/day-sheet',
 			'/services',
 			'/staff',
 			'/reports',

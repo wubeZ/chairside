@@ -114,7 +114,7 @@
 <div class="min-h-screen md:flex">
 	<!-- Top bar, only on small screens. -->
 	<div
-		class="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden"
+		class="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden print:hidden"
 	>
 		<Logo size="sm" />
 		<button
@@ -144,7 +144,7 @@
 		bind:this={sidebar}
 		id="sidebar"
 		class={[
-			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-surface md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-64 md:shrink-0',
+			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-surface md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-64 md:shrink-0 print:hidden!',
 			menuOpen ? 'flex shadow-xl' : 'hidden'
 		]}
 		aria-label={m.nav_sidebar()}
@@ -257,7 +257,7 @@
 		id="main-content"
 		tabindex="-1"
 		inert={menuOpen}
-		class="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-8 sm:py-8"
+		class="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-8 sm:py-8 print:p-0"
 	>
 		<div class="mx-auto max-w-6xl">
 			{@render children()}

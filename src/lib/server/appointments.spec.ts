@@ -12,6 +12,7 @@ import {
 import { db } from '#lib/server/db/index.ts';
 import { appointment, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { dayBounds } from '#lib/server/time.ts';
 import {
 	createService,
 	listServices,
@@ -29,6 +30,7 @@ import {
 	completeAppointment,
 	createAppointment,
 	getAppointment,
+	getDaySheet,
 	listClientAppointments,
 	removePayment,
 	setAppointmentStatus,
@@ -608,5 +610,57 @@ describe('listClientAppointments', () => {
 
 		expect(rows.map((row) => row.locationName)).toEqual(['Second', 'Main']);
 		expect(rows[0]).toMatchObject({ staffName: 'Sam', totalMinor: 4000, status: 'booked' });
+	});
+});
+
+describe('getDaySheet', () => {
+	it('groups the local day’s appointments by stylist, without cancellations', async () => {
+		const setup = await createSetup();
+		const profile = { title: '', email: '', phone: '' };
+		const alex = await createStaff(setup.companyId, { name: 'Alex', ...profile });
+		await addStaffToLocation(setup.companyId, alex, setup.locationId);
+		await setStaffServices(setup.companyId, alex, [setup.cut, setup.colour]);
+		const ana = await createClient(setup.companyId, {
+			firstName: 'Ana',
+			lastName: 'Lee',
+			email: '',
+			phone: '555 0100',
+			preferences: '',
+			allergies: 'Peroxide'
+		});
+
+		await book(setup, { time: '11:00' });
+		await book(setup, { time: '09:00', serviceIds: [setup.cut, setup.colour] });
+		await book(setup, { staffId: alex, client: { id: ana }, time: '10:00' });
+		const cancelled = await book(setup, { time: '15:00' });
+		await setAppointmentStatus(setup.companyId, cancelled, 'cancelled');
+		// The next day in Tokyo, so not on this sheet.
+		await book(setup, { date: '2030-01-08', time: '00:30', confirmed: true });
+
+		const sheet = await getDaySheet(
+			setup.companyId,
+			setup.locationId,
+			dayBounds(MONDAY, 'Asia/Tokyo')
+		);
+
+		expect(sheet.map((stylist) => stylist.name)).toEqual(['Alex', 'Sam']);
+		expect(sheet[0]!.appointments[0]).toMatchObject({
+			clientFirstName: 'Ana',
+			clientPhone: '555 0100',
+			clientAllergies: 'Peroxide'
+		});
+		expect(
+			sheet[1]!.appointments.map((row) => row.services.map((line) => line.name).join(' + '))
+		).toEqual(['Colour + Cut', 'Cut']);
+	});
+
+	it('shows nothing from another company', async () => {
+		const setup = await createSetup();
+		await book(setup);
+		const other = await createSetup();
+
+		expect(
+			await getDaySheet(other.companyId, setup.locationId, dayBounds(MONDAY, 'Asia/Tokyo'))
+		).toEqual([]);
 	});
 });

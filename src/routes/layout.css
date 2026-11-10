@@ -51,6 +51,14 @@
 	color-scheme: dark;
 }
 
+/* Paper is white, so printing always uses the light colours, whatever the screen shows. */
+@media print {
+	:root,
+	:root[data-theme='dark'] {
+		color-scheme: light;
+	}
+}
+
 @theme inline {
 	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 	--color-canvas: var(--canvas);

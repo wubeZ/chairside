@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Contact } from '@lucide/svelte';
+	import {
+		CalendarPlus,
+		ChevronLeft,
+		ChevronRight,
+		CircleCheck,
+		Contact,
+		Printer
+	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import ChooseLocation from '#lib/components/ChooseLocation.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -18,6 +25,7 @@
 
 	const base = resolve('/(app)/calendar');
 	const newBase = resolve('/(app)/calendar/new');
+	const sheetBase = resolve('/(app)/calendar/day-sheet');
 	const hrefFor = (date: string, view: string) => `${base}?date=${date}&view=${view}`;
 
 	const statusLabels: Record<string, () => string> = {
@@ -60,11 +68,18 @@
 			<h1 class="page-title">{calendar.locationName}</h1>
 			<p class="mt-1 text-sm text-fg-muted">{calendar.heading}</p>
 		</div>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve -->
-		<a class="btn btn-primary" href={`${newBase}?date=${calendar.date}`}>
-			<CalendarPlus class="size-4" aria-hidden="true" />
-			{m.calendar_new()}
-		</a>
+		<div class="flex flex-wrap gap-2">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
+			<a class="btn btn-secondary" href={`${sheetBase}?date=${calendar.date}`}>
+				<Printer class="size-4" aria-hidden="true" />
+				{m.calendar_day_sheet()}
+			</a>
+			<a class="btn btn-primary" href={`${newBase}?date=${calendar.date}`}>
+				<CalendarPlus class="size-4" aria-hidden="true" />
+				{m.calendar_new()}
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</div>
 	</header>
 
 	<div class="card mb-4 flex flex-wrap items-end gap-3 p-3">
