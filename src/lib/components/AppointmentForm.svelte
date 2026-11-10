@@ -153,9 +153,9 @@
 			<div
 				class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-canvas p-3 text-sm"
 			>
-				<p>
-					{m.appointment_client_selected({ name: selected.name })}
-					{#if selected.detail}<span class="text-fg-muted"> · {selected.detail}</span>{/if}
+				<p class="flex flex-wrap gap-x-3">
+					<span>{m.appointment_client_selected({ name: selected.name })}</span>
+					{#if selected.detail}<span class="text-fg-muted">{selected.detail}</span>{/if}
 				</p>
 				<button type="button" class="btn btn-secondary" onclick={() => (selected = null)}>
 					{m.appointment_client_change()}
@@ -230,8 +230,8 @@
 						/>
 						<span>
 							{service.name}
-							<span class="text-fg-muted">
-								· {durationFormat.format(service.durationMinutes)}, {price(service.priceMinor)}
+							<span class="ml-1.5 text-fg-muted">
+								{durationFormat.format(service.durationMinutes)}, {price(service.priceMinor)}
 							</span>
 						</span>
 					</label>

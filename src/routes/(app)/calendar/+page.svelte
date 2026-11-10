@@ -262,10 +262,9 @@
 												<CircleCheck class="size-3 shrink-0 text-success" aria-hidden="true" />
 											{/if}
 											<span class="truncate">
-												{card.clientName}
-												{#if short}<span class="font-normal text-fg-muted">
-														· {card.timeLabel}</span
-													>{/if}
+												{#if short}<span class="mr-1.5 font-normal text-fg-muted"
+														>{card.timeLabel}</span
+													>{/if}{card.clientName}
 											</span>
 										</span>
 										{#if !short}

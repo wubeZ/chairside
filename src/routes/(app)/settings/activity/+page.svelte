@@ -53,8 +53,10 @@
 							<td>
 								{describe(event)}
 								{#if event.action.startsWith('payment_')}
-									<span class="text-fg-subtle"> · </span>
-									<a class="link" href={resolve('/(app)/calendar/[id]', { id: event.targetId })}>
+									<a
+										class="link ml-2"
+										href={resolve('/(app)/calendar/[id]', { id: event.targetId })}
+									>
 										{m.activity_view_appointment()}
 									</a>
 								{/if}

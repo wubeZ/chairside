@@ -263,7 +263,10 @@
 									<td>
 										{appointment.serviceNames}
 										<span class="block text-xs text-fg-muted">
-											{appointment.staffName} · {appointment.locationName}
+											{m.staff_at_location({
+												staff: appointment.staffName,
+												location: appointment.locationName
+											})}
 										</span>
 									</td>
 									<td>{money(appointment.totalMinor)}</td>
@@ -341,8 +344,9 @@
 								{:else}
 									<div class="flex flex-wrap items-start justify-between gap-2">
 										<h4 class="text-sm font-medium">
-											{date}{#if note.staffName}<span class="font-normal text-fg-muted">
-													&nbsp;· {note.staffName}</span
+											{date}
+											{#if note.staffName}<span class="font-normal text-fg-muted">
+													{m.client_summary_with({ name: note.staffName })}</span
 												>{/if}
 										</h4>
 										<div class="flex gap-1">

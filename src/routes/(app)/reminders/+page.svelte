@@ -71,7 +71,12 @@
 							</a>
 						</p>
 						<p class="text-sm text-fg-muted">
-							{reminder.staffName}{#if data.showLocation}&nbsp;· {reminder.locationName}{/if}
+							{data.showLocation
+								? m.staff_at_location({
+										staff: reminder.staffName,
+										location: reminder.locationName
+									})
+								: reminder.staffName}
 						</p>
 						{#if reminder.phone}
 							<p class="mt-0.5 flex items-center gap-1.5 text-sm text-fg-muted">
