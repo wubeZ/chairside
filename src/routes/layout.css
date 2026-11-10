@@ -228,6 +228,16 @@
 			loading-grow 8s 150ms cubic-bezier(0.1, 0.6, 0.2, 1) both;
 	}
 
+	/*
+	 * An appointment card tinted with its stylist's colour, inside a .stylist-N element. Muted text
+	 * on the tint stays above 5.8:1 for every stylist colour in both themes.
+	 */
+	.stylist-card {
+		background-color: color-mix(in srgb, var(--stylist) 10%, var(--surface));
+		border-color: color-mix(in srgb, var(--stylist) 22%, var(--border));
+		border-left-color: var(--stylist);
+	}
+
 	.stylist-1 {
 		--stylist: var(--stylist-1);
 	}

@@ -249,7 +249,7 @@
 											services: card.serviceNames
 										}) + `, ${statusLabels[card.status]?.()}`}
 										class={[
-											'absolute inset-x-1 z-10 overflow-hidden rounded-md border border-l-[3px] border-border border-l-(--stylist) bg-surface px-2 py-1 text-xs leading-snug shadow-sm transition-shadow hover:shadow-md',
+											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-md border border-l-[3px] px-2 py-1 text-xs leading-snug shadow-sm transition-shadow hover:shadow-md',
 											card.status === 'completed' && 'bg-muted text-fg-muted'
 										]}
 										style:top={`calc(${px(card.startMinute - day.startMinute)} + 1px)`}
@@ -325,7 +325,7 @@
 						<tr>
 							<th
 								scope="col"
-								class="w-36 border-b border-border bg-muted/50 px-3 py-2.5 text-xs font-medium tracking-wide text-fg-muted uppercase"
+								class="w-36 border-b border-border bg-muted/50 px-3 py-2.5 text-xs font-medium text-fg-muted"
 							>
 								{m.appointment_stylist()}
 							</th>
@@ -378,7 +378,7 @@
 													<a
 														href={resolve('/(app)/calendar/[id]', { id: card.id })}
 														class={[
-															'block rounded-md border border-l-[3px] border-border border-l-(--stylist) bg-surface px-2 py-1 leading-snug shadow-xs hover:shadow-sm',
+															'stylist-card block rounded-md border border-l-[3px] px-2 py-1 leading-snug shadow-xs hover:shadow-sm',
 															card.status === 'completed' && 'bg-muted text-fg-muted'
 														]}
 													>
