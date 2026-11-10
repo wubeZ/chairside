@@ -369,6 +369,22 @@ test('the theme choice is remembered and rendered by the server', async ({ page 
 	await expect(page.locator('html')).toHaveAttribute('data-theme', '');
 });
 
+test('visitors can choose the theme on the home page, before signing in', async ({ page }) => {
+	await page.goto('/');
+	await page.waitForLoadState('networkidle');
+
+	await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
+
+	// The same choice carries on to sign-in.
+	await page.getByRole('link', { name: 'Sign in' }).first().click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Logo from '#lib/components/ui/Logo.svelte';
+	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { stylistClass } from '#lib/stylist-colors.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -78,10 +79,13 @@
 
 <header class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
 	<Logo />
-	<nav aria-label={m.landing_nav()} class="flex items-center gap-2">
-		<a class="btn btn-ghost" href={login}>{m.landing_sign_in()}</a>
-		<a class="btn btn-primary hidden sm:inline-flex" href={signup}>{m.landing_create()}</a>
-	</nav>
+	<div class="flex items-center gap-2 sm:gap-3">
+		<div class="w-28 shrink-0"><ThemeToggle /></div>
+		<nav aria-label={m.landing_nav()} class="flex items-center gap-2">
+			<a class="btn btn-ghost" href={login}>{m.landing_sign_in()}</a>
+			<a class="btn btn-primary hidden sm:inline-flex" href={signup}>{m.landing_create()}</a>
+		</nav>
+	</div>
 </header>
 
 <main id="main-content" tabindex="-1" class="focus:outline-none">
