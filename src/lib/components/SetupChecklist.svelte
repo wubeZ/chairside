@@ -37,7 +37,7 @@
 <section aria-labelledby="setup-heading" class="card overflow-hidden">
 	<div class="card-header">
 		<div>
-			<h2 id="setup-heading" class="section-title">{m.setup_title()}</h2>
+			<h2 id="setup-heading" class="section-title">{m.setup_checklist_title()}</h2>
 			<p class="mt-0.5 text-sm text-fg-muted">
 				{m.setup_progress({ done: doneCount, total: steps.length })}
 			</p>

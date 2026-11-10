@@ -149,3 +149,8 @@ test('a new salon gets a setup checklist that ticks off as it goes', async ({ pa
 		'Not done yet'
 	);
 });
+
+test('the company setup page keeps its own heading', async ({ page }) => {
+	await signUp(page, uniqueEmail('heading'));
+	await expect(page.getByRole('heading', { level: 1, name: 'Set up your company' })).toBeVisible();
+});
