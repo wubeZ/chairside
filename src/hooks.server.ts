@@ -56,6 +56,9 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 
 	if (route === '/health' || route.startsWith('/invite/')) return resolve(event);
 
+	// The home page is public. Signed-in users are sent on to their dashboard by its load.
+	if (route === '/' && !user) return resolve(event);
+
 	if (route.startsWith('/(auth)/')) {
 		if (user) redirect(303, '/');
 		return resolve(event);

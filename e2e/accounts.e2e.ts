@@ -9,8 +9,35 @@ import {
 	uniqueEmail
 } from './helpers';
 
+test('the home page is public, and leads to sign-up and sign-in', async ({ page }) => {
+	await page.goto('/');
+	await expect(
+		page.getByRole('heading', {
+			level: 1,
+			name: 'The appointment book for salons with more than one chair.'
+		})
+	).toBeVisible();
+	await expect(page.getByRole('img', { name: /A sample morning/ })).toBeVisible();
+	await expect(page.getByText('Free while in early access. No card needed.')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Create your salon' }).first().click();
+	await expect(page).toHaveURL('/signup');
+	await page.goto('/');
+	await page
+		.getByRole('navigation', { name: 'Account' })
+		.getByRole('link', { name: 'Sign in' })
+		.click();
+	await expect(page).toHaveURL('/login');
+});
+
+test('signed-in owners go from the home page straight to their dashboard', async ({ page }) => {
+	await createOwner(page, 'Home Salon');
+	await page.goto('/');
+	await expect(page).toHaveURL('/dashboard');
+});
+
 test('signed-out visitors are sent to sign in', async ({ page }) => {
-	for (const path of ['/', '/dashboard', '/settings/company', '/settings/team', '/setup']) {
+	for (const path of ['/dashboard', '/settings/company', '/settings/team', '/setup']) {
 		await page.goto(path);
 		await expect(page).toHaveURL('/login');
 	}

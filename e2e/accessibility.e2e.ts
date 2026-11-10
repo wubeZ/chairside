@@ -23,7 +23,7 @@ async function expectNoViolations(page: Page, label: string) {
 }
 
 test('signed-out pages meet WCAG AA', async ({ page }) => {
-	for (const path of ['/login', '/signup', '/forgot-password', '/reset-password']) {
+	for (const path of ['/', '/login', '/signup', '/forgot-password', '/reset-password']) {
 		await page.goto(path);
 		await expectNoViolations(page, path);
 	}
@@ -265,6 +265,19 @@ test('form errors are announced and tied to their fields', async ({ page }) => {
 	await expect(field).toHaveAccessibleDescription('This field is required.');
 });
 
+test.describe('on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('the home page fits without scrolling sideways', async ({ page }) => {
+		await page.goto('/');
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoViolations(page, 'home page on a phone');
+	});
+});
+
 test.describe('on a tablet', () => {
 	test.use({ viewport: { width: 820, height: 1180 } });
 
@@ -288,6 +301,8 @@ test.describe('in dark mode', () => {
 		await page.goto('/login');
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 		await expectNoViolations(page, 'dark sign in');
+		await page.goto('/');
+		await expectNoViolations(page, 'dark home page');
 
 		await createOwner(page, 'Dark Salon');
 		await page.goto('/clients/new');

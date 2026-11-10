@@ -67,6 +67,11 @@ a company with one location, and the location controls stay out of its way.
 - Revenue, booking counts, top services, revenue per stylist, and new vs returning clients
 - Filter by date range and by location, with a company-wide total and a comparison by location
 
+**Public home page**
+
+- Visitors who aren't signed in see a home page at `/` that says what Chairside does, with a sample day from the calendar, and links to create a salon or sign in. Signed-in users go straight to their dashboard.
+- Chairside is free while in early access. There are no pricing plans, testimonials or tracking scripts.
+
 ### Out of scope for v1
 
 Later candidates, in no fixed order:
