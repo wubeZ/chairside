@@ -291,7 +291,8 @@ export async function listCompletedVisits(companyId: string, filter: ReportFilte
 								appointmentService.appointmentId,
 								rows.map((row) => row.id)
 							)
-						);
+						)
+						.orderBy(service.name, service.id);
 
 		return rows.map((row) => {
 			const own = lines.filter((line) => line.appointmentId === row.id);

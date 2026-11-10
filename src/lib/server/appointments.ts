@@ -402,7 +402,9 @@ async function withLines<T extends { id: string }>(tx: Tx, rows: T[]) {
 				appointmentService.appointmentId,
 				rows.map((row) => row.id)
 			)
-		);
+		)
+		// Lines have no stored position, so name order keeps every screen consistent.
+		.orderBy(service.name, service.id);
 
 	return rows.map((row) => {
 		const own = lines.filter((line) => line.appointmentId === row.id);
