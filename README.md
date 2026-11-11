@@ -16,14 +16,13 @@ Paraglide (UI text), Vitest and Playwright.
 ## Getting started
 
 ```sh
-nvm use
-npm install
-cp .env.example .env
+make setup   # installs packages and the test browser, creates .env, starts and migrates Postgres
 # Set BETTER_AUTH_SECRET in .env: openssl rand -base64 32
-npx playwright install chromium
-npm run db:setup
-npm run dev
+make dev
 ```
+
+Without `make`, run the same steps by hand: `nvm use`, `npm install`, `cp .env.example .env`,
+`npx playwright install chromium`, `npm run db:setup` and `npm run dev`.
 
 The app runs at http://localhost:5173. No email provider is connected yet, so in development
 password reset and invitation links are printed in the dev server's terminal.
@@ -37,6 +36,10 @@ To explore with realistic data, run `npm run db:seed`, then sign in with `demo@e
 run against anything but a local database.
 
 ## Commands
+
+Run `make` to list shortcuts for these, such as `make dev`, `make verify` and
+`make reset-link EMAIL=person@example.com`. Each one switches to the Node version in `.nvmrc`
+first when nvm is installed.
 
 | Command                                      | Purpose                                                       |
 | -------------------------------------------- | ------------------------------------------------------------- |
