@@ -32,6 +32,7 @@ import {
 	getAppointment,
 	getClientSummary,
 	getDaySheet,
+	moveAppointment,
 	listClientAppointments,
 	removePayment,
 	setAppointmentStatus,
@@ -777,5 +778,42 @@ describe('buffers', () => {
 			setup.booking({ time: '12:00', serviceIds: [setup.colour] })
 		);
 		expect(moved.status).toBe('conflict');
+	});
+});
+
+describe('moveAppointment', () => {
+	it('moves the time, keeping the client, services and notes', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, {
+			time: '10:00',
+			serviceIds: [setup.cut, setup.colour],
+			notes: 'Bring the swatch book'
+		});
+
+		const result = await moveAppointment(setup.companyId, id, {
+			staffId: setup.staffId,
+			date: MONDAY,
+			time: '13:00',
+			confirmed: false
+		});
+		expect(result.status).toBe('saved');
+
+		const moved = await getAppointment(setup.companyId, id);
+		// 13:00 in Tokyo is 04:00 UTC.
+		expect(moved?.startsAt.toISOString()).toBe('2030-01-07T04:00:00.000Z');
+		expect(moved?.clientId).toBe(setup.clientId);
+		expect(moved?.notes).toBe('Bring the swatch book');
+		expect(moved?.services.map((line) => line.serviceId).sort()).toEqual(
+			[setup.cut, setup.colour].sort()
+		);
+	});
+
+	it('won’t move an appointment that isn’t booked', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+		await completeAppointment(setup.companyId, id, PAID, new Date('2030-01-07T05:00:00Z'));
+
+		const move = { staffId: setup.staffId, date: MONDAY, time: '13:00', confirmed: true };
+		expect((await moveAppointment(setup.companyId, id, move)).status).toBe('invalid');
 	});
 });

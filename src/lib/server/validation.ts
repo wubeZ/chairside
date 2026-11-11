@@ -154,6 +154,18 @@ export const formulaNoteSchema = z
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** A drag on the calendar: which appointment, and the stylist, day and time it was dropped on. */
+export const moveSchema = z.object({
+	id: z.uuid(),
+	staffId: z.uuid(),
+	date: dateField,
+	time: z.string().regex(TIME),
+	confirmed: z
+		.string()
+		.optional()
+		.transform((value) => value === '1')
+});
+
 /** The whole booking form. New clients are only checked when that option was chosen. */
 export const bookingSchema = z
 	.object({

@@ -537,3 +537,57 @@ test('the week view starts on the company’s chosen day', async ({ page }) => {
 	await expect(firstDay()).toContainText(/Mon/);
 	await expect(firstDay()).toContainText(/7/);
 });
+
+test('an appointment can be dragged to a new time or stylist, with the same checks as the form', async ({
+	page
+}) => {
+	await createSalon(page, 'Drag Salon');
+	await addStylist(page, 'Alex Kim', ['Downtown']);
+	await addClient(page, 'Ana', 'Lopez');
+	await book(page, { time: '10:00' });
+	await book(page, { client: 'Ana Lopez', time: '12:00' });
+
+	await page.goto(`/calendar?date=${MONDAY}&view=day`);
+	await page.waitForLoadState('networkidle');
+	const card = () => page.getByRole('link', { name: /Jane Doe, Dry cut, Booked/ });
+
+	/** Drags the card with the mouse, by some minutes down and some pixels across. */
+	async function drag(minutes: number, across = 0) {
+		const box = (await card().boundingBox())!;
+		const x = box.x + box.width / 2;
+		const y = box.y + 8;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x, y + 10, { steps: 2 });
+		// 1.25 pixels per minute, as on the day view.
+		await page.mouse.move(x + across, y + minutes * 1.25, { steps: 8 });
+		await page.mouse.up();
+	}
+
+	// An hour later.
+	await drag(60);
+	await expect(page.getByRole('status').filter({ hasText: 'Appointment moved.' })).toBeVisible();
+	await expect(card()).toHaveAccessibleName(/^11:00 AM, Jane Doe/);
+
+	// Onto Ana's 12:00 booking: refused, and nothing changes.
+	await drag(60);
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'already has an appointment at that time' })
+	).toBeVisible();
+	await expect(card()).toHaveAccessibleName(/^11:00 AM, Jane Doe/);
+
+	// Across to Alex, who doesn't do dry cuts: it asks first, like the form does.
+	const alex = (await page.getByRole('region', { name: 'Alex Kim' }).boundingBox())!;
+	const from = (await card().boundingBox())!;
+	await drag(0, alex.x + alex.width / 2 - (from.x + from.width / 2));
+	const dialog = page.getByRole('dialog', { name: 'Move this appointment anyway?' });
+	await expect(dialog).toContainText("isn't set up to perform every chosen service");
+	await dialog.getByRole('button', { name: 'Move anyway' }).click();
+	await expect(
+		page.getByRole('region', { name: 'Alex Kim' }).getByRole('link', { name: /Jane Doe/ })
+	).toBeVisible();
+
+	// A plain click still opens the appointment.
+	await card().click();
+	await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);
+});

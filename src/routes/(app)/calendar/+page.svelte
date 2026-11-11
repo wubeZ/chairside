@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		CalendarPlus,
 		ChevronLeft,
@@ -8,17 +8,22 @@
 		Contact,
 		Printer
 	} from '@lucide/svelte';
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { snapMinute, toTime } from '#lib/calendar-drag.ts';
 	import ChooseLocation from '#lib/components/ChooseLocation.svelte';
+	import FormMessage from '#lib/components/FormMessage.svelte';
+	import { ask } from '#lib/confirm.svelte.ts';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import NowMarker from '#lib/components/ui/NowMarker.svelte';
 	import { nowIndexIn } from '#lib/now-marker.ts';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import Toast from '#lib/components/ui/Toast.svelte';
 	import { stylistClass } from '#lib/stylist-colors.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const calendar = $derived(data.calendar);
 
@@ -30,6 +35,111 @@
 	const sheetBase = resolve('/(app)/calendar/day-sheet');
 	const hrefFor = (date: string, view: string) => `${base}?date=${date}&view=${view}`;
 
+	/*
+	 * Dragging a booked appointment on the day view to a new time or stylist. A mouse drag starts
+	 * after a few pixels, so a click still opens the appointment; a touch drag starts after a short
+	 * hold, so a swipe still scrolls. Keyboard users move appointments with the edit form.
+	 */
+	type Drag = {
+		id: string;
+		duration: number;
+		originMinute: number;
+		originColumn: string;
+		startX: number;
+		startY: number;
+		pointerType: string;
+		minute: number;
+		columnId: string;
+		active: boolean;
+	};
+	const HOLD_MS = 350;
+	let drag = $state<Drag | null>(null);
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	let suppressClick = false;
+	let moveForm = $state<HTMLFormElement>();
+	let move = $state({ id: '', staffId: '', time: '', confirmed: '' });
+	let moveError = $state<string | undefined>();
+
+	function startDrag(
+		event: PointerEvent,
+		card: { id: string; status: string; startMinute: number; endMinute: number },
+		columnId: string
+	) {
+		if (event.button !== 0 || card.status !== 'booked') return;
+		drag = {
+			id: card.id,
+			duration: card.endMinute - card.startMinute,
+			originMinute: card.startMinute,
+			originColumn: columnId,
+			startX: event.clientX,
+			startY: event.clientY,
+			pointerType: event.pointerType,
+			minute: card.startMinute,
+			columnId,
+			active: false
+		};
+		if (event.pointerType === 'touch') {
+			holdTimer = setTimeout(() => {
+				if (drag) drag.active = true;
+			}, HOLD_MS);
+		}
+		window.addEventListener('pointermove', onPointerMove);
+		window.addEventListener('pointerup', onPointerUp);
+		window.addEventListener('pointercancel', endDrag);
+	}
+
+	function onPointerMove(event: PointerEvent) {
+		if (!drag || calendar?.view !== 'day') return;
+		const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+		if (!drag.active) {
+			// A touch that moves before the hold is a scroll; a mouse waits for a real drag.
+			if (drag.pointerType === 'touch') {
+				if (distance > 8) endDrag();
+				return;
+			}
+			if (distance < 5) return;
+			drag.active = true;
+		}
+		event.preventDefault();
+		drag.minute = snapMinute(drag.originMinute, event.clientY - drag.startY, PIXELS_PER_MINUTE, {
+			first: calendar.day.startMinute,
+			last: calendar.day.endMinute - drag.duration
+		});
+		const column = document
+			.elementsFromPoint(event.clientX, event.clientY)
+			.map((element) => element.closest<HTMLElement>('[data-column-id]'))
+			.find(Boolean);
+		if (column?.dataset.columnId) drag.columnId = column.dataset.columnId;
+	}
+
+	async function onPointerUp() {
+		const dropped = drag;
+		endDrag();
+		if (!dropped?.active) return;
+		// The click that ends a drag shouldn't also open the appointment.
+		suppressClick = true;
+		setTimeout(() => (suppressClick = false));
+		if (dropped.minute === dropped.originMinute && dropped.columnId === dropped.originColumn) {
+			return;
+		}
+		move = {
+			id: dropped.id,
+			staffId: dropped.columnId,
+			time: toTime(dropped.minute),
+			confirmed: ''
+		};
+		await tick();
+		moveForm?.requestSubmit();
+	}
+
+	function endDrag() {
+		clearTimeout(holdTimer);
+		window.removeEventListener('pointermove', onPointerMove);
+		window.removeEventListener('pointerup', onPointerUp);
+		window.removeEventListener('pointercancel', endDrag);
+		drag = null;
+	}
+
 	const statusLabels: Record<string, () => string> = {
 		booked: () => m.status_booked(),
 		completed: () => m.status_completed(),
@@ -37,12 +147,23 @@
 		no_show: () => m.status_no_show()
 	};
 
+	/** Minutes since midnight as a time in the company's format, for the drop preview. */
+	const formatClock = (minute: number) =>
+		new Intl.DateTimeFormat(data.company.locale, { timeStyle: 'short', timeZone: 'UTC' }).format(
+			Date.UTC(2026, 0, 1, Math.floor(minute / 60), minute % 60)
+		);
+
 	/** Minutes since midnight at the location, updated every minute, for the current-time line. */
 	let nowMinute = $state<number | null>(null);
 	/** The same moment as a time, in the company's format, for the label on the "now" rule. */
 	let nowLabel = $state('');
 
 	onMount(() => {
+		// Once a touch drag has started, stop the page scrolling under the finger.
+		const holdStill = (event: TouchEvent) => {
+			if (drag?.active) event.preventDefault();
+		};
+		window.addEventListener('touchmove', holdStill, { passive: false });
 		const update = () => {
 			if (!calendar) return;
 			const parts = new Intl.DateTimeFormat('en-GB', {
@@ -60,7 +181,11 @@
 		};
 		update();
 		const timer = setInterval(update, 60_000);
-		return () => clearInterval(timer);
+		return () => {
+			clearInterval(timer);
+			window.removeEventListener('touchmove', holdStill);
+			endDrag();
+		};
 	});
 </script>
 
@@ -160,7 +285,55 @@
 			location: calendar.locationName,
 			zone: calendar.zone.replaceAll('_', ' ')
 		})}
+		{#if calendar.view === 'day'}{m.calendar_drag_hint()}{/if}
 	</p>
+
+	<Toast message={form?.moved ? m.calendar_moved() : undefined} source={form} />
+	<div class="mb-3 empty:mb-0">
+		<FormMessage kind="error" message={moveError} />
+	</div>
+
+	<!-- Sent when an appointment is dropped somewhere new. -->
+	<form
+		bind:this={moveForm}
+		method="POST"
+		action="?date={calendar.date}&view=day&/move"
+		class="hidden"
+		use:enhance={() =>
+			async ({ result, update }) => {
+				if (result.type === 'failure') {
+					const failure = (result.data ?? {}) as {
+						warnings?: string[];
+						message?: string;
+						errors?: Record<string, string>;
+					};
+					if (failure.warnings) {
+						const confirmed = await ask({
+							title: m.calendar_move_warning_title(),
+							message: failure.warnings.join(' '),
+							confirmLabel: m.calendar_move_anyway()
+						});
+						if (confirmed) {
+							move.confirmed = '1';
+							await tick();
+							moveForm?.requestSubmit();
+						}
+						return;
+					}
+					moveError = failure.message ?? failure.errors?.time ?? m.appointment_invalid();
+					return;
+				}
+				moveError = undefined;
+				move.confirmed = '';
+				await update();
+			}}
+	>
+		<input type="hidden" name="id" value={move.id} />
+		<input type="hidden" name="staffId" value={move.staffId} />
+		<input type="hidden" name="date" value={calendar.date} />
+		<input type="hidden" name="time" value={move.time} />
+		<input type="hidden" name="confirmed" value={move.confirmed} />
+	</form>
 
 	{#if calendar.view === 'day'}
 		{@const day = calendar.day}
@@ -218,6 +391,7 @@
 							</h2>
 							<!-- Outside working hours is shaded and striped, so it doesn't rely on colour alone. -->
 							<div
+								data-column-id={column.id}
 								class="relative bg-canvas bg-[repeating-linear-gradient(135deg,transparent_0_7px,color-mix(in_oklab,var(--border)_70%,transparent)_7px_8px)]"
 								style:height={px(gridHeight)}
 							>
@@ -264,14 +438,21 @@
 									{@const short = card.endMinute - card.startMinute < 40}
 									<a
 										href={resolve('/(app)/calendar/[id]', { id: card.id })}
+										draggable="false"
+										onpointerdown={(event) => startDrag(event, card, column.id)}
+										onclick={(event) => {
+											if (suppressClick) event.preventDefault();
+										}}
 										aria-label={m.calendar_appointment_label({
 											time: card.timeLabel,
 											client: card.clientName,
 											services: card.serviceNames
 										}) + `, ${statusLabels[card.status]?.()}`}
 										class={[
-											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border border-l-[3px] px-2 py-1 text-xs leading-snug transition-colors hover:brightness-[0.97]',
-											card.status === 'completed' && 'bg-muted text-fg-muted'
+											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border border-l-[3px] px-2 py-1 text-xs leading-snug transition-colors select-none hover:brightness-[0.97]',
+											card.status === 'completed' && 'bg-muted text-fg-muted',
+											card.status === 'booked' && 'cursor-grab',
+											drag?.active && drag.id === card.id && 'opacity-40'
 										]}
 										style:top={`calc(${px(card.startMinute - day.startMinute)} + 1px)`}
 										style:height={`calc(${px(card.endMinute - card.startMinute)} - 2px)`}
@@ -292,6 +473,18 @@
 										{/if}
 									</a>
 								{/each}
+
+								<!-- Where a dragged appointment would land. -->
+								{#if drag?.active && drag.columnId === column.id}
+									<div
+										aria-hidden="true"
+										class="pointer-events-none absolute inset-x-1 z-20 rounded-sm border-2 border-dashed border-accent bg-accent-soft/80 px-2 py-1 text-xs font-bold text-accent-text"
+										style:top={`calc(${px(drag.minute - day.startMinute)} + 1px)`}
+										style:height={`calc(${px(drag.duration)} - 2px)`}
+									>
+										{formatClock(drag.minute)}
+									</div>
+								{/if}
 							</div>
 						</section>
 					{/each}

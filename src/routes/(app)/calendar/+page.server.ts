@@ -1,6 +1,7 @@
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
-import { getCalendarData } from '#lib/server/appointments.ts';
+import { getCalendarData, moveAppointment } from '#lib/server/appointments.ts';
+import { bookingFailure } from '#lib/server/booking-form.ts';
 import { buildDayView, buildWeekView } from '#lib/server/calendar.ts';
 import { getLocation } from '#lib/server/company.ts';
 import { requireTenant } from '#lib/server/guards.ts';
@@ -13,7 +14,9 @@ import {
 	todayIn,
 	weekDates
 } from '#lib/server/time.ts';
-import type { PageServerLoad } from './$types';
+import { moveSchema } from '#lib/server/validation.ts';
+import { m } from '#lib/paraglide/messages.js';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	const { companyId } = requireTenant(locals);
@@ -92,4 +95,18 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 			}
 		}
 	};
+};
+
+export const actions: Actions = {
+	/** Dragging an appointment on the day view. Keyboard users move it with the edit form. */
+	move: async ({ request, locals }) => {
+		const { companyId } = requireTenant(locals);
+		const parsed = moveSchema.safeParse(Object.fromEntries(await request.formData()));
+		if (!parsed.success) return fail(400, { message: m.appointment_invalid() });
+
+		const { id, ...move } = parsed.data;
+		const result = await moveAppointment(companyId, id, move);
+		if (result.status === 'saved') return { moved: true };
+		return bookingFailure(result);
+	}
 };

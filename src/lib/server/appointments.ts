@@ -210,6 +210,31 @@ export async function createAppointment(
 	}
 }
 
+export type MoveInput = { staffId: string; date: string; time: string; confirmed: boolean };
+
+/**
+ * Moves a booked appointment to another time or stylist at the same location, keeping its client,
+ * services and notes. The same checks apply as when editing it in the form.
+ */
+export async function moveAppointment(
+	companyId: string,
+	appointmentId: string,
+	move: MoveInput
+): Promise<BookingResult> {
+	const current = await getAppointment(companyId, appointmentId);
+	if (!current || current.status !== 'booked') return { status: 'invalid' };
+
+	return updateAppointment(companyId, appointmentId, {
+		client: { id: current.clientId },
+		staffId: move.staffId,
+		serviceIds: current.services.map((line) => line.serviceId),
+		date: move.date,
+		time: move.time,
+		notes: current.notes,
+		confirmed: move.confirmed
+	});
+}
+
 /** Changes or reschedules a booked appointment. Its location can't change. */
 export async function updateAppointment(
 	companyId: string,
