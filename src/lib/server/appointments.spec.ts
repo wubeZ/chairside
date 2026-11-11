@@ -703,3 +703,79 @@ describe('getClientSummary', () => {
 		expect(await getClientSummary(other.companyId, setup.clientId)).toEqual(empty);
 	});
 });
+
+describe('buffers', () => {
+	const colourWithBuffer = (setup: Setup, bufferMinutes: number) =>
+		updateService(setup.companyId, setup.colour, {
+			name: 'Colour',
+			category: 'Colour',
+			priceMinor: 9000,
+			durationMinutes: 60,
+			bufferMinutes
+		});
+
+	it('keeps the stylist blocked for the buffer after an appointment', async () => {
+		const setup = await createSetup();
+		await colourWithBuffer(setup, 15);
+		// Colour from 10:00 to 11:00, then 15 minutes of cleanup.
+		await book(setup, { time: '10:00', serviceIds: [setup.colour] });
+
+		const attempt = (time: string) =>
+			createAppointment(setup.companyId, setup.locationId, setup.booking({ time }));
+
+		expect((await attempt('11:00')).status).toBe('conflict');
+		expect((await attempt('11:10')).status).toBe('conflict');
+		expect((await attempt('11:15')).status).toBe('saved');
+	});
+
+	it('uses the longest buffer of an appointment’s services, once', async () => {
+		const setup = await createSetup();
+		await colourWithBuffer(setup, 20);
+		const id = await book(setup, { time: '10:00', serviceIds: [setup.cut, setup.colour] });
+
+		const [row] = await withTenant(setup.companyId, (tx) =>
+			tx
+				.select({ endsAt: appointment.endsAt, blockedUntil: appointment.blockedUntil })
+				.from(appointment)
+				.where(eq(appointment.id, id))
+		);
+		// 30 + 60 minutes from 10:00 in Tokyo (01:00 UTC), then 20 minutes of buffer.
+		expect(row?.endsAt.toISOString()).toBe('2030-01-07T02:30:00.000Z');
+		expect(row?.blockedUntil.toISOString()).toBe('2030-01-07T02:50:00.000Z');
+	});
+
+	it('is enforced by the database too, which works out the end of the buffer itself', async () => {
+		const setup = await createSetup();
+		const insert = (startsAt: string, endsAt: string, bufferMinutes: number) =>
+			withTenant(setup.companyId, (tx) =>
+				tx.insert(appointment).values({
+					companyId: setup.companyId,
+					locationId: setup.locationId,
+					clientId: setup.clientId,
+					staffId: setup.staffId,
+					startsAt: new Date(startsAt),
+					endsAt: new Date(endsAt),
+					bufferMinutes
+				})
+			);
+
+		await insert('2030-02-01T10:00:00Z', '2030-02-01T11:00:00Z', 30);
+		await expect(insert('2030-02-01T11:20:00Z', '2030-02-01T11:50:00Z', 0)).rejects.toThrow();
+		await expect(insert('2030-02-01T11:30:00Z', '2030-02-01T12:00:00Z', 0)).resolves.toBeDefined();
+	});
+
+	it('applies the current buffer when an appointment is moved', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00', serviceIds: [setup.colour] });
+		await book(setup, { time: '13:10' });
+		await colourWithBuffer(setup, 15);
+
+		// Colour from 12:00 to 13:00 would now need until 13:15, which the 13:10 booking takes.
+		const moved = await updateAppointment(
+			setup.companyId,
+			id,
+			setup.booking({ time: '12:00', serviceIds: [setup.colour] })
+		);
+		expect(moved.status).toBe('conflict');
+	});
+});

@@ -92,7 +92,14 @@ export function serviceSchema(currencyCode: string) {
 			.int({ error: () => m.error_duration() })
 			.min(5, { error: () => m.error_duration() })
 			.max(MAX_SERVICE_MINUTES, { error: () => m.error_duration() })
-			.multipleOf(5, { error: () => m.error_duration() })
+			.multipleOf(5, { error: () => m.error_duration() }),
+		bufferMinutes: z.coerce
+			.number({ error: () => m.error_buffer() })
+			.int({ error: () => m.error_buffer() })
+			.min(0, { error: () => m.error_buffer() })
+			.max(120, { error: () => m.error_buffer() })
+			.multipleOf(5, { error: () => m.error_buffer() })
+			.default(0)
 	});
 }
 

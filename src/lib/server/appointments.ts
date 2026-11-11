@@ -47,11 +47,12 @@ function isOverlapError(error: unknown): boolean {
 	return (error as { cause?: { code?: unknown } })?.cause?.code === '23P01';
 }
 
+/** Whether the stylist is busy, buffers included, at any moment from `startsAt` to `blockedUntil`. */
 async function hasOverlap(
 	tx: Tx,
 	staffId: string,
 	startsAt: Date,
-	endsAt: Date,
+	blockedUntil: Date,
 	excludeId?: string
 ): Promise<boolean> {
 	const rows = await tx
@@ -61,8 +62,8 @@ async function hasOverlap(
 			and(
 				eq(appointment.staffId, staffId),
 				inArray(appointment.status, BLOCKING),
-				lt(appointment.startsAt, endsAt),
-				gt(appointment.endsAt, startsAt),
+				lt(appointment.startsAt, blockedUntil),
+				gt(appointment.blockedUntil, startsAt),
 				excludeId ? ne(appointment.id, excludeId) : undefined
 			)
 		)
@@ -118,8 +119,11 @@ async function planBooking(tx: Tx, locationId: string, input: BookingInput, exis
 
 	const minutes = lines.reduce((total, line) => total + line.durationMinutes, 0);
 	const endsAt = new Date(startsAt.getTime() + minutes * MS_PER_MINUTE);
+	// One cleanup after the whole visit: the longest buffer of its services, at today's settings.
+	const bufferMinutes = Math.max(0, ...menu.map((item) => item.bufferMinutes));
+	const blockedUntil = new Date(endsAt.getTime() + bufferMinutes * MS_PER_MINUTE);
 
-	if (await hasOverlap(tx, stylist.id, startsAt, endsAt, existing?.id)) {
+	if (await hasOverlap(tx, stylist.id, startsAt, blockedUntil, existing?.id)) {
 		return { status: 'conflict' as const };
 	}
 
@@ -154,7 +158,7 @@ async function planBooking(tx: Tx, locationId: string, input: BookingInput, exis
 		if (warnings.length > 0) return { status: 'warnings' as const, warnings };
 	}
 
-	return { status: 'ok' as const, startsAt, endsAt, lines };
+	return { status: 'ok' as const, startsAt, endsAt, bufferMinutes, lines };
 }
 
 async function resolveClientId(tx: Tx, companyId: string, input: BookingInput): Promise<string> {
@@ -188,6 +192,7 @@ export async function createAppointment(
 					staffId: input.staffId,
 					startsAt: plan.startsAt,
 					endsAt: plan.endsAt,
+					bufferMinutes: plan.bufferMinutes,
 					notes: input.notes
 				})
 				.returning({ id: appointment.id });
@@ -240,6 +245,7 @@ export async function updateAppointment(
 					staffId: input.staffId,
 					startsAt: plan.startsAt,
 					endsAt: plan.endsAt,
+					bufferMinutes: plan.bufferMinutes,
 					notes: input.notes,
 					// A reminder sent for the old time is now wrong, so it needs sending again.
 					reminderSentAt:
@@ -423,6 +429,7 @@ const summaryFields = {
 	staffId: appointment.staffId,
 	startsAt: appointment.startsAt,
 	endsAt: appointment.endsAt,
+	blockedUntil: appointment.blockedUntil,
 	status: appointment.status,
 	notes: appointment.notes,
 	clientFirstName: client.firstName,

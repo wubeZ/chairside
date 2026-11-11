@@ -15,6 +15,8 @@ type SourceAppointment = {
 	staffColor: number;
 	startsAt: Date;
 	endsAt: Date;
+	/** End plus buffer. Missing means no buffer. */
+	blockedUntil?: Date;
 	status: AppointmentStatus;
 	clientFirstName: string;
 	clientLastName: string;
@@ -66,11 +68,13 @@ export function buildDayView(date: string, input: CalendarInput) {
 	const positioned = onGrid.map((appointment) => {
 		const start = toLocal(appointment.startsAt, input.zone);
 		const end = toLocal(appointment.endsAt, input.zone);
+		const blocked = toLocal(appointment.blockedUntil ?? appointment.endsAt, input.zone);
 		return {
 			appointment,
 			// Clipped to this day, for appointments crossing midnight.
 			startMinute: start.date < date ? 0 : start.minutes,
-			endMinute: end.date > date ? MINUTES_PER_DAY : end.minutes
+			endMinute: end.date > date ? MINUTES_PER_DAY : end.minutes,
+			blockedEndMinute: blocked.date > date ? MINUTES_PER_DAY : blocked.minutes
 		};
 	});
 
@@ -79,7 +83,7 @@ export function buildDayView(date: string, input: CalendarInput) {
 		.map((hours) => ({ start: toMinutes(hours.open), end: toMinutes(hours.close) }));
 
 	const starts = [...dayHours.map((h) => h.start), ...positioned.map((p) => p.startMinute)];
-	const ends = [...dayHours.map((h) => h.end), ...positioned.map((p) => p.endMinute)];
+	const ends = [...dayHours.map((h) => h.end), ...positioned.map((p) => p.blockedEndMinute)];
 
 	const startMinute = starts.length ? Math.floor(Math.min(...starts) / 60) * 60 : DEFAULT_START;
 	const endMinute = ends.length ? Math.ceil(Math.max(...ends) / 60) * 60 : DEFAULT_END;
@@ -117,10 +121,11 @@ export function buildDayView(date: string, input: CalendarInput) {
 			working: hours ? { start: toMinutes(hours.open), end: toMinutes(hours.close) } : null,
 			appointments: positioned
 				.filter(({ appointment }) => appointment.staffId === person.id)
-				.map(({ appointment, startMinute: start, endMinute: end }) => ({
+				.map(({ appointment, startMinute: start, endMinute: end, blockedEndMinute }) => ({
 					...card(appointment, input),
 					startMinute: start,
-					endMinute: end
+					endMinute: end,
+					blockedEndMinute
 				}))
 		};
 	});

@@ -40,6 +40,15 @@ test('services are added, grouped by category and edited', async ({ page }) => {
 
 	await page.goto('/services');
 	await expect(page.getByRole('row', { name: /Dry cut/ })).toContainText('$50.00');
+
+	// A buffer after the service is saved and shown again when editing.
+	await page.getByRole('link', { name: 'Edit Balayage' }).click();
+	await expect(page.getByLabel('Buffer after (minutes)')).toHaveValue('0');
+	await page.getByLabel('Buffer after (minutes)').fill('15');
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel('Buffer after (minutes)')).toHaveValue('15');
 });
 
 test('invalid prices and durations are rejected by the server', async ({ page }) => {
@@ -53,11 +62,24 @@ test('invalid prices and durations are rejected by the server', async ({ page })
 	await expect(page.getByText('Enter a valid price')).toBeVisible();
 	await expect(page.getByLabel('Service name')).toHaveValue('Trim');
 
+	const headers = { origin: new URL(page.url()).origin, accept: 'application/json' };
 	const response = await page.request.post('/services/new', {
 		form: { name: 'Trim', category: 'Cuts', price: '10', durationMinutes: '7' },
-		headers: { origin: new URL(page.url()).origin, accept: 'application/json' }
+		headers
 	});
 	expect(JSON.parse(await response.text()).type).toBe('failure');
+
+	const buffer = await page.request.post('/services/new', {
+		form: {
+			name: 'Trim',
+			category: 'Cuts',
+			price: '10',
+			durationMinutes: '30',
+			bufferMinutes: '125'
+		},
+		headers
+	});
+	expect(JSON.parse(await buffer.text()).type).toBe('failure');
 });
 
 test('a service can be deactivated and reactivated', async ({ page }) => {

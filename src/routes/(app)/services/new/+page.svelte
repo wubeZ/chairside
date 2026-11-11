@@ -22,7 +22,7 @@
 		submitLabel={m.services_create()}
 		currency={data.company.currency}
 		categories={data.categories}
-		initial={{ name: '', category: '', price: '', durationMinutes: '30' }}
+		initial={{ name: '', category: '', price: '', durationMinutes: '30', bufferMinutes: '0' }}
 		values={form?.values}
 		errors={form?.errors}
 	/>

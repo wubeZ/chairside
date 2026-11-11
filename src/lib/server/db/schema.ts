@@ -167,6 +167,8 @@ export const service = pgTable(
 		// Minor units of the company's currency, which locks once a service exists.
 		priceMinor: integer('price_minor').notNull(),
 		durationMinutes: integer('duration_minutes').notNull(),
+		/** Time after the service when the stylist stays blocked, such as cleanup after colour. */
+		bufferMinutes: integer('buffer_minutes').notNull().default(0),
 		isActive: boolean('is_active').notNull().default(true),
 		...timestamps
 	},
@@ -175,6 +177,7 @@ export const service = pgTable(
 		index('service_company_idx').on(t.companyId),
 		check('service_price_not_negative', sql`price_minor >= 0`),
 		check('service_duration_positive', sql`duration_minutes > 0`),
+		check('service_buffer_range', sql`buffer_minutes between 0 and 120`),
 		tenantPolicy('service')
 	]
 );
@@ -353,6 +356,15 @@ export const appointment = pgTable(
 		staffId: uuid('staff_id').notNull(),
 		startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
 		endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+		/** The buffer after the appointment, captured at booking from its longest service buffer. */
+		bufferMinutes: integer('buffer_minutes').notNull().default(0),
+		/**
+		 * When the stylist is free again: ends_at plus the buffer. A trigger keeps it in step, so
+		 * any insert gets it right; the double-booking rule uses it. The app never sets it.
+		 */
+		blockedUntil: timestamp('blocked_until', { withTimezone: true })
+			.notNull()
+			.$default(() => new Date(0)),
 		status: appointmentStatus('status').notNull().default('booked'),
 		notes: text('notes').notNull().default(''),
 		// When someone marked the reminder as sent. Cleared when the appointment moves.
@@ -379,6 +391,7 @@ export const appointment = pgTable(
 		index('appointment_location_start_idx').on(t.locationId, t.startsAt),
 		index('appointment_client_start_idx').on(t.clientId, t.startsAt),
 		check('appointment_ends_after_start', sql`ends_at > starts_at`),
+		check('appointment_buffer_range', sql`buffer_minutes between 0 and 120`),
 		tenantPolicy('appointment')
 	]
 );

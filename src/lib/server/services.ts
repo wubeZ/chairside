@@ -7,6 +7,8 @@ export type ServiceInput = {
 	category: string;
 	priceMinor: number;
 	durationMinutes: number;
+	/** Minutes the stylist stays blocked afterwards. Leave out for none. */
+	bufferMinutes?: number;
 };
 
 export async function listServices(companyId: string) {

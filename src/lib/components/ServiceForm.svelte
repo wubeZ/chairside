@@ -9,7 +9,13 @@
 		submitLabel: string;
 		currency: string;
 		categories: string[];
-		initial: { name: string; category: string; price: string; durationMinutes: string };
+		initial: {
+			name: string;
+			category: string;
+			price: string;
+			durationMinutes: string;
+			bufferMinutes: string;
+		};
 		values?: Record<string, string>;
 		errors?: Record<string, string>;
 	};
@@ -58,6 +64,17 @@
 		required
 		value={values?.durationMinutes ?? initial.durationMinutes}
 		error={errors?.durationMinutes}
+	/>
+	<Field
+		label={m.service_buffer()}
+		name="bufferMinutes"
+		type="number"
+		min={0}
+		max={120}
+		step={5}
+		hint={m.service_buffer_hint()}
+		value={values?.bufferMinutes ?? initial.bufferMinutes}
+		error={errors?.bufferMinutes}
 	/>
 	<button type="submit" class="btn btn-primary">{submitLabel}</button>
 </form>

@@ -248,6 +248,18 @@
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								{/each}
 
+								<!-- Buffers: the time after an appointment when the stylist is still busy. -->
+								{#each column.appointments.filter((card) => card.blockedEndMinute > card.endMinute) as card (card.id)}
+									<div
+										aria-hidden="true"
+										class="pointer-events-none absolute inset-x-1 z-[5] overflow-hidden rounded-sm border border-dashed border-(--stylist) bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--stylist)_18%,transparent)_5px_6px)] px-2 text-[10px] leading-4 font-medium text-fg-muted"
+										style:top={`calc(${px(card.endMinute - day.startMinute)} - 1px)`}
+										style:height={px(card.blockedEndMinute - card.endMinute)}
+									>
+										{#if card.blockedEndMinute - card.endMinute >= 15}{m.calendar_buffer()}{/if}
+									</div>
+								{/each}
+
 								{#each column.appointments as card (card.id)}
 									{@const short = card.endMinute - card.startMinute < 40}
 									<a

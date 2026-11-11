@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { companySchema, fieldErrors, inviteSchema, locationSchema } from './validation';
+import {
+	companySchema,
+	fieldErrors,
+	inviteSchema,
+	locationSchema,
+	serviceSchema
+} from './validation';
 
 const validCompany = { name: 'Salon', currency: 'EUR', locale: 'de-DE', weekStart: '1' };
 
@@ -80,5 +86,23 @@ describe('location map pin', () => {
 		['only one of the two', { latitude: '40.7', longitude: '' }]
 	])('rejects %s', (_name, pin) => {
 		expect(locationSchema.safeParse({ ...location, ...pin }).success).toBe(false);
+	});
+});
+
+describe('serviceSchema buffer', () => {
+	const service = { name: 'Colour', category: 'Colour', price: '90', durationMinutes: '60' };
+
+	it('defaults to no buffer, and accepts 5-minute steps up to two hours', () => {
+		expect(serviceSchema('USD').parse(service).bufferMinutes).toBe(0);
+		expect(serviceSchema('USD').parse({ ...service, bufferMinutes: '15' }).bufferMinutes).toBe(15);
+		expect(serviceSchema('USD').parse({ ...service, bufferMinutes: '120' }).bufferMinutes).toBe(
+			120
+		);
+	});
+
+	it.each(['7', '125', '-5', 'soon'])('rejects %j', (bufferMinutes) => {
+		const result = serviceSchema('USD').safeParse({ ...service, bufferMinutes });
+		expect(result.success).toBe(false);
+		expect(fieldErrors(result.error!)).toHaveProperty('bufferMinutes');
 	});
 });

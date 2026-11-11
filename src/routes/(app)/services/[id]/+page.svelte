@@ -35,7 +35,8 @@
 			name: service.name,
 			category: service.category,
 			price: minorToInput(service.priceMinor, data.company.currency),
-			durationMinutes: String(service.durationMinutes)
+			durationMinutes: String(service.durationMinutes),
+			bufferMinutes: String(service.bufferMinutes)
 		}}
 		values={form?.values}
 		errors={form?.errors}
