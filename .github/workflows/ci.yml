@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type-check
+        run: npm run check
+
+      - name: Lint
+        run: npm run lint
+
+      # The same script as local setup: starts Postgres from compose.yaml, creates salon_test,
+      # applies migrations and lets salon_app log in. Tests read their settings from .env.test.
+      - name: Start and migrate the database
+        run: npm run db:setup
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Unit, database and component tests
+        run: npm run test:unit -- --run
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      # SvelteKit checks required environment variables during the build. As in the Dockerfile,
+      # these placeholders only satisfy that check and are never used at runtime.
+      - name: Production build
+        run: npm run build
+        env:
+          DATABASE_URL: postgres://build-placeholder
+          ORIGIN: http://build-placeholder
+          BETTER_AUTH_SECRET: build-placeholder-never-used-at-runtime
+
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

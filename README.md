@@ -58,6 +58,13 @@ first when nvm is installed.
 
 Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
 
+## Continuous integration
+
+GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and every pull request.
+It runs the same steps as `npm run verify`, against a Postgres that `npm run db:setup` starts
+on the runner. If browser tests fail, the run's summary page has a `playwright-results`
+download with traces and screenshots.
+
 ## Support commands
 
 Until Chairside sends email, password resets need a hand from someone with server access:
