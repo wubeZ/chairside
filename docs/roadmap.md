@@ -2,7 +2,7 @@
 
 Status: planned 2026-11-09. v1 is complete; see [requirements.md](requirements.md). Phase 7, the
 small improvements, the work listed under "Done after the small improvements" and Phase 8 are
-done. Phase 9 waits on a decision about confirmations without email.
+done, and so is Phase 9 without email or the public map. Phase 10, the pilot launch, is next.
 
 The goal is to get 1 to 3 real salons using the app. Phases run in order, and each one ends
 with a review and its own commit, as in v1.
@@ -78,7 +78,11 @@ Added on 2026-11-10 and 2026-11-11, each in its own commit:
 - Buffers apply to new and rescheduled appointments only. Existing appointments keep their
   times.
 
-## Phase 9: online booking
+## Phase 9: online booking (done 2026-11-11, without email)
+
+Built without an email service: the confirmation is a private page with the cancellation link,
+which the client bookmarks. The confirmation email and the map on the public page wait for an
+email provider and a map tile plan.
 
 - Each salon gets a public page at `/book/<salon>`. Clients choose a location, one or more
   services, a stylist or "anyone", and a free time.

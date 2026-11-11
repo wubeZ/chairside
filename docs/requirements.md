@@ -67,6 +67,14 @@ a company with one location, and the location controls stay out of its way.
 - Revenue, booking counts, top services, revenue per stylist, and new vs returning clients
 - Filter by date range and by location, with a company-wide total and a comparison by location
 
+**Online booking**
+
+- Each salon can take bookings at its own public page, `/book/<address>`. The owner turns it on in Online booking settings, chooses the address, the earliest booking, how far ahead clients can book and until when they can cancel online, and which services and stylists clients can choose.
+- Clients choose a location, services, a stylist or anyone, and a free time, then enter their name, email and phone. Free times keep to opening hours, stylists' hours, time off, existing bookings and buffers; the database's double-booking rule decides the final booking.
+- A matching email at that salon links the booking to the existing client; otherwise a new client is created. The public page shows nothing stored about a client.
+- Decision, 2026-11-11: there is no email service yet, so the confirmation is a private page whose address is the only key to the booking. The client is asked to bookmark it, and can cancel there until the cutoff. A confirmation email with the same link comes with the email service.
+- Online bookings are marked on the calendar and on the appointment page.
+
 **Public home page**
 
 - Visitors who aren't signed in see a home page at `/` that says what Chairside does, with a sample day from the calendar, and links to create a salon or sign in. Signed-in users go straight to their dashboard.
@@ -79,7 +87,7 @@ Later candidates, in no fixed order:
 - Stylist logins and role-based permissions, including location-restricted managers
 - Different service prices per location
 - Multiple currencies within one company
-- Client portal and online booking
+- Client portal: client accounts and history online (online booking itself is in v1)
 - Email/SMS reminders and marketing
 - Real card payments and POS
 - SaaS subscription billing (free during the pilot; Stripe later)
