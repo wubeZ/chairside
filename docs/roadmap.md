@@ -1,8 +1,8 @@
 # Roadmap: v2 pilot launch
 
-Status: planned 2026-11-09. v1 is complete; see [requirements.md](requirements.md). Phase 7 and the
-small improvements are done, and so is the work listed under "Done after the small improvements".
-Phase 8 is next.
+Status: planned 2026-11-09. v1 is complete; see [requirements.md](requirements.md). Phase 7, the
+small improvements, the work listed under "Done after the small improvements" and Phase 8 are
+done. Phase 9 waits on a decision about confirmations without email.
 
 The goal is to get 1 to 3 real salons using the app. Phases run in order, and each one ends
 with a review and its own commit, as in v1.
@@ -69,7 +69,7 @@ Added on 2026-11-10 and 2026-11-11, each in its own commit:
   appointment's services are listed in name order, "still to come" counts only bookings that
   haven't ended, and counts use the singular for one, such as "1 client".
 
-## Phase 8: faster calendar
+## Phase 8: faster calendar (done 2026-11-11)
 
 - Drag an appointment to a new time or stylist on the day view. The same rules apply as in
   the form: no overlaps, warnings for hours and time off. Keyboard users keep the form.
