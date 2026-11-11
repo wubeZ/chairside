@@ -3,6 +3,12 @@ import { isValidDate } from '#lib/dates.ts';
 import { parseMoney } from '#lib/money.ts';
 import { isCurrency, isLocale, isTimeZone } from '#lib/settings-options.ts';
 import { m } from '#lib/paraglide/messages.js';
+import {
+	BOOKING_CUTOFF_HOURS,
+	BOOKING_NOTICE_MINUTES,
+	BOOKING_WINDOW_DAYS
+} from '#lib/booking-options.ts';
+import { BOOKING_SLUG } from '#lib/booking-slug.ts';
 import { isWeekStart } from '#lib/week-start.ts';
 
 const text = (max: number) =>
@@ -153,6 +159,36 @@ export const formulaNoteSchema = z
 	});
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const oneOf = (allowed: readonly number[]) =>
+	z.coerce
+		.number({ error: () => m.error_choice() })
+		.refine((value) => allowed.includes(value), { error: () => m.error_choice() });
+
+/** The online booking settings form. Services and stylists come from repeated checkboxes. */
+export const bookingSettingsSchema = z
+	.object({
+		enabled: z
+			.string()
+			.optional()
+			.transform((value) => value === 'on'),
+		slug: z
+			.string()
+			.trim()
+			.toLowerCase()
+			.refine((value) => value === '' || BOOKING_SLUG.test(value), {
+				error: () => m.error_booking_slug()
+			}),
+		minNoticeMinutes: oneOf(BOOKING_NOTICE_MINUTES),
+		maxDaysAhead: oneOf(BOOKING_WINDOW_DAYS),
+		cancelCutoffHours: oneOf(BOOKING_CUTOFF_HOURS),
+		serviceIds: z.array(z.uuid()).default([]),
+		staffIds: z.array(z.uuid()).default([])
+	})
+	.refine((value) => !value.enabled || value.slug !== '', {
+		path: ['slug'],
+		error: () => m.error_booking_slug_needed()
+	});
 
 /** A drag on the calendar: which appointment, and the stylist, day and time it was dropped on. */
 export const moveSchema = z.object({

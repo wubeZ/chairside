@@ -64,10 +64,25 @@ export const company = pgTable(
 		locale: text('locale').notNull(),
 		/** ISO weekday the week starts on: 1 Monday, 6 Saturday, 7 Sunday. */
 		weekStart: smallint('week_start').notNull().default(1),
+		// Online booking. The public page is /book/<booking_slug>, and only while it's enabled.
+		bookingEnabled: boolean('booking_enabled').notNull().default(false),
+		bookingSlug: text('booking_slug'),
+		/** How soon a client can book, from now. */
+		bookingMinNoticeMinutes: integer('booking_min_notice_minutes').notNull().default(120),
+		/** How far ahead a client can book. */
+		bookingMaxDaysAhead: integer('booking_max_days_ahead').notNull().default(60),
+		/** Clients can cancel online until this long before the appointment. */
+		bookingCancelCutoffHours: integer('booking_cancel_cutoff_hours').notNull().default(24),
 		...timestamps
 	},
 	(t) => [
 		check('company_week_start', sql`${t.weekStart} in (1, 6, 7)`),
+		uniqueIndex('company_booking_slug_key').on(t.bookingSlug),
+		check('company_booking_slug_format', sql`booking_slug ~ '^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$'`),
+		check(
+			'company_booking_limits',
+			sql`booking_min_notice_minutes between 0 and 10080 and booking_max_days_ahead between 1 and 365 and booking_cancel_cutoff_hours between 0 and 168`
+		),
 		pgPolicy('company_tenant', {
 			for: 'all',
 			to: appRole,
@@ -169,6 +184,8 @@ export const service = pgTable(
 		durationMinutes: integer('duration_minutes').notNull(),
 		/** Time after the service when the stylist stays blocked, such as cleanup after colour. */
 		bufferMinutes: integer('buffer_minutes').notNull().default(0),
+		/** Whether clients can choose it on the online booking page. */
+		bookableOnline: boolean('bookable_online').notNull().default(true),
 		isActive: boolean('is_active').notNull().default(true),
 		...timestamps
 	},
@@ -193,6 +210,8 @@ export const staff = pgTable(
 		title: text('title').notNull().default(''),
 		email: text('email').notNull().default(''),
 		phone: text('phone').notNull().default(''),
+		/** Whether clients can choose this stylist on the online booking page. */
+		bookableOnline: boolean('bookable_online').notNull().default(true),
 		isActive: boolean('is_active').notNull().default(true),
 		// Which of the eight stylist colours to use. Stored, so colours never move between people.
 		colorIndex: integer('color_index').notNull().default(0),
@@ -333,6 +352,8 @@ export const formulaNote = pgTable(
 	]
 );
 
+export const appointmentSource = pgEnum('appointment_source', ['staff', 'online']);
+
 export const appointmentStatus = pgEnum('appointment_status', [
 	'booked',
 	'completed',
@@ -366,6 +387,10 @@ export const appointment = pgTable(
 			.notNull()
 			.$default(() => new Date(0)),
 		status: appointmentStatus('status').notNull().default('booked'),
+		/** Who made the booking: salon staff, or the client on the online booking page. */
+		source: appointmentSource('source').notNull().default('staff'),
+		/** SHA-256 of the secret in an online booking's cancellation link. Never the secret itself. */
+		cancelTokenHash: text('cancel_token_hash'),
 		notes: text('notes').notNull().default(''),
 		// When someone marked the reminder as sent. Cleared when the appointment moves.
 		reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),

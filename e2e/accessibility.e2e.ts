@@ -71,6 +71,7 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 		'/clients/due-back',
 		'/reports',
 		'/settings/activity',
+		'/settings/online-booking',
 		'/account',
 		'/reminders'
 	]) {

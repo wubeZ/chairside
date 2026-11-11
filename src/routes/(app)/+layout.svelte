@@ -4,6 +4,7 @@
 		Building2,
 		CalendarDays,
 		ChartColumn,
+		Globe,
 		Contact,
 		History,
 		LayoutDashboard,
@@ -65,7 +66,14 @@
 				{ href: resolve('/(app)/settings/company'), label: m.nav_company(), icon: Building2 },
 				{ href: resolve('/(app)/settings/team'), label: m.nav_team(), icon: UsersRound },
 				...(data.role === 'owner'
-					? [{ href: resolve('/(app)/settings/activity'), label: m.nav_activity(), icon: History }]
+					? [
+							{
+								href: resolve('/(app)/settings/online-booking'),
+								label: m.nav_online_booking(),
+								icon: Globe
+							},
+							{ href: resolve('/(app)/settings/activity'), label: m.nav_activity(), icon: History }
+						]
 					: [])
 			]
 		}
