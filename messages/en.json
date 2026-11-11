@@ -227,7 +227,13 @@
 	"clients_archived_badge": "Archived",
 	"clients_view": "View",
 	"clients_view_named": "View {name}",
-	"clients_count": "{count} clients",
+	"clients_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} client", "countPlural=*": "{count} clients" }
+		}
+	],
 	"pagination_label": "Pages",
 	"pagination_previous": "Previous",
 	"pagination_next": "Next",
@@ -298,11 +304,47 @@
 	"import_failures_more": "Showing the first {shown} of {total}.",
 	"import_row": "Row",
 	"import_problem": "Problem",
-	"import_confirm": "Import {count} clients",
+	"import_confirm": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Import {count} client",
+				"countPlural=*": "Import {count} clients"
+			}
+		}
+	],
 	"import_nothing": "There are no new clients to import from this file.",
-	"import_done": "Imported {count} clients.",
-	"import_done_duplicates": "Skipped {count} that already exist.",
-	"import_done_failed": "Skipped {count} rows with problems, listed below. Fix them in your file and import it again; clients already imported won't be duplicated.",
+	"import_done": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Imported {count} client.",
+				"countPlural=*": "Imported {count} clients."
+			}
+		}
+	],
+	"import_done_duplicates": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Skipped {count} that already exists.",
+				"countPlural=*": "Skipped {count} that already exist."
+			}
+		}
+	],
+	"import_done_failed": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Skipped {count} row with problems, listed below. Fix it in your file and import it again; clients already imported won't be duplicated.",
+				"countPlural=*": "Skipped {count} rows with problems, listed below. Fix them in your file and import it again; clients already imported won't be duplicated."
+			}
+		}
+	],
 	"import_view_clients": "View clients",
 	"import_error_no_file": "Choose a CSV file to upload.",
 	"import_error_too_large": "This file is too large. The limit is {limit} MB.",
@@ -360,7 +402,13 @@
 	"appointment_client_new": "New client",
 	"appointment_client_search": "Search clients",
 	"appointment_client_search_hint": "Name, email or phone",
-	"appointment_client_results": "{count} matches",
+	"appointment_client_results": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} match", "countPlural=*": "{count} matches" }
+		}
+	],
 	"appointment_client_no_results": "No clients found.",
 	"appointment_client_choose": "Choose {name}",
 	"appointment_client_change": "Change client",
@@ -553,7 +601,13 @@
 	"clients_empty_title": "No clients yet",
 	"clients_allergy_badge": "Allergy",
 	"services_empty_title": "Your menu is empty",
-	"services_count": "{count} services",
+	"services_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} service", "countPlural=*": "{count} services" }
+		}
+	],
 	"staff_empty_title": "No team members yet",
 	"login_intro": "Welcome back. Sign in to your salon.",
 	"signup_intro": "Set up Chairside for your salon in a couple of minutes.",
@@ -605,9 +659,24 @@
 	"due_back_intro": "Clients who haven't visited in a while and have nothing booked. Invite them back from your own phone or WhatsApp.",
 	"due_back_weeks_label": "Last visit more than",
 	"due_back_weeks_option": "{weeks} weeks ago",
-	"due_back_count": "{count} clients",
+	"due_back_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} client", "countPlural=*": "{count} clients" }
+		}
+	],
 	"due_back_empty": "Everyone has visited recently or has something booked.",
-	"due_back_last_visit": "{count} visits, the last on {date}",
+	"due_back_last_visit": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} visit, on {date}",
+				"countPlural=*": "{count} visits, the last on {date}"
+			}
+		}
+	],
 	"due_back_whatsapp_named": "Invite {name} back on WhatsApp",
 	"due_back_text_named": "Invite {name} back by text message",
 	"due_back_book_named": "Book an appointment for {name}",

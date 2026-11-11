@@ -224,7 +224,7 @@ test('a CSV is previewed, imported with a failure report, and re-import adds not
 	await expect(page.getByRole('row', { name: /^5 / })).toContainText('valid email');
 
 	await page.goto('/clients');
-	await expect(page.getByText('1 clients')).toBeVisible();
+	await expect(page.getByText('1 client', { exact: true })).toBeVisible();
 	await page.goto('/clients/import');
 
 	await page.getByLabel('CSV file').setInputFiles(file);
@@ -263,8 +263,8 @@ test('columns can be matched by hand when headers are unfamiliar', async ({ page
 	await page.getByRole('button', { name: 'Update preview' }).click();
 	await expect(page.getByText('Ready to import: 1')).toBeVisible();
 
-	await page.getByRole('button', { name: 'Import 1 clients' }).click();
-	await expect(page.getByText('Imported 1 clients.')).toBeVisible();
+	await page.getByRole('button', { name: 'Import 1 client' }).click();
+	await expect(page.getByText('Imported 1 client.')).toBeVisible();
 
 	await page.goto('/clients');
 	const row = page.getByRole('row', { name: /Jane Doe/ });
