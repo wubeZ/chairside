@@ -5,6 +5,13 @@
 	import { m } from '#lib/paraglide/messages.js';
 
 	const notFound = $derived(page.status === 404);
+	// The app's own explanation for a 4xx, such as a salon not taking bookings. SvelteKit's
+	// default message is "Not Found", and 5xx errors never show their message.
+	const detail = $derived(
+		page.status < 500 && page.error?.message && page.error.message !== 'Not Found'
+			? page.error.message
+			: null
+	);
 </script>
 
 <svelte:head>
@@ -19,7 +26,7 @@
 			{notFound ? m.error_not_found_title() : m.error_generic_title()}
 		</h1>
 		<p class="mt-2 text-sm text-fg-muted">
-			{notFound ? m.error_not_found_body() : m.error_generic_body()}
+			{detail ?? (notFound ? m.error_not_found_body() : m.error_generic_body())}
 		</p>
 		<a class="btn btn-primary mt-6" href={resolve('/')}>{m.error_go_home()}</a>
 	</main>

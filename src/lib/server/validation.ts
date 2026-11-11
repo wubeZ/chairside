@@ -190,6 +190,18 @@ export const bookingSettingsSchema = z
 		error: () => m.error_booking_slug_needed()
 	});
 
+/** A client's details on the public booking page. */
+export const publicBookingSchema = z.object({
+	firstName: required(100),
+	lastName: text(100).default(''),
+	email: z
+		.string()
+		.trim()
+		.toLowerCase()
+		.pipe(z.email({ error: () => m.error_email() })),
+	phone: required(50)
+});
+
 /** A drag on the calendar: which appointment, and the stylist, day and time it was dropped on. */
 export const moveSchema = z.object({
 	id: z.uuid(),

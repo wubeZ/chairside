@@ -56,6 +56,9 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 
 	if (route === '/health' || route.startsWith('/invite/')) return resolve(event);
 
+	// Salons' public online booking pages. They work the same signed in or out.
+	if (route.startsWith('/book/')) return resolve(event);
+
 	// The home page is public. Signed-in users are sent on to their dashboard by its load.
 	if (route === '/' && !user) return resolve(event);
 

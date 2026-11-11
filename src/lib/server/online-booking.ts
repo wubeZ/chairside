@@ -1,7 +1,11 @@
-import { and, asc, eq, gt, inArray, lt, not, sql } from 'drizzle-orm';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { and, asc, eq, gt, inArray, isNull, lt, not, sql } from 'drizzle-orm';
+import { createAppointment, setAppointmentStatus } from '#lib/server/appointments.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
 	appointment,
+	appointmentService,
+	client,
 	company,
 	location,
 	service,
@@ -240,4 +244,182 @@ export async function getFreeTimes(
 			bufferMinutes
 		};
 	});
+}
+
+/** Everything a client may see on a salon's booking page. Nothing about any client. */
+export async function getPublicSalon(companyId: string) {
+	return withTenant(companyId, async (tx) => {
+		const [settings] = await tx
+			.select({
+				name: company.name,
+				currency: company.currency,
+				locale: company.locale,
+				cancelCutoffHours: company.bookingCancelCutoffHours
+			})
+			.from(company);
+		const locations = await tx
+			.select({
+				id: location.id,
+				name: location.name,
+				address: location.address,
+				timeZone: location.timeZone
+			})
+			.from(location)
+			.where(eq(location.isActive, true))
+			.orderBy(asc(location.name), asc(location.id));
+		const services = await tx
+			.select({
+				id: service.id,
+				name: service.name,
+				category: service.category,
+				priceMinor: service.priceMinor,
+				durationMinutes: service.durationMinutes
+			})
+			.from(service)
+			.where(and(eq(service.isActive, true), eq(service.bookableOnline, true)))
+			.orderBy(asc(service.category), asc(service.name), asc(service.id));
+		const stylists = await tx
+			.select({ id: staff.id, name: staff.name, locationId: staffLocationHours.locationId })
+			.from(staff)
+			.innerJoin(staffLocationHours, eq(staffLocationHours.staffId, staff.id))
+			.where(and(eq(staff.isActive, true), eq(staff.bookableOnline, true)))
+			.orderBy(asc(staff.name), asc(staff.id));
+		if (!settings) return null;
+		return { ...settings, locations, services, stylists };
+	});
+}
+
+export type OnlineBookingInput = FreeTimeQuery & {
+	time: string;
+	firstName: string;
+	lastName: string;
+	email: string;
+	phone: string;
+};
+
+export type OnlineBookingResult =
+	{ status: 'saved'; token: string } | { status: 'taken' } | { status: 'invalid' };
+
+const hashSecret = (secret: string) => createHash('sha256').update(secret).digest('hex');
+
+/**
+ * Books from the public page. The time must still be free; for "anyone" the least busy free
+ * stylist gets it. A client with the same email at this salon is linked, otherwise a new client
+ * is created. Returns the cancellation token, `<appointmentId>.<secret>`; only its hash is kept.
+ */
+export async function bookOnline(
+	companyId: string,
+	input: OnlineBookingInput,
+	now: Date = new Date()
+): Promise<OnlineBookingResult> {
+	const { times } = await getFreeTimes(companyId, input, now);
+	const slot = times.find((row) => row.time === input.time);
+	const staffId = input.staffId ?? slot?.staffIds[0];
+	if (!slot || !staffId || !slot.staffIds.includes(staffId)) return { status: 'taken' };
+
+	const email = input.email.trim().toLowerCase();
+	const existing = await withTenant(companyId, (tx) =>
+		tx
+			.select({ id: client.id })
+			.from(client)
+			.where(and(sql`lower(${client.email}) = ${email}`, isNull(client.deletedAt)))
+			.orderBy(asc(client.createdAt))
+			.limit(1)
+	);
+
+	const secret = randomBytes(24).toString('base64url');
+	const result = await createAppointment(
+		companyId,
+		input.locationId,
+		{
+			client: existing[0]
+				? { id: existing[0].id }
+				: { firstName: input.firstName, lastName: input.lastName, phone: input.phone, email },
+			staffId,
+			serviceIds: input.serviceIds,
+			date: input.date,
+			time: input.time,
+			notes: '',
+			// Free times already keep to hours, time off and skills.
+			confirmed: true
+		},
+		{ source: 'online', cancelTokenHash: hashSecret(secret) }
+	);
+
+	if (result.status === 'saved') return { status: 'saved', token: `${result.id}.${secret}` };
+	if (result.status === 'conflict') return { status: 'taken' };
+	return { status: 'invalid' };
+}
+
+/** Splits `<appointmentId>.<secret>`, or null if it isn't shaped like one. */
+function parseToken(token: string) {
+	const [id, secret, ...rest] = token.split('.');
+	if (!id || !secret || rest.length > 0 || !/^[0-9a-f-]{36}$/.test(id)) return null;
+	return { id, secretHash: hashSecret(secret) };
+}
+
+/** The booking behind a cancellation link, or null if the link doesn't match one. */
+export async function getOnlineBooking(companyId: string, token: string, now: Date = new Date()) {
+	const parsed = parseToken(token);
+	if (!parsed) return null;
+
+	return withTenant(companyId, async (tx) => {
+		const [row] = await tx
+			.select({
+				id: appointment.id,
+				status: appointment.status,
+				startsAt: appointment.startsAt,
+				cancelTokenHash: appointment.cancelTokenHash,
+				locationName: location.name,
+				address: location.address,
+				timeZone: location.timeZone,
+				staffName: staff.name,
+				cutoffHours: company.bookingCancelCutoffHours
+			})
+			.from(appointment)
+			.innerJoin(location, eq(location.id, appointment.locationId))
+			.innerJoin(staff, eq(staff.id, appointment.staffId))
+			.innerJoin(company, eq(company.id, appointment.companyId))
+			.where(and(eq(appointment.id, parsed.id), eq(appointment.source, 'online')));
+		if (!row?.cancelTokenHash || !sameHash(row.cancelTokenHash, parsed.secretHash)) return null;
+
+		const services = await tx
+			.select({ name: service.name })
+			.from(appointmentService)
+			.innerJoin(service, eq(service.id, appointmentService.serviceId))
+			.where(eq(appointmentService.appointmentId, row.id))
+			.orderBy(asc(service.name));
+
+		const cutoff = row.startsAt.getTime() - row.cutoffHours * 3_600_000;
+		return {
+			id: row.id,
+			status: row.status,
+			startsAt: row.startsAt,
+			timeZone: row.timeZone,
+			locationName: row.locationName,
+			address: row.address,
+			staffName: row.staffName,
+			serviceNames: services.map((line) => line.name),
+			canCancel: row.status === 'booked' && now.getTime() < cutoff
+		};
+	});
+}
+
+/** Cancels from the link, if it matches and it's still before the cutoff. */
+export async function cancelOnlineBooking(
+	companyId: string,
+	token: string,
+	now: Date = new Date()
+): Promise<'cancelled' | 'too_late' | 'not_found'> {
+	const booking = await getOnlineBooking(companyId, token, now);
+	if (!booking) return 'not_found';
+	if (!booking.canCancel) return 'too_late';
+	const result = await setAppointmentStatus(companyId, booking.id, 'cancelled', now);
+	return result === 'ok' ? 'cancelled' : 'too_late';
+}
+
+function sameHash(stored: string, given: string): boolean {
+	const a = Buffer.from(stored);
+	const b = Buffer.from(given);
+	return a.length === b.length && timingSafeEqual(a, b);
 }

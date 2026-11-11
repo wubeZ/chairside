@@ -3,15 +3,18 @@ import { eq, inArray } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createCompany } from '#lib/server/company.ts';
 import { db } from '#lib/server/db/index.ts';
-import { company, user } from '#lib/server/db/schema.ts';
+import { appointment, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { createAppointment } from '#lib/server/appointments.ts';
-import { createClient } from '#lib/server/clients.ts';
+import { createClient, listClients } from '#lib/server/clients.ts';
 import { listLocations } from '#lib/server/company.ts';
 import { createService, listServices } from '#lib/server/services.ts';
 import { addStaffToLocation, createStaff, setStaffServices } from '#lib/server/staff.ts';
 import {
+	bookOnline,
+	cancelOnlineBooking,
 	findBookingCompany,
+	getOnlineBooking,
 	getFreeTimes,
 	getBookingSettings,
 	updateBookingSettings,
@@ -226,5 +229,128 @@ describe('getFreeTimes', () => {
 		expect(await free(salon.companyId, { ...salon.query, locationId: other.locationId })).toEqual(
 			[]
 		);
+	});
+});
+
+describe('booking online', () => {
+	const MONDAY = '2030-01-07';
+	const NOW = new Date('2030-01-06T12:00:00Z');
+
+	async function createOpenSalon() {
+		const companyId = await createSalon();
+		const [place] = await listLocations(companyId);
+		await createService(companyId, {
+			name: 'Cut',
+			category: '',
+			priceMinor: 100,
+			durationMinutes: 60
+		});
+		const [cut] = await listServices(companyId);
+		const profile = { title: '', email: '', phone: '' };
+		const sam = await createStaff(companyId, { name: 'Sam', ...profile });
+		const alex = await createStaff(companyId, { name: 'Alex', ...profile });
+		for (const person of [sam, alex]) {
+			await addStaffToLocation(companyId, person, place!.id);
+			await setStaffServices(companyId, person, [cut!.id]);
+		}
+		await updateBookingSettings(
+			companyId,
+			settings({ minNoticeMinutes: 0, serviceIds: [cut!.id], staffIds: [sam, alex] })
+		);
+		const request = {
+			locationId: place!.id,
+			serviceIds: [cut!.id],
+			staffId: null,
+			date: MONDAY,
+			time: '09:00',
+			firstName: 'Jane',
+			lastName: 'Doe',
+			email: 'Jane@Example.com',
+			phone: '555 0100'
+		};
+		return { companyId, sam, alex, request };
+	}
+
+	it('books "anyone" until every stylist is taken at that time', async () => {
+		const salon = await createOpenSalon();
+
+		const first = await bookOnline(salon.companyId, salon.request, NOW);
+		const second = await bookOnline(salon.companyId, salon.request, NOW);
+		const third = await bookOnline(salon.companyId, salon.request, NOW);
+
+		expect(first.status).toBe('saved');
+		expect(second.status).toBe('saved');
+		expect(third).toEqual({ status: 'taken' });
+	});
+
+	it('links a returning client by email, and stores only a hash of the link', async () => {
+		const salon = await createOpenSalon();
+		const existing = await createClient(salon.companyId, {
+			firstName: 'Jane',
+			lastName: 'Doe',
+			email: 'jane@example.com',
+			phone: '',
+			preferences: '',
+			allergies: ''
+		});
+
+		const result = await bookOnline(salon.companyId, salon.request, NOW);
+		if (result.status !== 'saved') throw new Error(result.status);
+		const [id, secret] = result.token.split('.');
+
+		expect((await listClients(salon.companyId)).total).toBe(1);
+		const [row] = await withTenant(salon.companyId, (tx) =>
+			tx.select().from(appointment).where(eq(appointment.id, id!))
+		);
+		expect(row).toMatchObject({ clientId: existing, source: 'online' });
+		expect(row?.cancelTokenHash).not.toContain(secret!);
+	});
+
+	it('creates a new client, with their email, when there’s no match', async () => {
+		const salon = await createOpenSalon();
+		await bookOnline(salon.companyId, salon.request, NOW);
+
+		const { rows } = await listClients(salon.companyId);
+		expect(rows).toMatchObject([
+			{ firstName: 'Jane', email: 'jane@example.com', phone: '555 0100' }
+		]);
+	});
+
+	it('shows and cancels the booking only with the right link, and only before the cutoff', async () => {
+		const salon = await createOpenSalon();
+		const result = await bookOnline(salon.companyId, salon.request, NOW);
+		if (result.status !== 'saved') throw new Error(result.status);
+		const [id] = result.token.split('.');
+
+		expect(await getOnlineBooking(salon.companyId, `${id}.wrong-secret`, NOW)).toBeNull();
+		expect(await getOnlineBooking(salon.companyId, 'not-a-token', NOW)).toBeNull();
+		// Two days before, well ahead of the 24-hour cutoff.
+		const early = new Date('2030-01-05T09:00:00Z');
+		expect(await getOnlineBooking(salon.companyId, result.token, early)).toMatchObject({
+			// Both stylists were free, so either may have it.
+			staffName: expect.stringMatching(/^(Sam|Alex)$/),
+			serviceNames: ['Cut'],
+			canCancel: true
+		});
+
+		// 21 hours before is inside the 24-hour cutoff.
+		expect(await cancelOnlineBooking(salon.companyId, result.token, NOW)).toBe('too_late');
+		expect(await cancelOnlineBooking(salon.companyId, `${id}.wrong`, early)).toBe('not_found');
+		expect(await cancelOnlineBooking(salon.companyId, result.token, early)).toBe('cancelled');
+
+		// Cancelling frees that stylist's time for the next client.
+		const booked = await getOnlineBooking(salon.companyId, result.token, early);
+		const staffId = booked?.staffName === 'Sam' ? salon.sam : salon.alex;
+		const again = await bookOnline(salon.companyId, { ...salon.request, staffId }, NOW);
+		expect(again.status).toBe('saved');
+	});
+
+	it('won’t open another salon’s booking from its link', async () => {
+		const salon = await createOpenSalon();
+		const other = await createOpenSalon();
+		const result = await bookOnline(salon.companyId, salon.request, NOW);
+		if (result.status !== 'saved') throw new Error(result.status);
+
+		expect(await getOnlineBooking(other.companyId, result.token, NOW)).toBeNull();
 	});
 });

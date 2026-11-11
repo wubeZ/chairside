@@ -20,7 +20,7 @@ import { dayOfWeek, localToUtc, toLocal } from '#lib/server/time.ts';
 export type AppointmentStatus = 'booked' | 'completed' | 'cancelled' | 'no_show';
 
 export type BookingInput = {
-	client: { id: string } | { firstName: string; lastName: string; phone: string };
+	client: { id: string } | { firstName: string; lastName: string; phone: string; email?: string };
 	staffId: string;
 	serviceIds: string[];
 	date: string;
@@ -171,11 +171,15 @@ async function resolveClientId(tx: Tx, companyId: string, input: BookingInput): 
 	return (created as { id: string }).id;
 }
 
+/** How an appointment came in. Online bookings keep a hash of their cancellation link's secret. */
+export type BookingOrigin = { source: 'staff' } | { source: 'online'; cancelTokenHash: string };
+
 /** Books an appointment. Simultaneous requests for the same slot can't both succeed. */
 export async function createAppointment(
 	companyId: string,
 	locationId: string,
-	input: BookingInput
+	input: BookingInput,
+	origin: BookingOrigin = { source: 'staff' }
 ): Promise<BookingResult> {
 	try {
 		return await withTenant(companyId, async (tx) => {
@@ -193,7 +197,9 @@ export async function createAppointment(
 					startsAt: plan.startsAt,
 					endsAt: plan.endsAt,
 					bufferMinutes: plan.bufferMinutes,
-					notes: input.notes
+					notes: input.notes,
+					source: origin.source,
+					cancelTokenHash: origin.source === 'online' ? origin.cancelTokenHash : null
 				})
 				.returning({ id: appointment.id });
 			const id = (created as { id: string }).id;

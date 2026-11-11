@@ -1,0 +1,51 @@
+import { error, fail } from '@sveltejs/kit';
+import {
+	cancelOnlineBooking,
+	findBookingCompany,
+	getOnlineBooking,
+	getPublicSalon
+} from '#lib/server/online-booking.ts';
+import { createRateLimit } from '#lib/server/rate-limit.ts';
+import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
+import { m } from '#lib/paraglide/messages.js';
+import type { Actions, PageServerLoad } from './$types';
+
+// Guessing links is hopeless with a 192-bit secret, but there's no reason to allow it fast.
+const attempts = createRateLimit({ max: 30, windowMs: 10 * 60_000 });
+
+export const load: PageServerLoad = async ({ params, getClientAddress }) => {
+	if (!attempts.take(getClientAddress())) error(429, m.booking_too_many());
+	const companyId = await findBookingCompany(params.slug);
+	const booking = companyId ? await getOnlineBooking(companyId, params.token) : null;
+	const salon = companyId ? await getPublicSalon(companyId) : null;
+	if (!booking || !salon) error(404, m.booking_not_found());
+
+	return {
+		salonName: salon.name,
+		bookingUrl: `/book/${params.slug}`,
+		booking: {
+			status: booking.status,
+			date: formatLongDate(toLocal(booking.startsAt, booking.timeZone).date, salon.locale),
+			time: formatTime(booking.startsAt, salon.locale, booking.timeZone),
+			locationName: booking.locationName,
+			address: booking.address,
+			staffName: booking.staffName,
+			services: booking.serviceNames,
+			canCancel: booking.canCancel
+		},
+		cutoffHours: salon.cancelCutoffHours
+	};
+};
+
+export const actions: Actions = {
+	cancel: async ({ params, getClientAddress }) => {
+		if (!attempts.take(getClientAddress())) return fail(429, { message: m.booking_too_many() });
+		const companyId = await findBookingCompany(params.slug);
+		if (!companyId) error(404, m.booking_not_found());
+
+		const result = await cancelOnlineBooking(companyId, params.token);
+		if (result === 'not_found') error(404, m.booking_not_found());
+		if (result === 'too_late') return fail(400, { message: m.booking_too_late() });
+		return { cancelled: true };
+	}
+};
