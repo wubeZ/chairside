@@ -5,10 +5,14 @@ import { createCompany } from '#lib/server/company.ts';
 import { db } from '#lib/server/db/index.ts';
 import { company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { createAppointment } from '#lib/server/appointments.ts';
+import { createClient } from '#lib/server/clients.ts';
+import { listLocations } from '#lib/server/company.ts';
 import { createService, listServices } from '#lib/server/services.ts';
-import { createStaff } from '#lib/server/staff.ts';
+import { addStaffToLocation, createStaff, setStaffServices } from '#lib/server/staff.ts';
 import {
 	findBookingCompany,
+	getFreeTimes,
 	getBookingSettings,
 	updateBookingSettings,
 	type BookingSettingsInput
@@ -108,5 +112,119 @@ describe('online booking settings', () => {
 		await expect(
 			updateBookingSettings(companyId, settings({ enabled: true, slug: null }))
 		).rejects.toThrow();
+	});
+});
+
+describe('getFreeTimes', () => {
+	// Monday 2030-01-07, in a UTC location open 09:00 to 18:00.
+	const MONDAY = '2030-01-07';
+	const NOW = new Date('2030-01-06T12:00:00Z');
+
+	async function createOpenSalon() {
+		const companyId = await createSalon();
+		const [place] = await listLocations(companyId);
+		for (const [name, minutes] of [
+			['Cut', 60],
+			['Colour', 90]
+		] as const) {
+			await createService(companyId, {
+				name,
+				category: '',
+				priceMinor: 100,
+				durationMinutes: minutes
+			});
+		}
+		const services = await listServices(companyId);
+		const cut = services.find((row) => row.name === 'Cut')!.id;
+		const colour = services.find((row) => row.name === 'Colour')!.id;
+		const profile = { title: '', email: '', phone: '' };
+		const sam = await createStaff(companyId, { name: 'Sam', ...profile });
+		const alex = await createStaff(companyId, { name: 'Alex', ...profile });
+		for (const person of [sam, alex]) await addStaffToLocation(companyId, person, place!.id);
+		await setStaffServices(companyId, sam, [cut, colour]);
+		await setStaffServices(companyId, alex, [cut]);
+		await updateBookingSettings(
+			companyId,
+			settings({ minNoticeMinutes: 0, serviceIds: [cut, colour], staffIds: [sam, alex] })
+		);
+		const query = { locationId: place!.id, serviceIds: [cut], staffId: null, date: MONDAY };
+		return { companyId, locationId: place!.id, cut, colour, sam, alex, query };
+	}
+
+	const free = async (companyId: string, query: Parameters<typeof getFreeTimes>[1]) =>
+		(await getFreeTimes(companyId, query, NOW)).times;
+
+	it('offers times for anyone who does the service, and hides booked ones', async () => {
+		const salon = await createOpenSalon();
+		const client = await createClient(salon.companyId, {
+			firstName: 'Jane',
+			lastName: '',
+			email: '',
+			phone: '',
+			preferences: '',
+			allergies: ''
+		});
+		// Sam is booked 10:00 to 11:00, so at 10:00 only Alex is free.
+		await createAppointment(salon.companyId, salon.locationId, {
+			client: { id: client },
+			staffId: salon.sam,
+			serviceIds: [salon.cut],
+			date: MONDAY,
+			time: '10:00',
+			notes: '',
+			confirmed: true
+		});
+
+		const times = await free(salon.companyId, salon.query);
+		expect(times[0]?.time).toBe('09:00');
+		expect(times.find((row) => row.time === '10:00')?.staffIds).toEqual([salon.alex]);
+
+		const samOnly = await free(salon.companyId, { ...salon.query, staffId: salon.sam });
+		expect(samOnly.map((row) => row.time)).not.toContain('10:00');
+		expect(samOnly.map((row) => row.time)).toContain('11:00');
+	});
+
+	it('offers only stylists who do every chosen service', async () => {
+		const salon = await createOpenSalon();
+		const times = await free(salon.companyId, {
+			...salon.query,
+			serviceIds: [salon.cut, salon.colour]
+		});
+		expect(new Set(times.flatMap((row) => row.staffIds))).toEqual(new Set([salon.sam]));
+		// 60 + 90 minutes has to end by 18:00.
+		expect(times.at(-1)?.time).toBe('15:30');
+	});
+
+	it('leaves out services and stylists that aren’t bookable online', async () => {
+		const salon = await createOpenSalon();
+		await updateBookingSettings(
+			salon.companyId,
+			settings({ minNoticeMinutes: 0, serviceIds: [salon.cut], staffIds: [salon.sam] })
+		);
+
+		expect(await free(salon.companyId, { ...salon.query, serviceIds: [salon.colour] })).toEqual([]);
+		const times = await free(salon.companyId, salon.query);
+		expect(new Set(times.flatMap((row) => row.staffIds))).toEqual(new Set([salon.sam]));
+	});
+
+	it('applies the minimum notice from the settings', async () => {
+		const salon = await createOpenSalon();
+		await updateBookingSettings(
+			salon.companyId,
+			settings({ minNoticeMinutes: 1440, serviceIds: [salon.cut], staffIds: [salon.sam] })
+		);
+		const times = (
+			await getFreeTimes(salon.companyId, salon.query, new Date('2030-01-07T08:00:00Z'))
+		).times;
+		expect(times).toEqual([]);
+	});
+
+	it('never sees another company’s stylists or bookings', async () => {
+		const salon = await createOpenSalon();
+		const other = await createOpenSalon();
+		expect(await free(other.companyId, { ...other.query, staffId: salon.sam })).toEqual([]);
+		expect(await free(salon.companyId, { ...salon.query, locationId: other.locationId })).toEqual(
+			[]
+		);
 	});
 });

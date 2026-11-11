@@ -1,7 +1,18 @@
-import { and, asc, eq, inArray, not, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, not, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
-import { company, service, staff } from '#lib/server/db/schema.ts';
-import { withTenant } from '#lib/server/db/tenant.ts';
+import {
+	appointment,
+	company,
+	location,
+	service,
+	staff,
+	staffLocationHours,
+	staffService,
+	staffTimeOff
+} from '#lib/server/db/schema.ts';
+import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
+import { freeTimes, type Candidate, type FreeTime } from '#lib/server/free-times.ts';
+import { dayBounds } from '#lib/server/time.ts';
 
 export type BookingSettingsInput = {
 	enabled: boolean;
@@ -102,4 +113,131 @@ export async function findBookingCompany(slug: string): Promise<string | null> {
 		sql`select public_booking_company(${slug}) as id`
 	);
 	return rows[0]?.id ?? null;
+}
+
+export type FreeTimeQuery = {
+	locationId: string;
+	serviceIds: string[];
+	/** A chosen stylist, or null for anyone. */
+	staffId: string | null;
+	date: string;
+};
+
+/** What a client may choose: active, bookable online, and at an active location. */
+async function bookableChoices(tx: Tx, query: FreeTimeQuery) {
+	const [place] = await tx
+		.select()
+		.from(location)
+		.where(and(eq(location.id, query.locationId), eq(location.isActive, true)));
+	const serviceIds = [...new Set(query.serviceIds)];
+	const services =
+		serviceIds.length === 0
+			? []
+			: await tx
+					.select()
+					.from(service)
+					.where(
+						and(
+							inArray(service.id, serviceIds),
+							eq(service.isActive, true),
+							eq(service.bookableOnline, true)
+						)
+					);
+	if (!place || services.length === 0 || services.length !== serviceIds.length) return null;
+	return { place, services };
+}
+
+/**
+ * The free times on one day at a location for some services, with a stylist or anyone. Empty
+ * when anything chosen can't be booked online. Also returns what the booking would take.
+ */
+export async function getFreeTimes(
+	companyId: string,
+	query: FreeTimeQuery,
+	now: Date = new Date()
+): Promise<{ times: FreeTime[]; durationMinutes: number; bufferMinutes: number }> {
+	return withTenant(companyId, async (tx) => {
+		const empty = { times: [], durationMinutes: 0, bufferMinutes: 0 };
+		const [settings] = await tx.select().from(company);
+		const choices = await bookableChoices(tx, query);
+		if (!settings || !choices) return empty;
+		const { place, services } = choices;
+
+		const durationMinutes = services.reduce((total, row) => total + row.durationMinutes, 0);
+		const bufferMinutes = Math.max(0, ...services.map((row) => row.bufferMinutes));
+
+		// Stylists who work here, take online bookings and do every chosen service.
+		const assigned = await tx
+			.select({ id: staff.id, hours: staffLocationHours.hours })
+			.from(staffLocationHours)
+			.innerJoin(staff, eq(staff.id, staffLocationHours.staffId))
+			.where(
+				and(
+					eq(staffLocationHours.locationId, place.id),
+					eq(staff.isActive, true),
+					eq(staff.bookableOnline, true),
+					query.staffId ? eq(staff.id, query.staffId) : undefined
+				)
+			);
+		const skills = assigned.length
+			? await tx
+					.select()
+					.from(staffService)
+					.where(
+						inArray(
+							staffService.staffId,
+							assigned.map((row) => row.id)
+						)
+					)
+			: [];
+		const able = assigned.filter((person) =>
+			services.every((item) =>
+				skills.some((skill) => skill.staffId === person.id && skill.serviceId === item.id)
+			)
+		);
+		if (able.length === 0) return { ...empty, durationMinutes, bufferMinutes };
+
+		const ids = able.map((person) => person.id);
+		const timeOff = await tx.select().from(staffTimeOff).where(inArray(staffTimeOff.staffId, ids));
+		// The day, widened by a day each side, since buffers and other locations' zones can reach in.
+		const { start, end } = dayBounds(query.date, place.timeZone);
+		const busy = await tx
+			.select({
+				staffId: appointment.staffId,
+				start: appointment.startsAt,
+				end: appointment.blockedUntil
+			})
+			.from(appointment)
+			.where(
+				and(
+					inArray(appointment.staffId, ids),
+					inArray(appointment.status, ['booked', 'completed']),
+					lt(appointment.startsAt, new Date(end.getTime() + 86_400_000)),
+					gt(appointment.blockedUntil, new Date(start.getTime() - 86_400_000))
+				)
+			);
+
+		const candidates: Candidate[] = able.map((person) => ({
+			id: person.id,
+			hours: person.hours,
+			timeOff: timeOff.filter((entry) => entry.staffId === person.id),
+			busy: busy.filter((slot) => slot.staffId === person.id)
+		}));
+
+		return {
+			times: freeTimes({
+				date: query.date,
+				zone: place.timeZone,
+				locationHours: place.openingHours,
+				candidates,
+				durationMinutes,
+				bufferMinutes,
+				now,
+				minNoticeMinutes: settings.bookingMinNoticeMinutes,
+				maxDaysAhead: settings.bookingMaxDaysAhead
+			}),
+			durationMinutes,
+			bufferMinutes
+		};
+	});
 }
