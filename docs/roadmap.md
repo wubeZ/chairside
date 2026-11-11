@@ -62,8 +62,7 @@ Added on 2026-11-10 and 2026-11-11, each in its own commit:
   booked, with WhatsApp and text invitations.
 - Reports show each stylist's average per visit and share of revenue.
 - A redesign: an ink-on-paper palette, the Schibsted Grotesk typeface, fewer boxes, a dashboard
-  that shows the whole of today, and a calendar styled as an appointment book. The commit
-  before it is tagged `before-redesign`.
+  that shows the whole of today, and a calendar styled as an appointment book.
 - A public home page at `/` for visitors who aren't signed in, with a theme toggle.
 - Fixes found on the way: deadlocked bookings are retried instead of showing an error, an
   appointment's services are listed in name order, "still to come" counts only bookings that
