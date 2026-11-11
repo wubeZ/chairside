@@ -462,6 +462,7 @@ const summaryFields = {
 	endsAt: appointment.endsAt,
 	blockedUntil: appointment.blockedUntil,
 	status: appointment.status,
+	source: appointment.source,
 	notes: appointment.notes,
 	clientFirstName: client.firstName,
 	clientLastName: client.lastName,

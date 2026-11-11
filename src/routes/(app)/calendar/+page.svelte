@@ -6,6 +6,7 @@
 		ChevronRight,
 		CircleCheck,
 		Contact,
+		Globe,
 		Printer
 	} from '@lucide/svelte';
 	import { enhance } from '$app/forms';
@@ -447,7 +448,9 @@
 											time: card.timeLabel,
 											client: card.clientName,
 											services: card.serviceNames
-										}) + `, ${statusLabels[card.status]?.()}`}
+										}) +
+											`, ${statusLabels[card.status]?.()}` +
+											(card.online ? `, ${m.booking_online_badge()}` : '')}
 										class={[
 											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border border-l-[3px] px-2 py-1 text-xs leading-snug transition-colors select-none hover:brightness-[0.97]',
 											card.status === 'completed' && 'bg-muted text-fg-muted',
@@ -466,6 +469,9 @@
 														>{card.timeLabel}</span
 													>{/if}{card.clientName}
 											</span>
+											{#if card.online}
+												<Globe class="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
+											{/if}
 										</span>
 										{#if !short}
 											<span class="block truncate text-fg-muted">{card.timeLabel}</span>
@@ -604,7 +610,13 @@
 															isToday && index < nowIndex && 'bg-surface shadow-none'
 														]}
 													>
-														<span class="font-semibold text-fg">{card.timeLabel}</span>
+														<span class="flex items-center gap-1 font-semibold text-fg">
+															{card.timeLabel}
+															{#if card.online}
+																<Globe class="size-3 text-fg-muted" aria-hidden="true" />
+																<span class="sr-only">{m.booking_online_badge()}</span>
+															{/if}
+														</span>
 														<span class="block truncate">{card.clientName}</span>
 													</a>
 												</li>

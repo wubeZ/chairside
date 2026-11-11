@@ -192,6 +192,16 @@ describe('buildWeekView', () => {
 		expect(days?.[2]?.appointments).toHaveLength(1);
 	});
 
+	it('marks bookings that clients made online', () => {
+		const view = buildWeekView(
+			dates,
+			input({
+				appointments: [{ ...appt('sam', '10:00', 60), source: 'online' }, appt('sam', '12:00', 60)]
+			})
+		);
+		expect(view.rows[0]?.days[0]?.appointments.map((card) => card.online)).toEqual([true, false]);
+	});
+
 	it('gives each card its local start and end in minutes', () => {
 		const view = buildWeekView(dates, input({ appointments: [appt('sam', '10:00', 60)] }));
 

@@ -5,6 +5,7 @@
 	import AppointmentForm from '#lib/components/AppointmentForm.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { stylistClass } from '#lib/stylist-colors.ts';
@@ -63,7 +64,12 @@
 		<section aria-label={m.appointment_when()} class="card">
 			<div class="card-header">
 				<h2 class="section-title">{m.appointment_summary()}</h2>
-				<StatusBadge status={appointment.status} />
+				<span class="flex flex-wrap items-center gap-2">
+					{#if appointment.source === 'online'}
+						<Badge tone="info">{m.booking_online_badge()}</Badge>
+					{/if}
+					<StatusBadge status={appointment.status} />
+				</span>
 			</div>
 			<dl class="card-body grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
 				<dt class="text-fg-muted">{m.appointment_status()}</dt>

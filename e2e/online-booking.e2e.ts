@@ -128,7 +128,10 @@ test('a client books online, gets a private link, and cancels with it', async ({
 
 	// The salon sees it on the calendar, with the client created from the details.
 	await page.goto(`/calendar?date=${date}&view=day`);
-	await expect(page.getByRole('link', { name: /9:00 AM, Jane, Dry cut/ })).toBeVisible();
+	const card = page.getByRole('link', { name: /9:00 AM, Jane, Dry cut/ });
+	await expect(card).toHaveAccessibleName(/Booked online$/);
+	await card.click();
+	await expect(page.getByText('Booked online')).toBeVisible();
 
 	// The time is gone for the next client.
 	const next = await fresh();

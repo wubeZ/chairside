@@ -18,6 +18,8 @@ type SourceAppointment = {
 	/** End plus buffer. Missing means no buffer. */
 	blockedUntil?: Date;
 	status: AppointmentStatus;
+	/** Missing means staff booked it. */
+	source?: 'staff' | 'online';
 	clientFirstName: string;
 	clientLastName: string;
 	services: { name: string }[];
@@ -47,6 +49,7 @@ function card(appointment: SourceAppointment, input: CalendarInput) {
 	return {
 		id: appointment.id,
 		status: appointment.status,
+		online: appointment.source === 'online',
 		colorIndex: appointment.staffColor,
 		timeLabel: formatTime(appointment.startsAt, input.locale, input.zone),
 		clientName: `${appointment.clientFirstName} ${appointment.clientLastName}`.trim(),
