@@ -1,6 +1,8 @@
 # Roadmap: v2 pilot launch
 
-Status: planned 2026-11-09. v1 is complete; see [requirements.md](requirements.md).
+Status: planned 2026-11-09. v1 is complete; see [requirements.md](requirements.md). Phase 7 and the
+small improvements are done, and so is the work listed under "Done after the small improvements".
+Phase 8 is next.
 
 The goal is to get 1 to 3 real salons using the app. Phases run in order, and each one ends
 with a review and its own commit, as in v1.
@@ -44,6 +46,28 @@ Email through a provider, and email verification at sign-up, wait until there's 
 - A printable day sheet for each location.
 - Week start per company, such as Sunday in the US.
 - Editable formula notes.
+
+## Done after the small improvements
+
+Added on 2026-11-10 and 2026-11-11, each in its own commit:
+
+- A confirm dialog in the app's own style replaces the browser's, for every action that deletes,
+  removes, archives, deactivates or cancels.
+- The client page shows visits, total spent, last visit and next appointment, with tap-to-call
+  and tap-to-email links.
+- New salons get a setup checklist on the dashboard: services, stylists, clients and a first
+  booking.
+- Quick search, with Ctrl+K or Cmd+K, finds clients and pages.
+- A "Clients due back" page lists clients who haven't visited in 4 to 26 weeks and have nothing
+  booked, with WhatsApp and text invitations.
+- Reports show each stylist's average per visit and share of revenue.
+- A redesign: an ink-on-paper palette, the Schibsted Grotesk typeface, fewer boxes, a dashboard
+  that shows the whole of today, and a calendar styled as an appointment book. The commit
+  before it is tagged `before-redesign`.
+- A public home page at `/` for visitors who aren't signed in, with a theme toggle.
+- Fixes found on the way: deadlocked bookings are retried instead of showing an error, an
+  appointment's services are listed in name order, "still to come" counts only bookings that
+  haven't ended, and counts use the singular for one, such as "1 client".
 
 ## Phase 8: faster calendar
 
