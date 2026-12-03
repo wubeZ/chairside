@@ -2,7 +2,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
-import { BETTER_AUTH_SECRET, ORIGIN, RATE_LIMIT_DISABLED } from '$app/env/private';
+import { BETTER_AUTH_SECRET, DEMO_MODE, ORIGIN, RATE_LIMIT_DISABLED } from '$app/env/private';
 import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
 import { sendEmail } from '#lib/server/email.ts';
@@ -24,6 +24,8 @@ export const auth = betterAuth({
 	database: drizzleAdapter(db, { provider: 'pg' }),
 	emailAndPassword: {
 		enabled: true,
+		// The hooks already refuse sign-up in the demo. This also covers direct `auth.api` calls.
+		disableSignUp: DEMO_MODE,
 		minPasswordLength: 10,
 		maxPasswordLength: 128,
 		revokeSessionsOnPasswordReset: true,

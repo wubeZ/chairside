@@ -26,6 +26,11 @@ export const variables = defineEnvVars({
 			'Development and tests only: append outgoing emails to this file instead of sending them.',
 		schema: (value) => value || undefined
 	},
+	DEMO_MODE: {
+		description:
+			'Public demo only: set to `true` to show the demo login and turn off sign-up, password reset, invitations and account changes, so every visitor can share one account.',
+		schema: (value) => value === 'true'
+	},
 	RATE_LIMIT_DISABLED: {
 		description:
 			'Tests only: set to `true` so end-to-end tests, which share one client address, are not rate limited.',

@@ -1,12 +1,15 @@
 import { building, dev } from '$app/env';
-import { redirect } from '@sveltejs/kit';
+import { DEMO_MODE } from '$app/env/private';
+import { json, redirect } from '@sveltejs/kit';
 import { type Handle, type HandleServerError, sequence } from '@sveltejs/kit/hooks';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
+import { isAuthPathAllowedInDemo, isRouteClosedInDemo } from '#lib/demo.ts';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { auth, CLIENT_IP_HEADER } from '#lib/server/auth.ts';
 import { getMembership } from '#lib/server/company.ts';
 import { describeError } from '#lib/server/errors.ts';
+import { m } from '#lib/paraglide/messages.js';
 
 const AUTH_PATH = '/api/auth';
 
@@ -29,6 +32,12 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 
 const handleAuth: Handle = async ({ event, resolve }) => {
 	if (event.url.pathname.startsWith(AUTH_PATH)) {
+		// In the public demo, everyone shares one account, so only signing in and out stays open.
+		const path = event.url.pathname.slice(AUTH_PATH.length);
+		if (DEMO_MODE && !isAuthPathAllowedInDemo(path)) {
+			return json({ code: 'DEMO_MODE', message: m.demo_action_blocked() }, { status: 403 });
+		}
+
 		// Replace any client-sent value, so rate limiting can't be dodged by spoofing the header.
 		const headers = new Headers(event.request.headers);
 		headers.set(CLIENT_IP_HEADER, event.getClientAddress());
@@ -53,6 +62,8 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 
 	// No matching route: let SvelteKit render its 404.
 	if (!route) return resolve(event);
+
+	if (DEMO_MODE && isRouteClosedInDemo(route)) redirect(303, '/login');
 
 	if (route === '/health' || route.startsWith('/invite/')) return resolve(event);
 

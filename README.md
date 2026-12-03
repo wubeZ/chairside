@@ -110,6 +110,31 @@ when it can't. The image also has a Docker health check that uses it.
 - Never set `RATE_LIMIT_DISABLED` or `EMAIL_DEV_OUTBOX` in production.
 - The location map uses OpenStreetMap's free tiles and address search, straight from the browser. Their usage policies allow this light use, as long as the map shows its attribution, which it does. They give no guarantee of service. If traffic grows, switch the tile address in `LocationMap.svelte` to a paid provider or self-hosted tiles.
 
+## Running a public demo
+
+Set `DEMO_MODE=true` to run Chairside as a public demo, where every visitor signs in to one
+shared account. In demo mode:
+
+- The login page shows the demo login, with a button that fills it in.
+- Sign-up, password reset and invitations are off, and those pages lead to the login page.
+- The auth API only allows signing in, signing out and reading the session. Changing the
+  password, name or email, or ending other sessions, returns 403.
+- The account page doesn't list sessions, because they would show other visitors' devices.
+- Every page in the app shows a banner saying the data resets every night, and the online
+  booking page asks visitors not to enter real details.
+
+To create or reset the demo data, run the seed script with the owner's connection. It refuses
+any host but `localhost`, unless `DEMO_SEED_HOST` names the database's host exactly:
+
+```sh
+DATABASE_ADMIN_URL="postgres://owner:...@db.example.com/chairside" \
+DEMO_SEED_HOST=db.example.com node scripts/seed-demo.mjs
+```
+
+The demo login is `demo@example.com` with the password `demo-salon-password`, and the demo
+salon's booking page is `/book/glow-studio`. Running the seed again replaces the demo company
+and signs everyone out. It touches no other company.
+
 ## License
 
 Chairside is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you run a

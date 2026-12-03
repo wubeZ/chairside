@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Field from '#lib/components/Field.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
+	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { showToast } from '#lib/toast.svelte.ts';
@@ -187,20 +188,26 @@
 					<p class="mt-2 text-xs text-fg-muted">{m.team_share_expiry()}</p>
 				</div>
 			{/if}
-			<form method="POST" action="?/invite" use:enhance class="card-body space-y-4">
-				<Field
-					label={m.field_email()}
-					name="email"
-					type="email"
-					autocomplete="off"
-					required
-					error={form?.errors?.email}
-				/>
-				<button type="submit" class="btn btn-primary w-full">
-					<MailPlus class="size-4" aria-hidden="true" />
-					{m.team_invite_submit()}
-				</button>
-			</form>
+			{#if data.demo}
+				<div class="card-body">
+					<DemoNotice>{m.demo_team_locked()}</DemoNotice>
+				</div>
+			{:else}
+				<form method="POST" action="?/invite" use:enhance class="card-body space-y-4">
+					<Field
+						label={m.field_email()}
+						name="email"
+						type="email"
+						autocomplete="off"
+						required
+						error={form?.errors?.email}
+					/>
+					<button type="submit" class="btn btn-primary w-full">
+						<MailPlus class="size-4" aria-hidden="true" />
+						{m.team_invite_submit()}
+					</button>
+				</form>
+			{/if}
 		</section>
 	{/if}
 </div>

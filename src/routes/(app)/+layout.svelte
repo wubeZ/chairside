@@ -23,6 +23,7 @@
 	import { navigating, page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
+	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import Logo from '#lib/components/ui/Logo.svelte';
 	import { initials } from '#lib/initials.ts';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
@@ -303,6 +304,9 @@
 		class="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-8 sm:py-8 print:p-0"
 	>
 		<div class="mx-auto max-w-6xl">
+			{#if data.demo}
+				<DemoNotice class="mb-6 print:hidden">{m.demo_banner()}</DemoNotice>
+			{/if}
 			{@render children()}
 		</div>
 	</main>

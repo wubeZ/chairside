@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { refuseInDemo } from '#lib/server/demo.ts';
 import { requireOwner, requireTenant } from '#lib/server/guards.ts';
 import {
 	inviteAdmin,
@@ -29,6 +30,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	invite: async ({ request, locals }) => {
 		const { companyId, user } = requireOwner(locals);
+		const refused = refuseInDemo();
+		if (refused) return refused;
 		const data = await request.formData();
 
 		const parsed = inviteSchema.safeParse(Object.fromEntries(data));
@@ -45,12 +48,16 @@ export const actions: Actions = {
 
 	revoke: async ({ request, locals }) => {
 		const { companyId } = requireOwner(locals);
+		const refused = refuseInDemo();
+		if (refused) return refused;
 		const data = await request.formData();
 		await revokeInvitation(companyId, parseId(data.get('id')));
 	},
 
 	remove: async ({ request, locals }) => {
 		const { companyId } = requireOwner(locals);
+		const refused = refuseInDemo();
+		if (refused) return refused;
 		const data = await request.formData();
 		await removeMember(companyId, parseId(data.get('id')));
 	}

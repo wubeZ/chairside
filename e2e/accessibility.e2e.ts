@@ -1,26 +1,12 @@
-import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, createOwner, emailedLink, signOut, uniqueEmail } from './helpers';
-
-// WCAG 2.2 AA, plus axe's check that all content sits inside a page landmark.
-const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-async function expectNoViolations(page: Page, label: string) {
-	// Scan only once the page has hydrated, or Svelte may still replace what's being checked.
-	await page.waitForLoadState('networkidle');
-	const { violations } = await new AxeBuilder({ page })
-		.withTags(WCAG_AA)
-		.withRules(['region'])
-		.analyze();
-	const summary = violations.map((violation) => ({
-		rule: violation.id,
-		impact: violation.impact,
-		where: violation.nodes.slice(0, 3).map((node) => node.target.join(' ')),
-		why: violation.nodes[0]?.failureSummary
-	}));
-
-	expect(summary, `Accessibility problems on ${label}`).toEqual([]);
-}
+import { expect, test } from '@playwright/test';
+import {
+	acceptConfirmations,
+	createOwner,
+	emailedLink,
+	expectNoViolations,
+	signOut,
+	uniqueEmail
+} from './helpers';
 
 test('signed-out pages meet WCAG AA', async ({ page }) => {
 	for (const path of ['/', '/login', '/signup', '/forgot-password', '/reset-password']) {

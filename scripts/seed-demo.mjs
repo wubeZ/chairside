@@ -3,18 +3,23 @@
  * Creates a demo company with realistic data, for showing the app. Re-running replaces it, and
  * touches nothing else. Dates are relative to today, so the dashboard always has something on.
  *
- * The password below is public, so this refuses to run against anything but a local database.
+ * The demo password is public, so this refuses to run against anything but a local database,
+ * unless DEMO_SEED_HOST names the database's host. That is only for the public demo, which runs
+ * with DEMO_MODE=true so visitors can't change the shared login.
  *
  * Usage: npm run db:seed
  */
 import { hash } from '@node-rs/argon2';
 import { DateTime } from 'luxon';
 import postgres from 'postgres';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/lib/demo.ts';
 
 const COMPANY_ID = '00000000-0000-4000-8000-00000000d3e0';
 const OWNER_ID = 'demo-owner';
-const EMAIL = 'demo@example.com';
-const PASSWORD = 'demo-salon-password';
+const EMAIL = DEMO_EMAIL;
+const PASSWORD = DEMO_PASSWORD;
+/** The public booking page is /book/glow-studio. */
+const BOOKING_SLUG = 'glow-studio';
 const ZONE = 'America/New_York';
 const WEEKS_OF_HISTORY = 10;
 const WEEKS_AHEAD = 2;
@@ -23,7 +28,8 @@ const url = process.env.DATABASE_ADMIN_URL;
 if (!url) throw new Error('DATABASE_ADMIN_URL is not set');
 
 const { hostname } = new URL(url);
-if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+if (!isLocal && hostname !== process.env.DEMO_SEED_HOST) {
 	throw new Error(`Refusing to seed demo data with a public password on ${hostname}`);
 }
 
@@ -94,8 +100,8 @@ try {
 			values ('demo-account', ${OWNER_ID}, 'credential', ${OWNER_ID}, ${passwordHash})
 		`;
 		await tx`
-			insert into company (id, name, currency, locale)
-			values (${COMPANY_ID}, 'Glow Studio', 'USD', 'en-US')
+			insert into company (id, name, currency, locale, booking_enabled, booking_slug)
+			values (${COMPANY_ID}, 'Glow Studio', 'USD', 'en-US', true, ${BOOKING_SLUG})
 		`;
 		await tx`
 			insert into membership (company_id, user_id, role)
@@ -269,6 +275,7 @@ try {
 	});
 
 	console.log(`Demo company ready. Sign in with ${EMAIL} / ${PASSWORD}`);
+	console.log(`Its online booking page is /book/${BOOKING_SLUG}`);
 } finally {
 	await sql.end();
 }

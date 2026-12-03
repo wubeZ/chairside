@@ -7,6 +7,7 @@
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import AuthSubmit from '#lib/components/AuthSubmit.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
+	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { keepValues } from '#lib/forms.ts';
@@ -59,86 +60,95 @@
 
 <PageHeader title={m.account_title()} description={data.user.email} />
 
-<div class="grid gap-6 lg:grid-cols-2">
-	<section aria-labelledby="profile-heading" class="card">
-		<div class="card-header">
-			<h2 id="profile-heading" class="section-title flex items-center gap-2">
-				<UserRound class="size-4 text-fg-subtle" aria-hidden="true" />
-				{m.account_profile()}
-			</h2>
-		</div>
-		<form method="POST" action="?/saveProfile" use:enhance={keepValues} class="card-body space-y-4">
-			<Field
-				label={m.field_name()}
-				name="name"
-				autocomplete="name"
-				required
-				value={form?.values?.name ?? data.user.name}
-				error={form?.errors?.name}
-			/>
-			<p class="text-xs text-fg-muted">{m.account_email_note({ email: data.user.email })}</p>
-			<button type="submit" class="btn btn-primary">{m.common_save()}</button>
-		</form>
-	</section>
-
-	<section aria-labelledby="password-heading" class="card">
-		<div class="card-header">
-			<h2 id="password-heading" class="section-title flex items-center gap-2">
-				<KeyRound class="size-4 text-fg-subtle" aria-hidden="true" />
-				{m.account_password()}
-			</h2>
-		</div>
-		<form method="POST" onsubmit={changePassword} class="card-body space-y-4">
-			<FormMessage kind="error" message={passwordError} />
-			<Field
-				label={m.account_current_password()}
-				name="currentPassword"
-				type="password"
-				autocomplete="current-password"
-				required
-				bind:value={currentPassword}
-			/>
-			<Field
-				label={m.field_new_password()}
-				name="newPassword"
-				type="password"
-				autocomplete="new-password"
-				required
-				minlength={10}
-				hint={m.account_password_hint()}
-				bind:value={newPassword}
-			/>
-			<div class="max-w-xs">
-				<AuthSubmit label={m.account_change_password()} {pending} />
+{#if data.demo}
+	<DemoNotice>{m.demo_account_locked()}</DemoNotice>
+{:else}
+	<div class="grid gap-6 lg:grid-cols-2">
+		<section aria-labelledby="profile-heading" class="card">
+			<div class="card-header">
+				<h2 id="profile-heading" class="section-title flex items-center gap-2">
+					<UserRound class="size-4 text-fg-subtle" aria-hidden="true" />
+					{m.account_profile()}
+				</h2>
 			</div>
-		</form>
-	</section>
+			<form
+				method="POST"
+				action="?/saveProfile"
+				use:enhance={keepValues}
+				class="card-body space-y-4"
+			>
+				<Field
+					label={m.field_name()}
+					name="name"
+					autocomplete="name"
+					required
+					value={form?.values?.name ?? data.user.name}
+					error={form?.errors?.name}
+				/>
+				<p class="text-xs text-fg-muted">{m.account_email_note({ email: data.user.email })}</p>
+				<button type="submit" class="btn btn-primary">{m.common_save()}</button>
+			</form>
+		</section>
 
-	<section aria-labelledby="sessions-heading" class="card overflow-hidden lg:col-span-2">
-		<div class="card-header">
-			<h2 id="sessions-heading" class="section-title flex items-center gap-2">
-				<Monitor class="size-4 text-fg-subtle" aria-hidden="true" />
-				{m.account_sessions()}
-			</h2>
-			{#if data.sessions.length > 1}
-				<form method="POST" action="?/signOutOthers" use:enhance>
-					<button type="submit" class="btn btn-secondary btn-sm">
-						<LogOut class="size-4" aria-hidden="true" />
-						{m.account_sign_out_others()}
-					</button>
-				</form>
-			{/if}
-		</div>
-		<ul class="divide-y divide-border">
-			{#each data.sessions as session (session.id)}
-				<li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
-					<span class="font-medium">{deviceLabel(session.device)}</span>
-					<span class="flex items-center gap-3 text-fg-muted">
-						{m.account_last_active({ when: session.lastActive })}
-						{#if session.current}<Badge tone="success">{m.account_this_device()}</Badge>{/if}
-					</span>
-				</li>
-			{/each}
-		</ul>
-	</section>
-</div>
+		<section aria-labelledby="password-heading" class="card">
+			<div class="card-header">
+				<h2 id="password-heading" class="section-title flex items-center gap-2">
+					<KeyRound class="size-4 text-fg-subtle" aria-hidden="true" />
+					{m.account_password()}
+				</h2>
+			</div>
+			<form method="POST" onsubmit={changePassword} class="card-body space-y-4">
+				<FormMessage kind="error" message={passwordError} />
+				<Field
+					label={m.account_current_password()}
+					name="currentPassword"
+					type="password"
+					autocomplete="current-password"
+					required
+					bind:value={currentPassword}
+				/>
+				<Field
+					label={m.field_new_password()}
+					name="newPassword"
+					type="password"
+					autocomplete="new-password"
+					required
+					minlength={10}
+					hint={m.account_password_hint()}
+					bind:value={newPassword}
+				/>
+				<div class="max-w-xs">
+					<AuthSubmit label={m.account_change_password()} {pending} />
+				</div>
+			</form>
+		</section>
+
+		<section aria-labelledby="sessions-heading" class="card overflow-hidden lg:col-span-2">
+			<div class="card-header">
+				<h2 id="sessions-heading" class="section-title flex items-center gap-2">
+					<Monitor class="size-4 text-fg-subtle" aria-hidden="true" />
+					{m.account_sessions()}
+				</h2>
+				{#if data.sessions.length > 1}
+					<form method="POST" action="?/signOutOthers" use:enhance>
+						<button type="submit" class="btn btn-secondary btn-sm">
+							<LogOut class="size-4" aria-hidden="true" />
+							{m.account_sign_out_others()}
+						</button>
+					</form>
+				{/if}
+			</div>
+			<ul class="divide-y divide-border">
+				{#each data.sessions as session (session.id)}
+					<li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+						<span class="font-medium">{deviceLabel(session.device)}</span>
+						<span class="flex items-center gap-3 text-fg-muted">
+							{m.account_last_active({ when: session.lastActive })}
+							{#if session.current}<Badge tone="success">{m.account_this_device()}</Badge>{/if}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	</div>
+{/if}

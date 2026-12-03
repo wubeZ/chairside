@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
+	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import Logo from '#lib/components/ui/Logo.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -43,6 +44,9 @@
 	<header class="mb-10">
 		<h1 class="text-[2rem] leading-tight font-bold tracking-[-0.02em] text-fg">{data.salonName}</h1>
 		<p class="mt-1 text-fg-muted">{m.booking_page_intro()}</p>
+		{#if page.data.demo}
+			<DemoNotice class="mt-4">{m.demo_booking_notice()}</DemoNotice>
+		{/if}
 	</header>
 
 	<main>

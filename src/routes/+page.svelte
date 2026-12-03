@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Logo from '#lib/components/ui/Logo.svelte';
 	import ThemeToggle from '#lib/components/ui/ThemeToggle.svelte';
 	import { stylistClass } from '#lib/stylist-colors.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
-	const signup = resolve('/(auth)/signup');
 	const login = resolve('/(auth)/login');
+	// The public demo has no sign-up, so the main buttons lead to the shared demo login.
+	const startHref = $derived(page.data.demo ? login : resolve('/(auth)/signup'));
+	const createLabel = $derived(page.data.demo ? m.landing_try_demo() : m.landing_create());
 
 	/** A sample morning for the picture at the top, from 9:00 to 13:00. */
 	const START = 9 * 60;
@@ -83,7 +86,7 @@
 		<div class="w-28 shrink-0"><ThemeToggle /></div>
 		<nav aria-label={m.landing_nav()} class="flex items-center gap-2">
 			<a class="btn btn-ghost" href={login}>{m.landing_sign_in()}</a>
-			<a class="btn btn-primary hidden sm:inline-flex" href={signup}>{m.landing_create()}</a>
+			<a class="btn btn-primary hidden sm:inline-flex" href={startHref}>{createLabel}</a>
 		</nav>
 	</div>
 </header>
@@ -102,7 +105,7 @@
 			</h1>
 			<p class="mt-5 max-w-[34rem] text-lg leading-relaxed text-fg-muted">{m.landing_lead()}</p>
 			<div class="mt-8 flex flex-wrap items-center gap-3">
-				<a class="btn btn-primary h-12 px-6 text-base" href={signup}>{m.landing_create()}</a>
+				<a class="btn btn-primary h-12 px-6 text-base" href={startHref}>{createLabel}</a>
 				<a class="btn btn-secondary h-12 px-6 text-base" href={login}>{m.landing_sign_in()}</a>
 			</div>
 			<p class="mt-4 text-sm text-fg-muted">{m.landing_free()}</p>
@@ -198,7 +201,7 @@
 			{m.landing_start_heading()}
 		</h2>
 		<p class="mt-2 max-w-xl text-fg-muted">{m.landing_start_text()}</p>
-		<a class="btn btn-primary mt-6 h-12 px-6 text-base" href={signup}>{m.landing_create()}</a>
+		<a class="btn btn-primary mt-6 h-12 px-6 text-base" href={startHref}>{createLabel}</a>
 	</section>
 </main>
 

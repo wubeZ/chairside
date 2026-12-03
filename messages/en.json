@@ -800,5 +800,14 @@
 	"csv_booked_price": "Booked price",
 	"csv_paid": "Paid",
 	"csv_method": "Payment method",
-	"csv_currency": "Currency"
+	"csv_currency": "Currency",
+	"demo_banner": "This is a demo with sample data. Anyone can make changes, and everything resets every night.",
+	"demo_login_title": "Try the demo",
+	"demo_login_intro": "Sign in as the owner of Glow Studio, a sample salon with clients, bookings and payments.",
+	"demo_login_fill": "Fill in the demo login",
+	"demo_action_blocked": "That's turned off in the demo.",
+	"demo_account_locked": "Account settings are turned off in the demo, because every visitor signs in to the same account.",
+	"demo_team_locked": "Invitations are turned off in the demo.",
+	"demo_booking_notice": "This is a demo salon. Don't enter real personal details. Demo bookings are deleted every night.",
+	"landing_try_demo": "Try the demo"
 }
