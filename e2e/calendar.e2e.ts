@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, createOwner, signOut } from './helpers';
+import { acceptConfirmations, chooseLocation, createOwner, signOut } from './helpers';
 
 const MONDAY = '2030-01-07';
 const PAST_MONDAY = '2026-01-12';
@@ -301,7 +301,7 @@ test('a location or stylist with upcoming appointments can’t be deactivated', 
 	await expect(page).toHaveURL('/settings/locations');
 
 	await page.goto('/dashboard');
-	await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Downtown' });
+	await chooseLocation(page, { label: 'Downtown' });
 	await expect(page.getByLabel('Location', { exact: true })).toHaveValue(/[0-9a-f-]{36}/);
 	await book(page);
 
@@ -353,7 +353,7 @@ test('a chain chooses a location, and each location has its own calendar', async
 	await book(page);
 	await expect(page.getByRole('link', { name: /Jane Doe/ })).toBeVisible();
 
-	await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Uptown' });
+	await chooseLocation(page, { label: 'Uptown' });
 	await expect(page.getByRole('heading', { name: 'Uptown' })).toBeVisible();
 	await expect(page.getByText('No stylists work at Uptown yet.')).toBeVisible();
 	await expect(page.getByRole('link', { name: /Jane Doe/ })).toHaveCount(0);
@@ -383,7 +383,7 @@ test('stylists are matched by location, even when two locations share a name', a
 	const stylistCounts = [];
 	for (const value of values) {
 		await page.goto('/dashboard');
-		await page.getByLabel('Location', { exact: true }).selectOption(value as string);
+		await chooseLocation(page, value as string);
 		await page.waitForLoadState('networkidle');
 		await page.goto('/calendar/new');
 		stylistCounts.push(await page.getByLabel('Stylist').getByRole('option').count());

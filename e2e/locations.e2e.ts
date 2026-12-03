@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, createOwner, signOut } from './helpers';
+import { acceptConfirmations, chooseLocation, createOwner, signOut } from './helpers';
 
 async function addLocation(page: Page, name: string, timeZone = 'Europe/Paris') {
 	await page.goto('/settings/locations/new');
@@ -24,16 +24,15 @@ test('a chain can add locations and switch between them', async ({ page }) => {
 	await expect(row).toContainText('Active');
 
 	await page.goto('/dashboard');
-	const switcher = page.getByLabel('Location', { exact: true });
 	await expect(page.getByText(/ at all locations\. /)).toBeVisible();
 
-	await switcher.selectOption({ label: 'Uptown' });
+	await chooseLocation(page, { label: 'Uptown' });
 	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 
 	await page.reload();
 	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 
-	await switcher.selectOption({ label: 'All locations' });
+	await chooseLocation(page, { label: 'All locations' });
 	await expect(page.getByText(/ at all locations\. /)).toBeVisible();
 });
 

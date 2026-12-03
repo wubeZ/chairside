@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
 	acceptConfirmations,
+	chooseLocation,
 	createOwner,
 	emailedLink,
 	expectNoViolations,
@@ -73,7 +74,7 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await expectNoViolations(page, 'locations');
 
 	await page.goto('/dashboard');
-	await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Downtown' });
+	await chooseLocation(page, { label: 'Downtown' });
 	await expect(page.getByText(/ at Downtown\. /)).toBeVisible();
 	await expectNoViolations(page, 'dashboard with switcher');
 

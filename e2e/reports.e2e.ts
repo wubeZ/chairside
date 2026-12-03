@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, createOwner, signIn, signOut } from './helpers';
+import { acceptConfirmations, chooseLocation, createOwner, signIn, signOut } from './helpers';
 
 async function addService(page: Page, name: string, price: string) {
 	await page.goto('/services/new');
@@ -171,10 +171,8 @@ test('a chain sees company totals, a comparison, and can filter to one location'
 	await addStylist(page, 'Sam Rivera', 'Downtown');
 	await addStylist(page, 'Alex Kim', 'Uptown');
 
-	const switcher = page.getByLabel('Location', { exact: true });
-
 	await page.goto('/dashboard');
-	await switcher.selectOption({ label: 'Downtown' });
+	await chooseLocation(page, { label: 'Downtown' });
 	await expect(page.getByText(/ at Downtown\. /)).toBeVisible();
 	await visit(page, {
 		client: 'Jane Doe',
@@ -185,7 +183,7 @@ test('a chain sees company totals, a comparison, and can filter to one location'
 	});
 
 	await page.goto('/dashboard');
-	await switcher.selectOption({ label: 'Uptown' });
+	await chooseLocation(page, { label: 'Uptown' });
 	await expect(page.getByText(/ at Uptown\. /)).toBeVisible();
 	await visit(page, {
 		client: 'Priya Shah',
@@ -203,7 +201,7 @@ test('a chain sees company totals, a comparison, and can filter to one location'
 	await expect(comparison.getByRole('row', { name: /Downtown/ })).toContainText('$30.00');
 	await expect(comparison.getByRole('row', { name: /Uptown/ })).toContainText('$50.00');
 
-	await switcher.selectOption({ label: 'All locations' });
+	await chooseLocation(page, { label: 'All locations' });
 	await expect(page).toHaveURL(/from=2026-02-01/);
 	await expect(statValue(page, 'Revenue')).toHaveText('$80.00');
 	await expect(page.getByText('All locations', { exact: true }).last()).toBeVisible();

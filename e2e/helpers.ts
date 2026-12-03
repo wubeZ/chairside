@@ -95,3 +95,16 @@ export async function expectNoViolations(page: Page, label: string) {
 
 	expect(summary, `Accessibility problems on ${label}`).toEqual([]);
 }
+
+/**
+ * Chooses a location in the sidebar switcher. The switcher only submits once the page has
+ * hydrated, so a choice made before that is silently lost. Submitting loads the page again, and
+ * this waits for that too, so the next step can't cancel the switch.
+ */
+export async function chooseLocation(page: Page, option: string | { label: string }) {
+	await page.waitForLoadState('networkidle');
+	const reloaded = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame());
+	await page.getByLabel('Location', { exact: true }).selectOption(option);
+	await reloaded;
+	await page.waitForLoadState('networkidle');
+}
