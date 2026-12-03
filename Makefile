@@ -11,7 +11,7 @@ NVM_SH := $(or $(NVM_DIR),$(HOME)/.nvm)/nvm.sh
 NODE := if [ -s "$(NVM_SH)" ]; then . "$(NVM_SH)" && nvm use --silent >/dev/null; fi;
 
 .PHONY: help setup dev build preview check lint format test test-unit test-e2e verify \
-	db-start db-stop db-setup db-generate db-migrate db-seed db-studio reset-link \
+	db-start db-stop db-setup db-generate db-migrate db-seed db-studio reset-link screenshots \
 	docker-build docker-run
 
 help: ## List the commands
@@ -81,6 +81,9 @@ db-seed: ## Create or replace the demo company (local only)
 
 db-studio: ## Browse the database in Drizzle Studio
 	@$(NODE) npm run db:studio
+
+screenshots: ## Retake the README screenshots (needs make db-seed and make dev running)
+	@$(NODE) npm run screenshots
 
 ## Support
 
