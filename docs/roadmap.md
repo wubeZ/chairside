@@ -10,8 +10,10 @@ with a review and its own commit, as in v1.
 ## Decisions
 
 - Email will go through Resend once there's a domain. Until then, invitation and password reset links are shared by hand. Development and tests keep using the console and the test outbox.
-- There is no GitHub repository for now. Instead of running tests on every push, one local
-  command runs every check before each commit.
+- The code is on GitHub, and GitHub Actions runs every check on each push and pull request
+  (added 2026-11-11). `npm run verify` runs the same checks locally before each commit.
+- The code is licensed under AGPL-3.0 (decided 2026-12-03), so the repository can be public
+  while the owner keeps the option to sell Chairside or license it commercially.
 - The hosting choice waits until Phase 10. Phases 7 to 9 must not depend on any one host.
 - Online booking clients enter their name, email and phone, with no account. The confirmation
   email has a private link for cancelling.

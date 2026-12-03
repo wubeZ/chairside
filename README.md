@@ -109,3 +109,8 @@ when it can't. The image also has a Docker health check that uses it.
 - Behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH`. Otherwise all visitors share one rate limit bucket, keyed on the proxy's address.
 - Never set `RATE_LIMIT_DISABLED` or `EMAIL_DEV_OUTBOX` in production.
 - The location map uses OpenStreetMap's free tiles and address search, straight from the browser. Their usage policies allow this light use, as long as the map shows its attribution, which it does. They give no guarantee of service. If traffic grows, switch the tile address in `LocationMap.svelte` to a paid provider or self-hosted tiles.
+
+## License
+
+Chairside is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you run a
+modified version as a service, the AGPL requires you to offer its source code to your users.
