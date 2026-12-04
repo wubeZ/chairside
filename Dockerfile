@@ -1,7 +1,7 @@
 # Production image. Build with `docker build -t chairside .`
 # See README.md, "Deploying with Docker", for the environment variables it needs.
 
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
@@ -12,7 +12,7 @@ RUN DATABASE_URL=postgres://build-placeholder ORIGIN=http://build-placeholder \
 	BETTER_AUTH_SECRET=build-placeholder-never-used-at-runtime \
 	npm run build && npm prune --omit=dev
 
-FROM node:24-slim
+FROM node:26-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app/package.json ./
