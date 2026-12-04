@@ -111,6 +111,7 @@ email provider and a map tile plan.
 
 ## Later candidates
 
-These came up during v1 and remain open: split payments and tips, part-day time off, week
-start per company, editable formula notes, changing your own password or name, appointment
-reminders, stylist logins, billing for salons, and a manual screen reader review.
+These came up during v1 and remain open: split payments and tips, part-day time off, automatic
+appointment reminders, stylist logins, billing for salons, and a manual screen reader review.
+Each one, and each Phase 10 task, is tracked as a
+[GitHub issue](https://github.com/wubeZ/chairside/issues).
