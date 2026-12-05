@@ -106,7 +106,7 @@ email provider and a map tile plan.
 
 - Choose a host and Postgres provider, then deploy using the Phase 7 Dockerfile.
 - Set up a domain, HTTPS, daily database backups with a tested restore, and error alerts.
-- Go through the "Before deploying" list in the README.
+- Go through the "Before deploying" list in [deploying.md](deploying.md).
 - Onboard the pilot salons, and collect feedback to decide what comes next.
 
 ## Later candidates

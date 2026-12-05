@@ -1,5 +1,5 @@
 # Production image. Build with `docker build -t chairside .`
-# See README.md, "Deploying with Docker", for the environment variables it needs.
+# See docs/deploying.md, "Deploying with Docker", for the environment variables it needs.
 
 FROM node:24-slim AS build
 WORKDIR /app
