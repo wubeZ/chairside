@@ -8,6 +8,11 @@ to run their appointment calendar, keep client records and colour formulas, take
 and record payments, across one or many locations.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calendar-drag-dark.gif">
+  <img src="docs/screenshots/calendar-drag-light.gif" alt="An appointment dragged to 10:00 AM on the day calendar, then dragged onto the stylist's next appointment, which the app refuses: This stylist already has an appointment at that time.">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calendar-dark.png">
   <img src="docs/screenshots/calendar-light.png" alt="The day calendar for one location, with a column per stylist and the current time marked">
 </picture>
@@ -49,8 +54,8 @@ and record payments, across one or many locations.
   </tr>
 </table>
 
-Screenshots show the demo salon from `npm run db:seed`. Each has a light and a dark version, and
-GitHub shows the one that matches your theme.
+The GIF and screenshots show the demo salon from `npm run db:seed`. Each has a light and a dark
+version, and GitHub shows the one that matches your theme.
 
 ## How it's built
 
@@ -124,7 +129,7 @@ first when nvm is installed.
 | `npm run db:generate` / `npm run db:migrate` | Create / apply schema migrations                              |
 | `npm run db:seed`                            | Create or replace a demo company (local only)                 |
 | `npm run db:studio`                          | Browse the database in Drizzle Studio                         |
-| `npm run screenshots`                        | Retake the README screenshots of the demo salon               |
+| `npm run screenshots`                        | Retake the README screenshots and demo GIF (needs ffmpeg)     |
 
 Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
 

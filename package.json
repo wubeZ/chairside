@@ -28,7 +28,7 @@
 		"paraglide": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
 		"db:setup": "./scripts/db-setup.sh",
 		"db:seed": "node --env-file=.env scripts/seed-demo.mjs",
-		"screenshots": "node scripts/screenshots.mjs",
+		"screenshots": "node scripts/screenshots.mjs && node scripts/demo-gif.mjs",
 		"reset-link": "node --env-file=.env scripts/reset-link.mjs",
 		"verify": "npm run check && npm run lint && npm test && npm run build"
 	},

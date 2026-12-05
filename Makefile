@@ -82,7 +82,7 @@ db-seed: ## Create or replace the demo company (local only)
 db-studio: ## Browse the database in Drizzle Studio
 	@$(NODE) npm run db:studio
 
-screenshots: ## Retake the README screenshots (needs make db-seed and make dev running)
+screenshots: ## Retake the README screenshots and demo GIF (needs make db-seed, make dev and ffmpeg)
 	@$(NODE) npm run screenshots
 
 ## Support
