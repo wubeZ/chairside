@@ -5,6 +5,8 @@
  *
  *   npm run screenshots
  *
+ * which also records the demo GIF with demo-gif.mjs, after the screenshots, because the GIF
+ * moves an appointment while it records.
  * SCREENSHOTS_URL changes the address, which is http://localhost:5173 by default.
  *
  * Native date fields use the date format of the computer's region, which the browser settings
@@ -13,9 +15,8 @@
  */
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
-import { DEMO_EMAIL, DEMO_PASSWORD } from '../src/lib/demo.ts';
+import { contextOptions, setTheme, signIn } from './readme-browser.mjs';
 
-const BASE_URL = process.env.SCREENSHOTS_URL ?? 'http://localhost:5173';
 const OUT_DIR = 'docs/screenshots';
 
 /** Each page to capture: a file name, and how to get there from a signed-in dashboard. */
@@ -67,30 +68,16 @@ const SHOTS = [
 	}
 ];
 
-async function signIn(page) {
-	await page.goto('/login');
-	await page.waitForLoadState('networkidle');
-	await page.getByLabel('Email').fill(DEMO_EMAIL);
-	await page.getByLabel('Password').fill(DEMO_PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
-	await page.waitForURL('**/dashboard');
-}
-
 await mkdir(OUT_DIR, { recursive: true });
 const browser = await chromium.launch();
 
 try {
 	for (const theme of ['light', 'dark']) {
 		const context = await browser.newContext({
-			baseURL: BASE_URL,
-			viewport: { width: 1280, height: 800 },
-			deviceScaleFactor: 2,
-			colorScheme: theme,
-			// The demo salon's settings, so dates and times look the way its staff see them.
-			locale: 'en-US',
-			timezoneId: 'America/New_York'
+			...contextOptions(theme, { width: 1280, height: 800 }),
+			deviceScaleFactor: 2
 		});
-		await context.addCookies([{ name: 'theme', value: theme, url: BASE_URL }]);
+		await setTheme(context, theme);
 		const page = await context.newPage();
 		await signIn(page);
 
