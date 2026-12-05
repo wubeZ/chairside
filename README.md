@@ -17,20 +17,6 @@ and record payments, across one or many locations.
   <img src="docs/screenshots/calendar-light.png" alt="The day calendar for one location, with a column per stylist and the current time marked">
 </picture>
 
-## What it does
-
-- **Calendar.** Day and week views per location, in that location's time zone, with
-  drag-to-reschedule. The database rejects any booking that would give a stylist two overlapping
-  appointments, at any location.
-- **Clients.** Profiles, search, CSV import, colour formula notes and visit history across
-  locations. Owners can export a client's data or erase it on request.
-- **Online booking.** Each salon gets a public page where clients pick a location, services,
-  stylist and free time, with no account needed.
-- **Payments and reports.** Record what was paid, then see revenue, visits and no-shows per
-  location or for the whole company, with CSV export.
-- **Teams.** Owners invite admins, and every company's data is isolated from every other
-  company's by PostgreSQL row-level security.
-
 <table>
   <tr>
     <td><picture>
@@ -57,6 +43,20 @@ and record payments, across one or many locations.
 The GIF and screenshots show the demo salon from `npm run db:seed`. Each has a light and a dark
 version, and GitHub shows the one that matches your theme.
 
+## What it does
+
+- **Calendar.** Day and week views per location, in that location's time zone, with
+  drag-to-reschedule. The database rejects any booking that would give a stylist two overlapping
+  appointments, at any location.
+- **Clients.** Profiles, search, CSV import, colour formula notes and visit history across
+  locations. Owners can export a client's data or erase it on request.
+- **Online booking.** Each salon gets a public page where clients pick a location, services,
+  stylist and free time, with no account needed.
+- **Payments and reports.** Record what was paid, then see revenue, visits and no-shows per
+  location or for the whole company, with CSV export.
+- **Teams.** Owners invite admins, and every company's data is isolated from every other
+  company's by PostgreSQL row-level security.
+
 ## How it's built
 
 - **One database, isolated tenants.** Every company-owned table has row-level security. The app
@@ -82,12 +82,14 @@ version, and GitHub shows the one that matches your theme.
 SvelteKit 3, Svelte 5, TypeScript (strict), Tailwind CSS 4, PostgreSQL 18, Drizzle ORM,
 Paraglide (UI text), Vitest and Playwright.
 
-## Prerequisites
+## Getting started
+
+You need:
 
 - Node 24 (`nvm use` picks up the version from `.nvmrc`; SvelteKit 3 needs at least 22.17)
 - Docker, for the local database
 
-## Getting started
+Then:
 
 ```sh
 make setup   # installs packages and the test browser, creates .env, starts and migrates Postgres
@@ -133,82 +135,13 @@ first when nvm is installed.
 
 Tests use the separate `salon_test` database and need local Postgres running (`npm run db:setup`).
 
-## Continuous integration
-
 GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and every pull request.
 It runs the same steps as `npm run verify`, against a Postgres that `npm run db:setup` starts
 on the runner. If browser tests fail, the run's summary page has a `playwright-results`
 download with traces and screenshots.
 
-## Support commands
-
-Until Chairside sends email, password resets need a hand from someone with server access:
-
-```sh
-npm run reset-link -- person@example.com
-```
-
-This prints a one-time link that works for an hour, like the one a reset email would contain.
-Send it to the person yourself. It reads `DATABASE_ADMIN_URL` and `ORIGIN` from `.env`. Owners
-share invitation links themselves from the Team page.
-
-## Deploying with Docker
-
-```sh
-docker build -t chairside .
-docker run -p 3000:3000 --env-file production.env chairside
-```
-
-On start, the container applies any new database migrations, then serves the app on port 3000.
-It needs these environment variables:
-
-| Variable             | Purpose                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`       | The `salon_app` role's connection, used by the app                                                           |
-| `DATABASE_ADMIN_URL` | The database owner's connection, used only for migrations. Leave it out to run migrations as a separate step |
-| `ORIGIN`             | The public address, such as `https://app.example.com`                                                        |
-| `BETTER_AUTH_SECRET` | A unique secret: `openssl rand -base64 32`                                                                   |
-| `BODY_SIZE_LIMIT`    | `3M`, so CSV imports aren't rejected                                                                         |
-
-The host can watch `/health`, which returns 200 while the app can reach its database and 503
-when it can't. The image also has a Docker health check that uses it.
-
-## Before deploying
-
-- Connect an email provider in `src/lib/server/email.ts`. Until then, sending email in production fails, so password reset and invitations will not work.
-- Run migrations as the database owner, using `DATABASE_ADMIN_URL`. The migration role must be able to create the `btree_gist` and `unaccent` extensions, used for double-booking protection and accent-insensitive search. Database owners can on Postgres 13 or newer.
-- Give the `salon_app` role a strong password (`ALTER ROLE salon_app LOGIN PASSWORD '...'`), and use it in `DATABASE_URL`. Never point `DATABASE_URL` at an owner or superuser, because row-level security does not apply to those.
-- Set `ORIGIN` to the public URL and generate a unique `BETTER_AUTH_SECRET`. The app uses `ORIGIN` for auth and for links in emails.
-- Set `BODY_SIZE_LIMIT=3M`. The server's default of 512K would reject CSV imports below the app's own 2 MB limit.
-- The server assumes HTTPS and reads the host from the `Host` header, and these must match `ORIGIN`, or sign-in returns 404 and forms return 403. If your proxy changes them, set `HOST_HEADER` and `PROTOCOL_HEADER`. Plain HTTP also needs `PROTOCOL_HEADER`.
-- Behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH`. Otherwise all visitors share one rate limit bucket, keyed on the proxy's address.
-- Never set `RATE_LIMIT_DISABLED` or `EMAIL_DEV_OUTBOX` in production.
-- The location map uses OpenStreetMap's free tiles and address search, straight from the browser. Their usage policies allow this light use, as long as the map shows its attribution, which it does. They give no guarantee of service. If traffic grows, switch the tile address in `LocationMap.svelte` to a paid provider or self-hosted tiles.
-
-## Running a public demo
-
-Set `DEMO_MODE=true` to run Chairside as a public demo, where every visitor signs in to one
-shared account. In demo mode:
-
-- The login page shows the demo login, with a button that fills it in.
-- Sign-up, password reset and invitations are off, and those pages lead to the login page.
-- The auth API only allows signing in, signing out and reading the session. Changing the
-  password, name or email, or ending other sessions, returns 403.
-- The account page doesn't list sessions, because they would show other visitors' devices.
-- Every page in the app shows a banner saying the data resets every night, and the online
-  booking page asks visitors not to enter real details.
-
-To create or reset the demo data, run the seed script with the owner's connection. It refuses
-any host but `localhost`, unless `DEMO_SEED_HOST` names the database's host exactly:
-
-```sh
-DATABASE_ADMIN_URL="postgres://owner:...@db.example.com/chairside" \
-DEMO_SEED_HOST=db.example.com node scripts/seed-demo.mjs
-```
-
-The demo login is `demo@example.com` with the password `demo-salon-password`, and the demo
-salon's booking page is `/book/glow-studio`. Running the seed again replaces the demo company
-and signs everyone out. It touches no other company.
+To run Chairside on a server, see [docs/deploying.md](docs/deploying.md). It covers the Docker
+image, the checklist before deploying, the public demo mode and the support commands.
 
 ## License
 
