@@ -18,7 +18,8 @@ export default defineConfig({
 			env: { RATE_LIMIT_DISABLED: 'true' }
 		},
 		{
-			command: 'npm run preview -- --mode test --port 4174 --strictPort',
+			// Vite refuses a second preview of the same project unless told this one is on purpose.
+			command: 'npm run preview -- --mode test --port 4174 --strictPort --bypass-lock',
 			port: 4174,
 			reuseExistingServer: false,
 			env: { RATE_LIMIT_DISABLED: 'true', DEMO_MODE: 'true', ORIGIN: DEMO_URL }
