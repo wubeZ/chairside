@@ -44,7 +44,7 @@ a company with one location, and the location controls stay out of its way.
 **Services and staff**
 
 - One company-wide service menu with name, category, price, duration and active/inactive status
-- Staff profiles, time off, and the services each person performs
+- Staff profiles, time off (whole days or part of a day), and the services each person performs
 - Staff can work at more than one location, with weekly working hours set per location
 
 **Appointment calendar**
@@ -198,7 +198,7 @@ Each phase ends with a review from you and its own git commit.
 - Currency locks once a company has a service, because prices are stored in minor units of that currency.
 - Services and staff are deactivated rather than deleted, so history stays intact.
 - Every service needs a category. Categories are free text, with existing ones suggested.
-- Time off is whole days in v1. Part-day absences are a later candidate.
+- Time off is whole days, or part of one day with a start and end time (added 2026-12-07). Like the dates, the times are local to whichever location the stylist works at. Online booking keeps services out of part-day time off, but a buffer may run into it, as it may run past closing.
 - Staff working hours are not checked against location opening hours or against each other. The double-booking rule in Phase 4 prevents actual clashes.
 - The services and staff lists always show the whole company, regardless of the location switcher.
 - Clients have a required first name and an optional last name, so single names work.

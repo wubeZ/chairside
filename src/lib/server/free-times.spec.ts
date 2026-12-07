@@ -50,9 +50,24 @@ describe('freeTimes', () => {
 
 	it('offers nothing when the location is closed or the stylist is off', () => {
 		expect(times({ date: '2030-01-13' })).toEqual([]);
-		const off = stylist('sam', { timeOff: [{ startDate: '2030-01-06', endDate: '2030-01-08' }] });
+		const off = stylist('sam', {
+			timeOff: [{ startDate: '2030-01-06', endDate: '2030-01-08', startTime: null, endTime: null }]
+		});
 		expect(times({ candidates: [off] })).toEqual([]);
 		expect(times({ candidates: [stylist('sam', { hours: null })] })).toEqual([]);
+	});
+
+	it('keeps the service out of part-day time off, though its buffer may run into it', () => {
+		const timeOff = [
+			{ startDate: MONDAY, endDate: MONDAY, startTime: '12:00:00', endTime: '14:00:00' }
+		];
+		const result = times({ candidates: [stylist('sam', { timeOff })], bufferMinutes: 15 });
+
+		// 11:00 + 60 ends right as the time off starts; its buffer is cleanup.
+		expect(result).toContain('11:00');
+		expect(result).not.toContain('11:15');
+		expect(result).not.toContain('13:45');
+		expect(result).toContain('14:00');
 	});
 
 	it('avoids existing bookings and their buffers, and leaves room for its own buffer', () => {

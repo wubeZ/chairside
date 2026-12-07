@@ -129,10 +129,31 @@ describe('buildDayView', () => {
 	});
 
 	it('marks time off only on the days it covers', () => {
-		const timeOff = [{ staffId: 'sam', startDate: MONDAY, endDate: MONDAY }];
+		const timeOff = [
+			{ staffId: 'sam', startDate: MONDAY, endDate: MONDAY, startTime: null, endTime: null }
+		];
 
 		expect(buildDayView(MONDAY, input({ timeOff })).columns[0]?.isOff).toBe(true);
 		expect(buildDayView('2026-01-13', input({ timeOff })).columns[0]?.isOff).toBe(false);
+	});
+
+	it('shows part-day time off as times in the column, not as a day off', () => {
+		const timeOff = [
+			{
+				staffId: 'sam',
+				startDate: MONDAY,
+				endDate: MONDAY,
+				startTime: '14:00:00',
+				endTime: '17:00:00'
+			}
+		];
+		const [column] = buildDayView(MONDAY, input({ timeOff })).columns;
+
+		expect(column?.isOff).toBe(false);
+		expect(column?.partDayOff).toEqual([
+			{ startMinute: 840, endMinute: 1020, label: expect.stringMatching(/^14:00\s?–\s?17:00$/) }
+		]);
+		expect(buildDayView('2026-01-13', input({ timeOff })).columns[0]?.partDayOff).toEqual([]);
 	});
 
 	it('clips an appointment crossing midnight to each day', () => {
@@ -227,7 +248,15 @@ describe('buildWeekView', () => {
 			dates,
 			input({
 				appointments: [appt('sam', '10:00', 60, 'cancelled')],
-				timeOff: [{ staffId: 'sam', startDate: MONDAY, endDate: '2026-01-13' }]
+				timeOff: [
+					{
+						staffId: 'sam',
+						startDate: MONDAY,
+						endDate: '2026-01-13',
+						startTime: null,
+						endTime: null
+					}
+				]
 			})
 		);
 

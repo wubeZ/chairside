@@ -133,6 +133,19 @@ test('time off is validated, listed and removed', async ({ page }) => {
 
 	await row.getByRole('button').click();
 	await expect(page.getByText('No time off recorded.')).toBeVisible();
+
+	// Part of one day needs both times.
+	await page.getByLabel('First day off').fill('2026-12-24');
+	await page.getByLabel('Last day off').fill('2026-12-24');
+	await page.getByLabel('From (optional)').fill('14:00');
+	await page.getByLabel('Note (optional)').fill('Dentist');
+	await page.getByRole('button', { name: 'Add time off' }).click();
+	await expect(page.getByText('Enter both times, or leave both empty.')).toBeVisible();
+
+	await page.getByLabel('Until (optional)').fill('17:00');
+	await page.getByRole('button', { name: 'Add time off' }).click();
+	const partDay = page.getByRole('row', { name: /Dentist/ });
+	await expect(partDay).toContainText(/Dec 24, 2026, 2:00\s?–\s?5:00\sPM/);
 });
 
 test('a staff member can be deactivated and reactivated', async ({ page }) => {

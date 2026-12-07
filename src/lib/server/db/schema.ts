@@ -16,6 +16,7 @@ import {
 	primaryKey,
 	smallint,
 	text,
+	time,
 	timestamp,
 	unique,
 	uniqueIndex,
@@ -273,7 +274,10 @@ export const staffLocationHours = pgTable(
 	]
 );
 
-/** Whole days, inclusive, as calendar dates in whichever location the stylist is working. */
+/**
+ * Whole days, inclusive, or part of one day. Dates and times are local to whichever location the
+ * stylist is working at, so 14:00 means 2 PM there.
+ */
 export const staffTimeOff = pgTable(
 	'staff_time_off',
 	{
@@ -282,6 +286,9 @@ export const staffTimeOff = pgTable(
 		staffId: uuid('staff_id').notNull(),
 		startDate: date('start_date', { mode: 'string' }).notNull(),
 		endDate: date('end_date', { mode: 'string' }).notNull(),
+		/** Both set for part of a day, which also needs start_date = end_date. Both null for whole days. */
+		startTime: time('start_time'),
+		endTime: time('end_time'),
 		note: text('note').notNull().default(''),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
@@ -293,6 +300,10 @@ export const staffTimeOff = pgTable(
 		}).onDelete('cascade'),
 		index('staff_time_off_staff_idx').on(t.staffId),
 		check('staff_time_off_range', sql`end_date >= start_date`),
+		check(
+			'staff_time_off_part_day',
+			sql`(start_time is null and end_time is null) or (start_time is not null and end_time is not null and start_date = end_date and end_time > start_time)`
+		),
 		tenantPolicy('staff_time_off')
 	]
 );

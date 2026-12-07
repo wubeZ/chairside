@@ -431,6 +431,8 @@ async function createStaffData(tenant: Tenant) {
 	await addTimeOff(tenant.companyId, staffId, {
 		startDate: '2026-12-24',
 		endDate: '2026-12-26',
+		startTime: null,
+		endTime: null,
 		note: 'Private note'
 	});
 	const detail = await getStaffDetail(tenant.companyId, staffId);
@@ -585,6 +587,8 @@ describe('services and staff isolation', () => {
 				await addTimeOff(a.companyId, b.staffId, {
 					startDate: '2026-01-01',
 					endDate: '2026-01-01',
+					startTime: null,
+					endTime: null,
 					note: ''
 				})
 			).toBe(false);
@@ -714,6 +718,20 @@ describe('staff and service rules', () => {
 				})
 			)
 		).rejects.toMatchObject({ cause: { code: '23514' } });
+
+		// Part-day time off needs both times, one day, and an end after its start.
+		const partDay = { companyId: tenant.companyId, staffId: tenant.staffId };
+		for (const times of [
+			{ startDate: '2026-02-02', endDate: '2026-02-02', startTime: '14:00' },
+			{ startDate: '2026-02-02', endDate: '2026-02-03', startTime: '14:00', endTime: '17:00' },
+			{ startDate: '2026-02-02', endDate: '2026-02-02', startTime: '17:00', endTime: '14:00' }
+		]) {
+			await expect(
+				withTenant(tenant.companyId, (tx) =>
+					tx.insert(staffTimeOff).values({ ...partDay, ...times })
+				)
+			).rejects.toMatchObject({ cause: { code: '23514' } });
+		}
 
 		await withTenant(tenant.companyId, (tx) =>
 			tx.delete(company).where(eq(company.id, tenant.companyId))

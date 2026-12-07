@@ -80,9 +80,22 @@ describe('bookingWarnings', () => {
 		['ending the day before', '2026-01-10', '2026-01-11', false],
 		['starting the day after', '2026-01-13', '2026-01-14', false]
 	])('handles time off %s', (_name, startDate, endDate, warns) => {
-		const warnings = bookingWarnings({ ...base, timeOff: [{ startDate, endDate }] });
+		const warnings = bookingWarnings({
+			...base,
+			timeOff: [{ startDate, endDate, startTime: null, endTime: null }]
+		});
 
 		expect(warnings.includes('time_off')).toBe(warns);
+	});
+
+	it('warns only when the appointment overlaps part-day time off', () => {
+		const timeOff = [
+			{ startDate: '2026-01-12', endDate: '2026-01-12', startTime: '14:00', endTime: '17:00' }
+		];
+
+		expect(bookingWarnings({ ...base, ...at('13:30', '14:30'), timeOff })).toEqual(['time_off']);
+		expect(bookingWarnings({ ...base, ...at('13:00', '14:00'), timeOff })).toEqual([]);
+		expect(bookingWarnings({ ...base, ...at('17:00', '18:00'), timeOff })).toEqual([]);
 	});
 
 	it('warns when any chosen service isn’t one the stylist performs', () => {
@@ -95,7 +108,7 @@ describe('bookingWarnings', () => {
 		const warnings = bookingWarnings({
 			...base,
 			...at('20:00', '21:00'),
-			timeOff: [{ startDate: '2026-01-12', endDate: '2026-01-12' }],
+			timeOff: [{ startDate: '2026-01-12', endDate: '2026-01-12', startTime: null, endTime: null }],
 			performedServiceIds: []
 		});
 

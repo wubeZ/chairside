@@ -71,6 +71,14 @@ export function formatMinutes(minutes: number, locale: string): string {
 	);
 }
 
+/** Formats a range of minutes since midnight, such as "2:00 – 5:00 PM". */
+export function formatMinutesRange(start: number, end: number, locale: string): string {
+	return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'UTC' }).formatRange(
+		Date.UTC(2000, 0, 1, 0, start),
+		Date.UTC(2000, 0, 1, 0, end)
+	);
+}
+
 export function formatLongDate(date: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, {
 		weekday: 'long',

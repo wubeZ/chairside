@@ -336,11 +336,38 @@ describe('double booking', () => {
 });
 
 describe('warnings', () => {
+	it('warns about part-day time off only when the appointment overlaps it', async () => {
+		const setup = await createSetup();
+		await addTimeOff(setup.companyId, setup.staffId, {
+			startDate: MONDAY,
+			endDate: MONDAY,
+			startTime: '14:00',
+			endTime: '17:00',
+			note: ''
+		});
+
+		const during = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ time: '13:45' })
+		);
+		expect(during).toEqual({ status: 'warnings', warnings: ['time_off'] });
+
+		const before = await createAppointment(
+			setup.companyId,
+			setup.locationId,
+			setup.booking({ time: '10:00' })
+		);
+		expect(before.status).toBe('saved');
+	});
+
 	it('warns about each problem, and books once confirmed', async () => {
 		const setup = await createSetup();
 		await addTimeOff(setup.companyId, setup.staffId, {
 			startDate: MONDAY,
 			endDate: MONDAY,
+			startTime: null,
+			endTime: null,
 			note: ''
 		});
 

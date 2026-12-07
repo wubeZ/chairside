@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateRange, isValidDate } from './dates';
+import { formatDate, formatDateRange, formatTimeOff, isValidDate } from './dates';
 
 describe('isValidDate', () => {
 	it.each(['2026-01-31', '2024-02-29', '2026-12-01'])('accepts %s', (value) => {
@@ -29,5 +29,27 @@ describe('formatting', () => {
 		expect(text).toContain('Mar');
 		expect(text).toContain('1');
 		expect(text).toContain('5');
+	});
+});
+
+describe('formatTimeOff', () => {
+	it('shows whole days as a date range', () => {
+		const entry = {
+			startDate: '2026-03-01',
+			endDate: '2026-03-01',
+			startTime: null,
+			endTime: null
+		};
+		expect(formatTimeOff(entry, 'en-US')).toBe('Mar 1, 2026');
+	});
+
+	it('shows part of a day as the date and its times', () => {
+		const entry = {
+			startDate: '2026-03-01',
+			endDate: '2026-03-01',
+			startTime: '14:00:00',
+			endTime: '17:30:00'
+		};
+		expect(formatTimeOff(entry, 'en-US')).toMatch(/^Mar 1, 2026, 2:00\s?–\s?5:30\sPM$/);
 	});
 });

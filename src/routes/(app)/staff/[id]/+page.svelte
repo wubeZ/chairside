@@ -9,7 +9,7 @@
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
-	import { formatDateRange } from '#lib/dates.ts';
+	import { formatTimeOff } from '#lib/dates.ts';
 	import { keepValues } from '#lib/forms.ts';
 	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -208,7 +208,7 @@
 					</thead>
 					<tbody>
 						{#each data.timeOff as entry (entry.id)}
-							{@const dates = formatDateRange(entry.startDate, entry.endDate, locale)}
+							{@const dates = formatTimeOff(entry, locale)}
 							<tr>
 								<td class="font-medium">{dates}</td>
 								<td class="text-fg-muted">{entry.note}</td>
@@ -236,9 +236,10 @@
 			method="POST"
 			action="?/addTimeOff"
 			use:enhance
-			class="grid items-end gap-4 border-t border-border p-5 sm:grid-cols-[1fr_1fr_2fr_auto]"
+			class="grid items-end gap-4 border-t border-border p-5 sm:grid-cols-4"
 			class:mt-5={data.timeOff.length === 0}
 		>
+			<p class="text-sm text-fg-muted sm:col-span-4">{m.time_off_times_hint()}</p>
 			<Field
 				label={m.time_off_start()}
 				name="startDate"
@@ -256,11 +257,27 @@
 				error={form?.section === 'timeOff' ? form.errors?.endDate : undefined}
 			/>
 			<Field
-				label={m.time_off_note()}
-				name="note"
-				value={form?.section === 'timeOff' ? form.values?.note : ''}
-				error={form?.section === 'timeOff' ? form.errors?.note : undefined}
+				label={m.time_off_start_time()}
+				name="startTime"
+				type="time"
+				value={form?.section === 'timeOff' ? form.values?.startTime : ''}
+				error={form?.section === 'timeOff' ? form.errors?.startTime : undefined}
 			/>
+			<Field
+				label={m.time_off_end_time()}
+				name="endTime"
+				type="time"
+				value={form?.section === 'timeOff' ? form.values?.endTime : ''}
+				error={form?.section === 'timeOff' ? form.errors?.endTime : undefined}
+			/>
+			<div class="sm:col-span-3">
+				<Field
+					label={m.time_off_note()}
+					name="note"
+					value={form?.section === 'timeOff' ? form.values?.note : ''}
+					error={form?.section === 'timeOff' ? form.errors?.note : undefined}
+				/>
+			</div>
 			<button type="submit" class="btn btn-primary">{m.time_off_add()}</button>
 		</form>
 	</section>

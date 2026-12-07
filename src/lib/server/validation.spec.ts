@@ -4,7 +4,8 @@ import {
 	fieldErrors,
 	inviteSchema,
 	locationSchema,
-	serviceSchema
+	serviceSchema,
+	timeOffSchema
 } from './validation';
 
 const validCompany = { name: 'Salon', currency: 'EUR', locale: 'de-DE', weekStart: '1' };
@@ -104,5 +105,44 @@ describe('serviceSchema buffer', () => {
 		const result = serviceSchema('USD').safeParse({ ...service, bufferMinutes });
 		expect(result.success).toBe(false);
 		expect(fieldErrors(result.error!)).toHaveProperty('bufferMinutes');
+	});
+});
+
+describe('timeOffSchema', () => {
+	const day = { startDate: '2026-12-24', endDate: '2026-12-24' };
+	const errorsFor = (value: Record<string, string>) => {
+		const result = timeOffSchema.safeParse(value);
+		return result.success ? {} : fieldErrors(result.error);
+	};
+
+	it('treats empty times as whole days', () => {
+		expect(timeOffSchema.parse({ ...day, startTime: '', endTime: '' })).toMatchObject({
+			startTime: null,
+			endTime: null
+		});
+		expect(timeOffSchema.parse(day)).toMatchObject({ startTime: null, endTime: null });
+	});
+
+	it('accepts part of one day', () => {
+		expect(timeOffSchema.parse({ ...day, startTime: '14:00', endTime: '17:30' })).toMatchObject({
+			startTime: '14:00',
+			endTime: '17:30'
+		});
+	});
+
+	it('needs both times, or neither', () => {
+		expect(errorsFor({ ...day, startTime: '14:00' })).toHaveProperty('endTime');
+		expect(errorsFor({ ...day, endTime: '17:00' })).toHaveProperty('startTime');
+	});
+
+	it('keeps part-day time off to one day, ending after it starts', () => {
+		const twoDays = { ...day, endDate: '2026-12-25', startTime: '14:00', endTime: '17:00' };
+		expect(errorsFor(twoDays)).toHaveProperty('endDate');
+		expect(errorsFor({ ...day, startTime: '14:00', endTime: '14:00' })).toHaveProperty('endTime');
+		expect(errorsFor({ ...day, startTime: '14:00', endTime: '09:00' })).toHaveProperty('endTime');
+	});
+
+	it('rejects a time that isn’t one', () => {
+		expect(errorsFor({ ...day, startTime: '25:00', endTime: '26:00' })).toHaveProperty('startTime');
 	});
 });
