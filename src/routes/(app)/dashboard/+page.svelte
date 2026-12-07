@@ -99,9 +99,9 @@
 									<span class="flex items-center gap-3">
 										<Avatar name={row.clientName} />
 										<span class="min-w-0">
-											<span class={['block', row.isOver ? 'text-fg-muted' : 'text-fg']}
-												>{row.clientName}</span
-											>
+											<span class={['block', row.isOver ? 'text-fg-muted' : 'text-fg']}>
+												{row.clientName}
+											</span>
 											<!-- On phones the stylist column is hidden, so it shows here. -->
 											<span class="block text-xs text-fg-muted sm:hidden">{row.staffName}</span>
 										</span>

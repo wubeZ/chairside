@@ -481,9 +481,9 @@
 												<CircleCheck class="size-3 shrink-0 text-success" aria-hidden="true" />
 											{/if}
 											<span class="truncate">
-												{#if short}<span class="mr-1.5 font-normal text-fg-muted"
-														>{card.timeLabel}</span
-													>{/if}{card.clientName}
+												{#if short}<span class="mr-1.5 font-normal text-fg-muted">
+														{card.timeLabel}
+													</span>{/if}{card.clientName}
 											</span>
 											{#if card.online}
 												<Globe class="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
@@ -521,8 +521,9 @@
 						>
 							<span
 								class="ml-1 w-[3.75rem] shrink-0 rounded-full bg-accent py-0.5 text-center text-[10px] font-bold text-primary-fg"
-								>{nowLabel}</span
 							>
+								{nowLabel}
+							</span>
 							<span class="h-[2px] flex-1 bg-accent"></span>
 						</div>
 					{/if}

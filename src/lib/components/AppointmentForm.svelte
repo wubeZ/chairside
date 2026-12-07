@@ -199,9 +199,9 @@
 									onclick={() => choose(client)}
 								>
 									{client.name}
-									{#if client.detail}<span class="ml-2 font-normal text-fg-muted"
-											>{client.detail}</span
-										>{/if}
+									{#if client.detail}<span class="ml-2 font-normal text-fg-muted">
+											{client.detail}
+										</span>{/if}
 								</button>
 							</li>
 						{/each}

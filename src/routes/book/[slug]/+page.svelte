@@ -69,9 +69,9 @@
 									/>
 									<span>
 										<span class="block font-medium text-fg">{place.name}</span>
-										{#if place.address}<span class="block text-sm text-fg-muted"
-												>{place.address}</span
-											>{/if}
+										{#if place.address}<span class="block text-sm text-fg-muted">
+												{place.address}
+											</span>{/if}
 									</span>
 								</label>
 							</li>

@@ -172,8 +172,9 @@
 				>
 					<span
 						class="ml-0.5 w-[3.25rem] shrink-0 rounded-full bg-accent py-0.5 text-center text-[9px] font-bold text-primary-fg"
-						>{clock(NOW)}</span
 					>
+						{clock(NOW)}
+					</span>
 					<span class="h-[2px] flex-1 bg-accent"></span>
 				</div>
 			</div>
