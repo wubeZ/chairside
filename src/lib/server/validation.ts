@@ -125,11 +125,47 @@ const dateField = z
 	.string({ error: () => m.error_date() })
 	.refine(isValidDate, { error: () => m.error_date() });
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** An optional `HH:MM` time: empty becomes null. */
+const optionalTime = z
+	.string()
+	.trim()
+	.default('')
+	.pipe(z.union([z.literal(''), z.string().regex(TIME, { error: () => m.error_time() })]))
+	.transform((value) => value || null);
+
+/** Whole days, or part of one day when both times are set. */
 export const timeOffSchema = z
-	.object({ startDate: dateField, endDate: dateField, note: text(200).default('') })
+	.object({
+		startDate: dateField,
+		endDate: dateField,
+		startTime: optionalTime,
+		endTime: optionalTime,
+		note: text(200).default('')
+	})
 	.refine((value) => value.endDate >= value.startDate, {
 		path: ['endDate'],
 		error: () => m.error_date_order()
+	})
+	.superRefine((value, context) => {
+		if ((value.startTime === null) !== (value.endTime === null)) {
+			context.addIssue({
+				code: 'custom',
+				path: [value.startTime === null ? 'startTime' : 'endTime'],
+				message: m.error_time_off_times()
+			});
+		} else if (value.startTime !== null && value.endTime !== null) {
+			if (value.endDate !== value.startDate) {
+				context.addIssue({
+					code: 'custom',
+					path: ['endDate'],
+					message: m.error_time_off_one_day()
+				});
+			} else if (value.endTime <= value.startTime) {
+				context.addIssue({ code: 'custom', path: ['endTime'], message: m.error_time_order() });
+			}
+		}
 	});
 
 export const clientSchema = z.object({
@@ -157,8 +193,6 @@ export const formulaNoteSchema = z
 		path: ['formula'],
 		error: () => m.error_note_empty()
 	});
-
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const oneOf = (allowed: readonly number[]) =>
 	z.coerce

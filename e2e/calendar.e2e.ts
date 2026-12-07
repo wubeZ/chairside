@@ -165,6 +165,33 @@ test('out-of-hours bookings and time off warn, but can go ahead', async ({ page 
 	await expect(column.getByRole('link', { name: /Jane Doe/ })).toBeVisible();
 });
 
+test('part-day time off shows in the column and warns only for bookings over it', async ({
+	page
+}) => {
+	await createSalon(page);
+
+	await page.goto('/staff');
+	await page.getByRole('link', { name: 'Edit Sam Rivera' }).click();
+	await page.getByLabel('First day off').fill(MONDAY);
+	await page.getByLabel('Last day off').fill(MONDAY);
+	await page.getByLabel('From (optional)').fill('14:00');
+	await page.getByLabel('Until (optional)').fill('17:00');
+	await page.getByRole('button', { name: 'Add time off' }).click();
+	await expect(page.getByRole('button', { name: /Remove time off/ })).toBeVisible();
+
+	// The morning is free as usual.
+	await book(page, { time: '10:00' });
+	const column = page.getByRole('region', { name: 'Sam Rivera' });
+	await expect(column.getByRole('link', { name: /Jane Doe/ })).toBeVisible();
+	await expect(column.getByRole('heading')).not.toContainText('Time off');
+	await expect(column).toContainText(/Time off\s*2:00\s?–\s?5:00\sPM/);
+
+	await fillBooking(page, { time: '15:00' });
+	await page.getByRole('button', { name: 'Book appointment' }).click();
+	const warning = page.getByRole('alert').filter({ hasText: 'Please check before booking' });
+	await expect(warning).toContainText('time off during this appointment');
+});
+
 test('changing a value after a warning means checking again', async ({ page }) => {
 	await createSalon(page);
 	await fillBooking(page, { time: '20:00' });

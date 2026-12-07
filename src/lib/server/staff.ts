@@ -13,7 +13,14 @@ import { withTenant } from '#lib/server/db/tenant.ts';
 import type { OpeningHours } from '#lib/opening-hours.ts';
 
 export type StaffInput = { name: string; title: string; email: string; phone: string };
-export type TimeOffInput = { startDate: string; endDate: string; note: string };
+/** Whole days, or part of one day when both times are set. */
+export type TimeOffInput = {
+	startDate: string;
+	endDate: string;
+	startTime: string | null;
+	endTime: string | null;
+	note: string;
+};
 
 export async function listStaff(companyId: string) {
 	return withTenant(companyId, async (tx) => {

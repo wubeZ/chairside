@@ -423,6 +423,22 @@
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								{/each}
 
+								<!-- Part-day time off. Slots under it stay clickable: booking there gives a warning. -->
+								{#each column.partDayOff as off, index (index)}
+									{@const top = Math.max(off.startMinute, day.startMinute)}
+									{@const bottom = Math.min(off.endMinute, day.endMinute)}
+									{#if bottom > top}
+										<div
+											class="pointer-events-none absolute inset-x-1 z-[5] overflow-hidden rounded-sm border border-dashed border-warning bg-warning-soft px-2 py-1 text-[11px] leading-4 font-medium text-warning"
+											style:top={px(top - day.startMinute)}
+											style:height={px(bottom - top)}
+										>
+											{m.calendar_time_off()}
+											<span class="block font-normal">{off.label}</span>
+										</div>
+									{/if}
+								{/each}
+
 								<!-- Buffers: the time after an appointment when the stylist is still busy. -->
 								{#each column.appointments.filter((card) => card.blockedEndMinute > card.endMinute) as card (card.id)}
 									<div
@@ -595,6 +611,13 @@
 												{m.calendar_time_off()}
 											</p>
 										{/if}
+										{#each cell.partDayOff as off, index (index)}
+											<p
+												class="mb-1 w-fit rounded-md bg-warning-soft px-2 py-0.5 text-[11px] leading-4 font-medium text-warning"
+											>
+												{m.calendar_time_off_part({ time: off.label })}
+											</p>
+										{/each}
 										<ul class="space-y-1">
 											{#each cell.appointments as card, index (card.id)}
 												{#if index === nowIndex}

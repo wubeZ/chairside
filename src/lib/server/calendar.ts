@@ -1,6 +1,7 @@
 import type { OpeningHours } from '#lib/opening-hours.ts';
 import type { AppointmentStatus } from '#lib/server/appointments.ts';
-import { dayOfWeek, formatTime, toLocal } from '#lib/server/time.ts';
+import { dayOfWeek, formatMinutesRange, formatTime, toLocal } from '#lib/server/time.ts';
+import { isPartDay, offMinutesOn, type TimeOff } from '#lib/time-off.ts';
 
 /** Shown when nothing on the day says otherwise, such as a closed location. */
 const DEFAULT_START = 9 * 60;
@@ -32,7 +33,7 @@ type SourceStaff = {
 	colorIndex: number;
 	hours: OpeningHours;
 };
-type SourceTimeOff = { staffId: string; startDate: string; endDate: string };
+type SourceTimeOff = TimeOff & { staffId: string };
 
 export type CalendarInput = {
 	zone: string;
@@ -44,6 +45,27 @@ export type CalendarInput = {
 };
 
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+/**
+ * A stylist's time off on one day: whether it covers the whole day, and any part-day time off as
+ * local minutes with a label such as "2:00 – 5:00 PM".
+ */
+function timeOffOn(staffId: string, date: string, input: CalendarInput) {
+	const entries = input.timeOff.filter(
+		(entry) => entry.staffId === staffId && offMinutesOn(entry, date) !== null
+	);
+	return {
+		isOff: entries.some((entry) => !isPartDay(entry)),
+		partDayOff: entries.filter(isPartDay).map((entry) => {
+			const { start, end } = offMinutesOn(entry, date)!;
+			return {
+				startMinute: start,
+				endMinute: end,
+				label: formatMinutesRange(start, end, input.locale)
+			};
+		})
+	};
+}
 
 function card(appointment: SourceAppointment, input: CalendarInput) {
 	return {
@@ -118,9 +140,7 @@ export function buildDayView(date: string, input: CalendarInput) {
 			id: person.id,
 			name: person.name,
 			colorIndex: person.colorIndex,
-			isOff: input.timeOff.some(
-				(entry) => entry.staffId === person.id && entry.startDate <= date && entry.endDate >= date
-			),
+			...timeOffOn(person.id, date, input),
 			working: hours ? { start: toMinutes(hours.open), end: toMinutes(hours.close) } : null,
 			appointments: positioned
 				.filter(({ appointment }) => appointment.staffId === person.id)
@@ -168,9 +188,7 @@ export function buildWeekView(dates: string[], input: CalendarInput) {
 			...person,
 			days: dates.map((date) => ({
 				date,
-				isOff: input.timeOff.some(
-					(entry) => entry.staffId === person.id && entry.startDate <= date && entry.endDate >= date
-				),
+				...timeOffOn(person.id, date, input),
 				appointments: input.appointments
 					.filter(
 						(appointment) =>

@@ -1,4 +1,5 @@
 import type { Day, OpeningHours } from '#lib/opening-hours.ts';
+import { overlapsTimeOff, type TimeOff } from '#lib/time-off.ts';
 
 export type BookingWarning =
 	| 'time_off'
@@ -15,7 +16,7 @@ export type WarningInput = {
 	locationHours: OpeningHours;
 	/** Null when the stylist isn't assigned to this location. */
 	staffHours: OpeningHours | null;
-	timeOff: { startDate: string; endDate: string }[];
+	timeOff: TimeOff[];
 	serviceIds: string[];
 	performedServiceIds: string[];
 };
@@ -31,10 +32,9 @@ function withinHours(hours: OpeningHours, input: WarningInput): boolean {
 export function bookingWarnings(input: WarningInput): BookingWarning[] {
 	const warnings: BookingWarning[] = [];
 
-	const isOff = input.timeOff.some(
-		(entry) => entry.startDate <= input.end.date && entry.endDate >= input.start.date
-	);
-	if (isOff) warnings.push('time_off');
+	if (input.timeOff.some((entry) => overlapsTimeOff(entry, input.start, input.end))) {
+		warnings.push('time_off');
+	}
 
 	if (input.staffHours === null) warnings.push('not_at_location');
 	else if (!withinHours(input.staffHours, input)) warnings.push('outside_staff_hours');
