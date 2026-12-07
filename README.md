@@ -137,8 +137,9 @@ Tests use the separate `salon_test` database and need local Postgres running (`n
 
 GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and every pull request.
 It runs the same steps as `npm run verify`, against a Postgres that `npm run db:setup` starts
-on the runner. If browser tests fail, the run's summary page has a `playwright-results`
-download with traces and screenshots.
+on the runner. On CI, a browser test that fails runs once more with a trace. If it passes the
+second time, the run passes and the report marks the test flaky. The run's summary page has a
+`playwright-results` download with the traces and screenshots of any test that failed.
 
 To run Chairside on a server, see [docs/deploying.md](docs/deploying.md). It covers the Docker
 image, the checklist before deploying, the public demo mode and the support commands.

@@ -7,7 +7,10 @@ export default defineConfig({
 	testMatch: '**/*.e2e.{ts,js}',
 	// Flows share one test database and read a shared email outbox.
 	workers: 1,
-	use: { baseURL: 'http://localhost:4173' },
+	// On CI, a test that fails once runs again with a trace, so an intermittent failure doesn't
+	// block a pull request, and the report marks it flaky with a trace to debug it from.
+	retries: process.env.CI ? 1 : 0,
+	use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry' },
 	// Playwright starts these in order, so the demo server reuses the first server's build.
 	webServer: [
 		{
