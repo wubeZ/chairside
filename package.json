@@ -78,7 +78,7 @@
 		"leaflet": "1.9",
 		"luxon": "^3.7.2",
 		"papaparse": "^5.7.1",
-		"postgres": "^3.4.9",
+		"postgres": "^4.2.0",
 		"zod": "^4.6.7"
 	}
 }
