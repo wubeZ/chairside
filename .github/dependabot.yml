@@ -9,6 +9,13 @@ updates:
       # One pull request for all minor and patch updates; major versions get their own.
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # svelte-check and typescript-eslint don't support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # The Node types follow the Node version in .nvmrc, which changes on purpose.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build
       include: scope
@@ -24,6 +31,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The Node version changes with .nvmrc and CI, together, on purpose.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build
       include: scope
