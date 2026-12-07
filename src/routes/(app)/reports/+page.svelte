@@ -60,13 +60,15 @@
 		</form>
 		<div class="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
-			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.month)}
-				>{m.reports_this_month()}</a
-			>
-			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.last30)}>{m.reports_last_30()}</a
-			>
-			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.year)}>{m.reports_this_year()}</a
-			>
+			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.month)}>
+				{m.reports_this_month()}
+			</a>
+			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.last30)}>
+				{m.reports_last_30()}
+			</a>
+			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.year)}>
+				{m.reports_this_year()}
+			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</div>

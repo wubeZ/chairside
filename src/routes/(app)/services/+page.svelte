@@ -67,9 +67,9 @@
 							<tr>
 								<td class="font-medium">{service.name}</td>
 								<td class="text-fg-muted">{duration.format(service.durationMinutes)}</td>
-								<td
-									>{formatMoney(service.priceMinor, data.company.currency, data.company.locale)}</td
-								>
+								<td>
+									{formatMoney(service.priceMinor, data.company.currency, data.company.locale)}
+								</td>
 								<td>
 									{#if service.isActive}
 										<Badge tone="success">{m.common_active()}</Badge>

@@ -348,8 +348,8 @@
 										<h4 class="text-sm font-medium">
 											{date}
 											{#if note.staffName}<span class="font-normal text-fg-muted">
-													{m.client_summary_with({ name: note.staffName })}</span
-												>{/if}
+													{m.client_summary_with({ name: note.staffName })}
+												</span>{/if}
 										</h4>
 										<div class="flex gap-1">
 											<a
