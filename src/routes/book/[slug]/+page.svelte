@@ -43,7 +43,7 @@
 <div class="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-12">
 	<header class="mb-10">
 		<h1 class="text-[2rem] leading-tight font-bold tracking-[-0.02em] text-fg">{data.salonName}</h1>
-		<p class="mt-1 text-fg-muted">{m.booking_page_intro()}</p>
+		<p class="mt-1 text-pretty text-fg-muted">{m.booking_page_intro()}</p>
 		{#if page.data.demo}
 			<DemoNotice class="mt-4">{m.demo_booking_notice()}</DemoNotice>
 		{/if}

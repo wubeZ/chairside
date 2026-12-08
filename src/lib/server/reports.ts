@@ -231,8 +231,17 @@ export async function getDashboard(
 				timeZone: location.timeZone,
 				locationName: location.name,
 				staffName: staff.name,
+				staffColor: staff.colorIndex,
 				clientFirstName: client.firstName,
-				clientLastName: client.lastName
+				clientLastName: client.lastName,
+				// Only whether there are any: the row flags them, the appointment page has the text.
+				clientHasAllergies: sql<boolean>`${client.allergies} <> ''`,
+				serviceNames: sql<string>`(
+					select coalesce(string_agg(${service.name}, ', ' order by ${service.name}), '')
+					from ${appointmentService}
+					join ${service} on ${service.id} = ${appointmentService.serviceId}
+					where ${appointmentService.appointmentId} = ${appointment.id}
+				)`
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))

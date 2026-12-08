@@ -155,10 +155,10 @@
 	<CommandPalette pages={groups.flatMap((group) => group.items)} bind:open={searchOpen} />
 {/if}
 
-<div class="min-h-screen md:flex">
+<div class="min-h-screen xl:flex">
 	<!-- Top bar, only on small screens. -->
 	<div
-		class="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden print:hidden"
+		class="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-2.5 backdrop-blur xl:hidden print:hidden"
 	>
 		<Logo size="sm" />
 		<button
@@ -177,7 +177,7 @@
 	{#if menuOpen}
 		<button
 			type="button"
-			class="fixed inset-0 z-40 bg-black/40 md:hidden"
+			class="fixed inset-0 z-40 bg-black/40 xl:hidden"
 			tabindex="-1"
 			aria-label={m.nav_close_menu()}
 			onclick={closeMenu}
@@ -188,14 +188,14 @@
 		bind:this={sidebar}
 		id="sidebar"
 		class={[
-			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-canvas md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-64 md:shrink-0 print:hidden!',
+			'fixed inset-y-0 left-0 z-50 w-72 flex-col overflow-y-auto border-r border-border bg-canvas xl:sticky xl:top-0 xl:z-auto xl:flex xl:h-screen xl:w-64 xl:shrink-0 print:hidden!',
 			menuOpen ? 'flex shadow-xl' : 'hidden'
 		]}
 		aria-label={m.nav_sidebar()}
 	>
 		<div class="flex items-center justify-between px-5 pt-5 pb-4">
 			<Logo />
-			<button type="button" class="btn btn-ghost px-2 md:hidden" onclick={closeMenu}>
+			<button type="button" class="btn btn-ghost px-2 xl:hidden" onclick={closeMenu}>
 				<X class="size-5" aria-hidden="true" />
 				<span class="sr-only">{m.nav_close_menu()}</span>
 			</button>

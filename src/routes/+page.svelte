@@ -153,7 +153,7 @@
 							{/each}
 							{#each column.bookings as booking (booking.client)}
 								<div
-									class="stylist-card absolute inset-x-1 overflow-hidden rounded-sm border border-l-[3px] px-1.5 py-1 text-[11px] leading-snug"
+									class="stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border px-1.5 py-1 text-[11px] leading-snug"
 									style:top={`calc(${px(booking.start - START)} + 1px)`}
 									style:height={`calc(${px(booking.end - booking.start)} - 2px)`}
 								>
@@ -165,13 +165,13 @@
 					</div>
 				{/each}
 
-				<!-- The "now" line, as in the calendar. -->
+				<!-- The "now" line, as in the calendar: behind the cards, so it never covers a name. -->
 				<div
-					class="absolute inset-x-0 flex items-center"
+					class="absolute inset-x-0 z-[5] flex items-center"
 					style:top={`calc(2.75rem + ${px(NOW - START)})`}
 				>
 					<span
-						class="ml-0.5 w-[3.25rem] shrink-0 rounded-full bg-accent py-0.5 text-center text-[9px] font-bold text-primary-fg"
+						class="ml-0.5 w-[3.25rem] shrink-0 rounded-full bg-accent py-0.5 text-center text-[9px] font-bold text-accent-fg"
 					>
 						{clock(NOW)}
 					</span>

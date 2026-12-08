@@ -8,7 +8,8 @@
 		Contact,
 		Globe,
 		MapPin,
-		Printer
+		Printer,
+		TriangleAlert
 	} from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -207,7 +208,9 @@
 	<header class="mb-5 flex flex-wrap items-start justify-between gap-3">
 		<div>
 			<h1 class="page-title">{calendar.locationName}</h1>
-			<p class="mt-1 text-sm text-fg-muted">{calendar.heading}</p>
+			<p class="mt-0.5 font-display text-lg font-semibold tracking-[-0.01em] text-fg-muted">
+				{calendar.heading}
+			</p>
 		</div>
 		{#if data.canEdit}
 			<div class="flex flex-wrap gap-2">
@@ -380,7 +383,7 @@
 					{#each day.columns as column (column.id)}
 						<section
 							class={[
-								'w-48 shrink-0 border-r border-border last:border-r-0',
+								'min-w-48 flex-1 border-r border-border last:border-r-0',
 								stylistClass(column.colorIndex)
 							]}
 							aria-labelledby="column-{column.id}"
@@ -484,9 +487,10 @@
 											services: card.serviceNames
 										}) +
 											`, ${statusLabels[card.status]?.()}` +
+											(card.hasAllergies ? `, ${m.calendar_has_allergies()}` : '') +
 											(card.online ? `, ${m.booking_online_badge()}` : '')}
 										class={[
-											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border border-l-[3px] px-2 py-1 text-xs leading-snug transition-colors select-none hover:brightness-[0.97]',
+											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border px-2 py-1 text-xs leading-snug transition-colors select-none hover:brightness-[0.97]',
 											card.status === 'completed' && 'bg-muted text-fg-muted',
 											card.status === 'booked' && data.canEdit && 'cursor-grab',
 											drag?.active && drag.id === card.id && 'opacity-40'
@@ -503,6 +507,9 @@
 														{card.timeLabel}
 													</span>{/if}{card.clientName}
 											</span>
+											{#if card.hasAllergies}
+												<TriangleAlert class="size-3.5 shrink-0 text-danger" aria-hidden="true" />
+											{/if}
 											{#if card.online}
 												<Globe class="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
 											{/if}
@@ -531,19 +538,20 @@
 
 					{#if showNow && nowMinute !== null}
 						<!-- Decorative: screen reader users have the appointment times themselves. -->
+						<!-- The line runs behind the cards, so it never strikes through a client's name. -->
 						<div
-							class="pointer-events-none absolute inset-x-0 z-30 flex items-center"
+							class="pointer-events-none absolute inset-x-0 z-[6] h-[2px] -translate-y-1/2 bg-accent"
 							style:top={`calc(3rem + ${px(nowMinute - day.startMinute)})`}
 							aria-hidden="true"
 							data-now-line
+						></div>
+						<span
+							class="pointer-events-none absolute left-1 z-30 w-[3.75rem] -translate-y-1/2 rounded-full bg-accent py-0.5 text-center text-[10px] font-bold text-accent-fg"
+							style:top={`calc(3rem + ${px(nowMinute - day.startMinute)})`}
+							aria-hidden="true"
 						>
-							<span
-								class="ml-1 w-[3.75rem] shrink-0 rounded-full bg-accent py-0.5 text-center text-[10px] font-bold text-primary-fg"
-							>
-								{nowLabel}
-							</span>
-							<span class="h-[2px] flex-1 bg-accent"></span>
-						</div>
+							{nowLabel}
+						</span>
 					{/if}
 				</div>
 			</div>
@@ -646,7 +654,7 @@
 													<a
 														href={resolve('/(app)/calendar/[id]', { id: card.id })}
 														class={[
-															'stylist-card block rounded-sm border border-l-[3px] px-2 py-1 leading-snug hover:brightness-[0.97]',
+															'stylist-card block rounded-sm border px-2 py-1 leading-snug hover:brightness-[0.97]',
 															card.status === 'completed' && 'bg-muted text-fg-muted',
 															// Already over: drop the tint. Fading the text would cost contrast.
 															isToday && index < nowIndex && 'bg-surface shadow-none'
@@ -659,7 +667,16 @@
 																<span class="sr-only">{m.booking_online_badge()}</span>
 															{/if}
 														</span>
-														<span class="block truncate">{card.clientName}</span>
+														<span class="flex items-center gap-1">
+															<span class="truncate">{card.clientName}</span>
+															{#if card.hasAllergies}
+																<TriangleAlert
+																	class="size-3.5 shrink-0 text-danger"
+																	aria-hidden="true"
+																/>
+																<span class="sr-only">{m.calendar_has_allergies()}</span>
+															{/if}
+														</span>
 													</a>
 												</li>
 											{/each}

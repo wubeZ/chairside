@@ -50,6 +50,20 @@ const input = (overrides: Partial<CalendarInput> = {}): CalendarInput => ({
 });
 
 describe('buildDayView', () => {
+	it('marks cards whose client has allergies', () => {
+		const view = buildDayView(
+			MONDAY,
+			input({
+				appointments: [
+					{ ...appt('sam', '10:00', 30), clientHasAllergies: true },
+					appt('sam', '11:00', 30)
+				]
+			})
+		);
+
+		expect(view.columns[0]?.appointments.map((card) => card.hasAllergies)).toEqual([true, false]);
+	});
+
 	it('spans the location’s and stylists’ hours, rounded out to whole hours', () => {
 		const early: OpeningHours = { ...hours, mon: { open: '07:30', close: '19:15' } };
 

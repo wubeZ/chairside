@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import SetupChecklist from '#lib/components/SetupChecklist.svelte';
 	import Avatar from '#lib/components/ui/Avatar.svelte';
+	import Badge from '#lib/components/ui/Badge.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import NowMarker from '#lib/components/ui/NowMarker.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
@@ -10,6 +11,7 @@
 	import { firstName } from '#lib/greeting.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { stylistClass } from '#lib/stylist-colors.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -24,6 +26,17 @@
 		evening: m.dashboard_good_evening
 	};
 	const number = (value: number) => new Intl.NumberFormat(data.company.locale).format(value);
+	// The next visits still to start: every booked one at the first start time after "now".
+	const upcoming = $derived(dashboard.today.slice(dashboard.nowIndex));
+	const nextTime = $derived(upcoming.find((row) => row.status === 'booked')?.time);
+	const nextIds = $derived(
+		new Set(
+			upcoming
+				.filter((row) => row.status === 'booked' && row.time === nextTime)
+				.map((row) => row.id)
+		)
+	);
+	const columns = $derived(activeLocation ? 5 : 6);
 </script>
 
 <svelte:head>
@@ -73,6 +86,7 @@
 						<tr>
 							<th scope="col">{m.dashboard_time()}</th>
 							<th scope="col">{m.appointment_client()}</th>
+							<th scope="col" class="hidden lg:table-cell">{m.dashboard_service()}</th>
 							<th scope="col" class="hidden sm:table-cell">{m.appointment_stylist()}</th>
 							{#if !activeLocation}
 								<th scope="col" class="hidden md:table-cell">{m.dashboard_location()}</th>
@@ -84,41 +98,67 @@
 						{#each dashboard.today as row, index (row.id)}
 							{#if index === dashboard.nowIndex}
 								<tr aria-hidden="true" class="hover:bg-transparent!">
-									<td colspan={activeLocation ? 4 : 5} class="border-b-0! py-1!">
+									<td colspan={columns} class="border-b-0! py-1!">
 										<NowMarker />
 									</td>
 								</tr>
 							{/if}
-							<tr class={row.isOver ? 'text-fg-muted' : undefined}>
-								<td class="font-medium whitespace-nowrap">
-									<a class="link" href={resolve('/(app)/calendar/[id]', { id: row.id })}>
-										{row.time}
-									</a>
+							<!-- The client's name is the link, stretched over the whole row. -->
+							<tr class={['relative', row.isOver && 'text-fg-muted']}>
+								<td
+									class={[
+										'font-medium whitespace-nowrap',
+										row.isOver ? 'text-fg-muted' : 'text-fg'
+									]}
+								>
+									{row.time}
 								</td>
 								<td>
 									<span class="flex items-center gap-3">
 										<Avatar name={row.clientName} />
 										<span class="min-w-0">
-											<span class={['block', row.isOver ? 'text-fg-muted' : 'text-fg']}>
+											<a
+												class={[
+													'block font-medium after:absolute after:inset-0 hover:underline',
+													row.isOver ? 'text-fg-muted' : 'text-fg'
+												]}
+												href={resolve('/(app)/calendar/[id]', { id: row.id })}
+											>
 												{row.clientName}
-											</span>
+											</a>
 											<!-- On phones the stylist column is hidden, so it shows here. -->
 											<span class="block text-xs text-fg-muted sm:hidden">{row.staffName}</span>
 										</span>
+										{#if row.hasAllergies}
+											<Badge tone="danger">{m.clients_allergy_badge()}</Badge>
+										{/if}
 									</span>
 								</td>
-								<td class="hidden text-fg-muted sm:table-cell">{row.staffName}</td>
+								<td class="hidden max-w-56 truncate text-fg-muted lg:table-cell">
+									{row.serviceNames}
+								</td>
+								<td class="hidden text-fg-muted sm:table-cell">
+									<span class={['flex items-center gap-2', stylistClass(row.staffColor)]}>
+										<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"
+										></span>
+										{row.staffName}
+									</span>
+								</td>
 								{#if !activeLocation}
 									<td class="hidden text-fg-muted md:table-cell">{row.locationName}</td>
 								{/if}
 								<td class="text-right">
-									{#if row.status === 'completed'}<StatusBadge status="completed" />{/if}
+									{#if row.status === 'completed'}
+										<StatusBadge status="completed" />
+									{:else if nextIds.has(row.id)}
+										<Badge tone="info">{m.dashboard_next()}</Badge>
+									{/if}
 								</td>
 							</tr>
 						{/each}
 						{#if dashboard.nowIndex === dashboard.today.length}
 							<tr aria-hidden="true" class="hover:bg-transparent!">
-								<td colspan={activeLocation ? 4 : 5} class="border-b-0! py-1!">
+								<td colspan={columns} class="border-b-0! py-1!">
 									<NowMarker />
 								</td>
 							</tr>

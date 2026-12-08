@@ -544,7 +544,11 @@ export async function getCalendarData(
 ) {
 	return withTenant(companyId, async (tx) => {
 		const rows = await tx
-			.select(summaryFields)
+			.select({
+				...summaryFields,
+				// Only whether there are any: the card flags them, the appointment page has the text.
+				clientHasAllergies: sql<boolean>`${client.allergies} <> ''`
+			})
 			.from(appointment)
 			.innerJoin(client, eq(client.id, appointment.clientId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
