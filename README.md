@@ -55,8 +55,9 @@ version, and GitHub shows the one that matches your theme.
 - **Payments and reports.** Record what was paid by card, cash or both, plus any tip, then see
   revenue, visits, no-shows and tips per stylist, per location or for the whole company, with
   CSV export.
-- **Teams.** Owners invite admins, and every company's data is isolated from every other
-  company's by PostgreSQL row-level security.
+- **Teams.** Owners invite admins, and stylists who sign in to see only their own appointments
+  and add formula notes. Every company's data is isolated from every other company's by
+  PostgreSQL row-level security.
 
 ## How it's built
 
