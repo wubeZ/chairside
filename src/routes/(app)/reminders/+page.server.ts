@@ -1,18 +1,22 @@
 import { error } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
 import { listLocations } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { activeScope, canSeeAppointment } from '#lib/server/access.ts';
+import { getAppointmentPlace } from '#lib/server/appointments.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { listReminders, setReminderSent } from '#lib/server/reminders.ts';
 import { addDays, formatLongDate, formatTime, todayIn } from '#lib/server/time.ts';
 import { uuidSchema } from '#lib/server/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
-	const { companyId } = requireTenant(locals);
+	const member = requireManager(locals);
+	const { companyId } = member;
 	const { activeLocationId, company } = await parent();
+	const scope = activeScope(member, activeLocationId);
 
 	const locations = (await listLocations(companyId)).filter((location) => location.isActive);
-	const active = locations.find((location) => location.id === activeLocationId);
+	const active = locations.find((location) => location.id === scope);
 	// "Tomorrow" by the selected location's clock, or the first location's when showing all.
 	const today = todayIn(active?.timeZone ?? locations[0]?.timeZone ?? 'UTC');
 
@@ -51,9 +55,13 @@ function appointmentId(data: FormData): string {
 
 export const actions: Actions = {
 	markSent: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const member = requireManager(locals);
+		const { companyId } = member;
 		const data = await request.formData();
-		if (!(await setReminderSent(companyId, appointmentId(data), data.get('sent') === 'true'))) {
+		const id = appointmentId(data);
+		const place = await getAppointmentPlace(companyId, id);
+		if (!place || !canSeeAppointment(member, place)) error(404);
+		if (!(await setReminderSent(companyId, id, data.get('sent') === 'true'))) {
 			error(404);
 		}
 	}

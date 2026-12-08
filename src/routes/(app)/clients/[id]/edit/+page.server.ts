@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getClient, updateClient } from '#lib/server/clients.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { clientSchema, fieldErrors, formValues, uuidSchema } from '#lib/server/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,7 +11,7 @@ function parseId(id: string): string {
 }
 
 export const load: PageServerLoad = async ({ params, locals }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireManager(locals);
 	const client = await getClient(companyId, parseId(params.id));
 	if (!client) error(404);
 	return { client };
@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 export const actions: Actions = {
 	default: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireManager(locals);
 		const id = parseId(params.id);
 		const data = await request.formData();
 

@@ -8,8 +8,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const invitation = await findInvitation(params.token);
 	if (!invitation) return { state: 'invalid' as const };
 
-	const { email, companyName, role } = invitation;
-	const details = { email, companyName, role };
+	const { email, companyName, role, locationNames } = invitation;
+	const details = { email, companyName, role, locationNames };
 
 	if (locals.user) {
 		if (locals.user.email !== email) {

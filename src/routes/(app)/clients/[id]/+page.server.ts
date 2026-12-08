@@ -9,7 +9,7 @@ import {
 	updateFormulaNote
 } from '#lib/server/clients.ts';
 import { deleteClientData } from '#lib/server/client-privacy.ts';
-import { requireOwner, requireTenant } from '#lib/server/guards.ts';
+import { requireManager, requireOwner } from '#lib/server/guards.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { listStaff } from '#lib/server/staff.ts';
 import { formatInstant, toLocal } from '#lib/server/time.ts';
@@ -24,7 +24,7 @@ function parseId(id: string): string {
 }
 
 export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireManager(locals);
 	const id = parseId(params.id);
 
 	const client = await getClient(companyId, id);
@@ -78,7 +78,7 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
 
 export const actions: Actions = {
 	addNote: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireManager(locals);
 		const data = await request.formData();
 
 		const parsed = formulaNoteSchema.safeParse(Object.fromEntries(data));
@@ -90,7 +90,7 @@ export const actions: Actions = {
 	},
 
 	updateNote: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireManager(locals);
 		const clientId = parseId(params.id);
 		const data = await request.formData();
 		const noteId = uuidSchema.safeParse(data.get('id'));
@@ -110,7 +110,7 @@ export const actions: Actions = {
 	},
 
 	deleteNote: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireManager(locals);
 		const data = await request.formData();
 		const noteId = uuidSchema.safeParse(data.get('id'));
 		if (!noteId.success) error(400);
@@ -140,7 +140,7 @@ export const actions: Actions = {
 	},
 
 	setArchived: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireManager(locals);
 		const data = await request.formData();
 
 		const changed = await setClientArchived(

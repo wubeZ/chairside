@@ -62,6 +62,26 @@ const STYLIST_ROUTES = new Set([
 	'/(app)/switch-location'
 ]);
 
+/** Running their own locations: no services, locations, company settings or team. */
+const MANAGER_ROUTES = new Set([
+	...STYLIST_ROUTES,
+	'/(app)/dashboard',
+	'/(app)/calendar/new',
+	'/(app)/calendar/day-sheet',
+	'/(app)/calendar/client-search',
+	'/(app)/clients',
+	'/(app)/clients/new',
+	'/(app)/clients/due-back',
+	'/(app)/clients/[id]',
+	'/(app)/clients/[id]/edit',
+	'/(app)/reminders',
+	'/(app)/reports',
+	'/(app)/reports/export.csv',
+	'/(app)/staff',
+	'/(app)/staff/new',
+	'/(app)/staff/[id]'
+]);
+
 /** Default-deny: any route not explicitly allowed below requires a signed-in company member. */
 const handleRouteGuard: Handle = ({ event, resolve }) => {
 	const route = event.route.id;
@@ -97,6 +117,7 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 	// Stylists only see their own schedule. Anything not listed is closed to them, and the pages
 	// listed check what each stylist may see.
 	if (membership.role === 'stylist' && !STYLIST_ROUTES.has(route)) redirect(303, '/calendar');
+	if (membership.role === 'manager' && !MANAGER_ROUTES.has(route)) redirect(303, '/dashboard');
 
 	return resolve(event);
 };

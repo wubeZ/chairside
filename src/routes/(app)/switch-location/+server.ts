@@ -17,8 +17,9 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
 	const submitted = data.get('locationId');
 	let locationId = 'all';
 
-	// "All locations" is for owners and admins; a stylist picks one of their own.
-	if (submitted !== 'all' || member.role === 'stylist') {
+	// "All locations" is for owners and admins; managers and stylists pick one of their own.
+	const canSeeAll = member.role === 'owner' || member.role === 'admin';
+	if (submitted !== 'all' || !canSeeAll) {
 		const parsed = uuidSchema.safeParse(submitted);
 		const allowed = parsed.success ? await listMemberLocations(member) : [];
 		const location = allowed.find((row) => row.id === parsed.data);

@@ -62,7 +62,14 @@
 			<p class="text-sm text-fg-muted">
 				{data.role === 'stylist'
 					? m.invite_intro_stylist({ email: data.email })
-					: m.invite_intro({ email: data.email })}
+					: data.role === 'manager'
+						? m.invite_intro_manager({
+								email: data.email,
+								locations: new Intl.ListFormat('en', { type: 'conjunction' }).format(
+									data.locationNames
+								)
+							})
+						: m.invite_intro({ email: data.email })}
 			</p>
 			<FormMessage kind="error" message={form?.message} />
 

@@ -7,11 +7,15 @@ declare global {
 		interface Locals {
 			user?: User;
 			session?: Session;
-			/** A stylist's `staffId` is their staff record; it's null for owners and admins. */
+			/**
+			 * A stylist's `staffId` is their staff record, and a manager's `locationIds` are the
+			 * locations they run. Both are null for roles they don't apply to.
+			 */
 			membership?: {
 				companyId: string;
-				role: 'owner' | 'admin' | 'stylist';
+				role: 'owner' | 'admin' | 'stylist' | 'manager';
 				staffId: string | null;
+				locationIds: string[] | null;
 			};
 		}
 

@@ -1,16 +1,19 @@
 import { isValidDate } from '#lib/dates.ts';
 import { listLocations } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { activeScope, canUseLocation } from '#lib/server/access.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { getReport, revenueSeries, withStylistRatios } from '#lib/server/reports.ts';
 import { addDays, formatShortDay, todayIn } from '#lib/server/time.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
-	const { companyId } = requireTenant(locals);
+	const member = requireManager(locals);
+	const { companyId } = member;
 	const { activeLocationId, company } = await parent();
+	const scope = activeScope(member, activeLocationId);
 
 	const locations = (await listLocations(companyId)).filter((location) => location.isActive);
-	const active = locations.find((location) => location.id === activeLocationId);
+	const active = locations.find((location) => location.id === scope);
 	// Presets need a "today". With several locations, the first location's is close enough.
 	const today = todayIn(active?.timeZone ?? locations[0]?.timeZone ?? 'UTC');
 
@@ -26,11 +29,9 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	let to = isValidDate(toParam) ? toParam : presets.month.to;
 	if (from > to) [from, to] = [to, from];
 
-	const report = await getReport(companyId, {
-		from,
-		to,
-		locationId: active && activeLocationId !== 'all' ? activeLocationId : null
-	});
+	const report = await getReport(companyId, { from, to, locationId: active ? active.id : null });
+	// A manager compares only the locations they run.
+	const byLocation = report.byLocation.filter((row) => canUseLocation(member, row.id));
 
 	const series = revenueSeries(report.revenueByDay, from, to, company.weekStart);
 	const monthFormat = new Intl.DateTimeFormat(company.locale, {
@@ -43,9 +44,10 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		from,
 		to,
 		presets,
-		scopeName: activeLocationId === 'all' ? null : (active?.name ?? null),
+		scopeName: scope === null ? null : (active?.name ?? null),
 		report: {
 			...report,
+			byLocation,
 			byStylist: withStylistRatios(report.byStylist, report.totals.revenueMinor)
 		},
 		revenuePoints: series.points.map((point) => ({

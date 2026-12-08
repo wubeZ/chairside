@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { parseOpeningHours } from '#lib/opening-hours.ts';
 import { getLocation, setLocationActive, updateLocation } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireAdmin } from '#lib/server/guards.ts';
 import { fieldErrors, formValues, locationSchema, uuidSchema } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -14,7 +14,7 @@ function parseId(id: string): string {
 }
 
 export const load: PageServerLoad = async ({ params, locals }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireAdmin(locals);
 	const location = await getLocation(companyId, parseId(params.id));
 	if (!location) error(404);
 	return { location };
@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 export const actions: Actions = {
 	save: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const id = parseId(params.id);
 		const data = await request.formData();
 
@@ -44,7 +44,7 @@ export const actions: Actions = {
 	},
 
 	setActive: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const id = parseId(params.id);
 		const data = await request.formData();
 

@@ -1,11 +1,13 @@
 import { error, fail } from '@sveltejs/kit';
+import { listLocations } from '#lib/server/company.ts';
 import { refuseInDemo } from '#lib/server/demo.ts';
-import { requireOwner, requireTenant } from '#lib/server/guards.ts';
+import { requireOwner, requireAdmin } from '#lib/server/guards.ts';
 import {
 	invite,
 	listMembers,
 	listPendingInvitations,
 	listStaffWithoutLogin,
+	setManagerLocations,
 	removeMember,
 	revokeInvitation
 } from '#lib/server/team.ts';
@@ -14,6 +16,7 @@ import {
 	formValues,
 	type FieldErrors,
 	inviteSchema,
+	locationIdsSchema,
 	uuidSchema
 } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -26,13 +29,21 @@ function parseId(value: FormDataEntryValue | null): string {
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const { companyId } = requireTenant(locals);
-	const [members, invitations, stylists] = await Promise.all([
+	const { companyId } = requireAdmin(locals);
+	const [members, invitations, stylists, locations] = await Promise.all([
 		listMembers(companyId),
 		listPendingInvitations(companyId),
-		listStaffWithoutLogin(companyId)
+		listStaffWithoutLogin(companyId),
+		listLocations(companyId)
 	]);
-	return { members, invitations, stylists };
+	return {
+		members,
+		invitations,
+		stylists,
+		locations: locations
+			.filter((location) => location.isActive)
+			.map(({ id, name }) => ({ id, name }))
+	};
 };
 
 export const actions: Actions = {
@@ -42,9 +53,16 @@ export const actions: Actions = {
 		if (refused) return refused;
 		const data = await request.formData();
 
-		const parsed = inviteSchema.safeParse(Object.fromEntries(data));
+		const parsed = inviteSchema.safeParse({
+			...Object.fromEntries(data),
+			locationIds: data.getAll('locationId')
+		});
 		if (!parsed.success) {
-			return fail(400, { errors: fieldErrors(parsed.error), values: formValues(data) });
+			return fail(400, {
+				errors: fieldErrors(parsed.error),
+				values: formValues(data),
+				checked: data.getAll('locationId').map(String)
+			});
 		}
 
 		const { email } = parsed.data;
@@ -53,11 +71,33 @@ export const actions: Actions = {
 			const errors: FieldErrors =
 				result.status === 'already_member'
 					? { email: m.team_invite_already_member() }
-					: { staffId: m.team_invite_staff_taken() };
-			return fail(400, { errors, values: formValues(data) });
+					: result.status === 'staff_unavailable'
+						? { staffId: m.team_invite_staff_taken() }
+						: { locationIds: m.error_invite_locations() };
+			return fail(400, {
+				errors,
+				values: formValues(data),
+				checked: data.getAll('locationId').map(String)
+			});
 		}
 
 		return { invitedEmail: email, inviteLink: result.link, emailed: result.emailed };
+	},
+
+	/** Changes the locations a manager runs. */
+	setLocations: async ({ request, locals }) => {
+		const { companyId } = requireOwner(locals);
+		const refused = refuseInDemo();
+		if (refused) return refused;
+		const data = await request.formData();
+		const membershipId = parseId(data.get('id'));
+
+		const locations = locationIdsSchema.safeParse(data.getAll('locationId'));
+		if (!locations.success) {
+			return fail(400, { locationsFor: membershipId, locationsError: m.error_invite_locations() });
+		}
+		if (!(await setManagerLocations(companyId, membershipId, locations.data))) error(400);
+		return { locationsSaved: true };
 	},
 
 	revoke: async ({ request, locals }) => {

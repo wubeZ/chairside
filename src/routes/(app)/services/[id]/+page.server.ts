@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getCompany } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireAdmin } from '#lib/server/guards.ts';
 import { getService, listServices, setServiceActive, updateService } from '#lib/server/services.ts';
 import { fieldErrors, formValues, serviceSchema, uuidSchema } from '#lib/server/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -13,7 +13,7 @@ function parseId(id: string): string {
 }
 
 export const load: PageServerLoad = async ({ params, locals }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireAdmin(locals);
 	const service = await getService(companyId, parseId(params.id));
 	if (!service) error(404);
 
@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 export const actions: Actions = {
 	save: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const id = parseId(params.id);
 		const data = await request.formData();
 		const { currency } = await getCompany(companyId);
@@ -40,7 +40,7 @@ export const actions: Actions = {
 	},
 
 	setActive: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const data = await request.formData();
 
 		const changed = await setServiceActive(

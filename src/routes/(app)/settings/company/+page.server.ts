@@ -1,18 +1,18 @@
 import { fail } from '@sveltejs/kit';
 import { isCurrencyLocked, updateCompany } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireAdmin } from '#lib/server/guards.ts';
 import { companySchema, fieldErrors, formValues } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireAdmin(locals);
 	return { currencyLocked: await isCurrencyLocked(companyId) };
 };
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const data = await request.formData();
 
 		const parsed = companySchema.safeParse(Object.fromEntries(data));

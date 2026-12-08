@@ -3,7 +3,8 @@ import { isValidDate } from '#lib/dates.ts';
 import { minorToInput } from '#lib/money.ts';
 import { getCompany, getLocation } from '#lib/server/company.ts';
 import { csvResponse, toCsv } from '#lib/server/csv.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { activeScope } from '#lib/server/access.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { listCompletedVisits } from '#lib/server/reports.ts';
 import { formatTime } from '#lib/server/time.ts';
 import { uuidSchema } from '#lib/server/validation.ts';
@@ -13,19 +14,20 @@ import type { RequestHandler } from './$types';
 
 /** Every completed visit in the report's period and location, for working on in a spreadsheet. */
 export const GET: RequestHandler = async ({ locals, url }) => {
-	const { companyId } = requireTenant(locals);
+	const member = requireManager(locals);
+	const { companyId } = member;
 
 	const from = url.searchParams.get('from') ?? '';
 	const to = url.searchParams.get('to') ?? '';
 	if (!isValidDate(from) || !isValidDate(to) || from > to) error(400);
 
 	const requested = url.searchParams.get('location') ?? 'all';
-	let locationId: string | null = null;
 	if (requested !== 'all') {
 		const parsed = uuidSchema.safeParse(requested);
 		if (!parsed.success || !(await getLocation(companyId, parsed.data))) error(404);
-		locationId = parsed.data;
 	}
+	// "all" for owners and admins; a manager only gets one of their own locations.
+	const locationId = activeScope(member, requested);
 
 	const company = await getCompany(companyId);
 	const visits = await listCompletedVisits(companyId, { from, to, locationId });

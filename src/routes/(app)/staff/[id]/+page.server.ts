@@ -1,7 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import { parseOpeningHours } from '#lib/opening-hours.ts';
 import { listLocations } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { canManageStaff, canUseLocation, requireLocation } from '#lib/server/access.ts';
+import { requireAdmin, requireManager } from '#lib/server/guards.ts';
 import { listServices } from '#lib/server/services.ts';
 import {
 	addStaffToLocation,
@@ -37,22 +38,46 @@ function parseFormId(value: FormDataEntryValue | null): string {
 	return parsed.data;
 }
 
+/**
+ * An owner or admin, or a manager of a location this staff member works at. Anyone else's staff
+ * member looks like one that doesn't exist.
+ */
+async function requireStaffAccess(locals: App.Locals, id: string) {
+	const member = requireManager(locals);
+	const staffId = parseId(id);
+	const detail = await getStaffDetail(member.companyId, staffId);
+	if (
+		!detail ||
+		!canManageStaff(
+			member,
+			detail.hours.map((row) => row.locationId)
+		)
+	)
+		error(404);
+	return { member, staffId, companyId: member.companyId, detail };
+}
+
 export const load: PageServerLoad = async ({ params, locals }) => {
-	const { companyId } = requireTenant(locals);
-	const detail = await getStaffDetail(companyId, parseId(params.id));
-	if (!detail) error(404);
+	const { member, companyId, detail } = await requireStaffAccess(locals, params.id);
 
 	const [allLocations, services] = await Promise.all([
 		listLocations(companyId),
 		listServices(companyId)
 	]);
-	return { ...detail, allLocations, services };
+	return {
+		...detail,
+		// A manager sees and changes hours only at their own locations.
+		hours: detail.hours.filter((row) => canUseLocation(member, row.locationId)),
+		allLocations: allLocations.filter((location) => canUseLocation(member, location.id)),
+		services,
+		// Deactivating takes someone off every location, so it's for owners and admins.
+		canDeactivate: member.role !== 'manager'
+	};
 };
 
 export const actions: Actions = {
 	saveProfile: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
-		const id = parseId(params.id);
+		const { companyId, staffId: id } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
 
 		const parsed = staffSchema.safeParse(Object.fromEntries(data));
@@ -69,7 +94,7 @@ export const actions: Actions = {
 	},
 
 	setActive: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const data = await request.formData();
 
 		const result = await setStaffActive(
@@ -84,50 +109,50 @@ export const actions: Actions = {
 	},
 
 	saveServices: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId, staffId } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
 		const serviceIds = data.getAll('serviceId').map(parseFormId);
 
 		// Only fails for an unknown staff member or a service from outside this company.
-		if (!(await setStaffServices(companyId, parseId(params.id), serviceIds))) error(400);
+		if (!(await setStaffServices(companyId, staffId, serviceIds))) error(400);
 		return { section: 'services', saved: true };
 	},
 
 	addLocation: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { member, companyId, staffId } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
 		const locationId = parseFormId(data.get('locationId'));
+		requireLocation(member, locationId);
 
-		if (!(await addStaffToLocation(companyId, parseId(params.id), locationId))) error(400);
+		if (!(await addStaffToLocation(companyId, staffId, locationId))) error(400);
 	},
 
 	saveHours: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { member, companyId, staffId } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
 		const locationId = parseFormId(data.get('locationId'));
+		requireLocation(member, locationId);
 
 		const hours = parseOpeningHours(data);
 		if (!hours) {
 			return fail(400, { section: 'hours', locationId, hoursError: m.error_opening_hours() });
 		}
 
-		if (!(await updateStaffHours(companyId, parseId(params.id), locationId, hours))) error(400);
+		if (!(await updateStaffHours(companyId, staffId, locationId, hours))) error(400);
 		return { section: 'hours', locationId, saved: true };
 	},
 
 	removeLocation: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { member, companyId, staffId } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
+		const locationId = parseFormId(data.get('locationId'));
+		requireLocation(member, locationId);
 
-		await removeStaffFromLocation(
-			companyId,
-			parseId(params.id),
-			parseFormId(data.get('locationId'))
-		);
+		await removeStaffFromLocation(companyId, staffId, locationId);
 	},
 
 	addTimeOff: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId, staffId } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
 
 		const parsed = timeOffSchema.safeParse(Object.fromEntries(data));
@@ -139,13 +164,13 @@ export const actions: Actions = {
 			});
 		}
 
-		if (!(await addTimeOff(companyId, parseId(params.id), parsed.data))) error(404);
+		if (!(await addTimeOff(companyId, staffId, parsed.data))) error(404);
 	},
 
 	removeTimeOff: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId, staffId } = await requireStaffAccess(locals, params.id);
 		const data = await request.formData();
 
-		await removeTimeOff(companyId, parseId(params.id), parseFormId(data.get('id')));
+		await removeTimeOff(companyId, staffId, parseFormId(data.get('id')));
 	}
 };

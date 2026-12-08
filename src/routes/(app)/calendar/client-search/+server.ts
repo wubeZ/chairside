@@ -1,12 +1,12 @@
 import { json } from '@sveltejs/kit';
 import { listClients } from '#lib/server/clients.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import type { RequestHandler } from './$types';
 
 const MAX_RESULTS = 10;
 
 export const GET: RequestHandler = async ({ locals, url }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireManager(locals);
 	const query = url.searchParams.get('q')?.trim() ?? '';
 	if (!query) return json([]);
 

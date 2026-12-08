@@ -1,10 +1,11 @@
 import { error, fail } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
-import { getCalendarData, moveAppointment } from '#lib/server/appointments.ts';
+import { getAppointmentPlace, getCalendarData, moveAppointment } from '#lib/server/appointments.ts';
 import { bookingFailure } from '#lib/server/booking-form.ts';
 import { buildDayView, buildWeekView } from '#lib/server/calendar.ts';
 import { getLocation } from '#lib/server/company.ts';
-import { requireMember, requireTenant } from '#lib/server/guards.ts';
+import { canSeeAppointment, requireLocation } from '#lib/server/access.ts';
+import { requireManager, requireMember } from '#lib/server/guards.ts';
 import {
 	addDays,
 	dayBounds,
@@ -19,7 +20,8 @@ import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
-	const { companyId, role, staffId } = requireMember(locals);
+	const member = requireMember(locals);
+	const { companyId, role, staffId } = member;
 	const { activeLocationId, company } = await parent();
 	// Stylists see only their own column, and can't book or move appointments.
 	const canEdit = role !== 'stylist';
@@ -28,6 +30,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 
 	const location = await getLocation(companyId, activeLocationId);
 	if (!location) error(404);
+	requireLocation(member, location.id);
 
 	const zone = location.timeZone;
 	const today = todayIn(zone);
@@ -109,11 +112,14 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 export const actions: Actions = {
 	/** Dragging an appointment on the day view. Keyboard users move it with the edit form. */
 	move: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const member = requireManager(locals);
+		const { companyId } = member;
 		const parsed = moveSchema.safeParse(Object.fromEntries(await request.formData()));
 		if (!parsed.success) return fail(400, { message: m.appointment_invalid() });
 
 		const { id, ...move } = parsed.data;
+		const place = await getAppointmentPlace(companyId, id);
+		if (!place || !canSeeAppointment(member, place)) error(404);
 		const result = await moveAppointment(companyId, id, move);
 		if (result.status === 'saved') return { moved: true };
 		return bookingFailure(result);

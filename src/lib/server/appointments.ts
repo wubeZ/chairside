@@ -480,6 +480,17 @@ const summaryFields = {
 	staffColor: staff.colorIndex
 };
 
+/** Who an appointment is with and where, for access checks. Null if it doesn't exist. */
+export async function getAppointmentPlace(companyId: string, appointmentId: string) {
+	const [row] = await withTenant(companyId, (tx) =>
+		tx
+			.select({ staffId: appointment.staffId, locationId: appointment.locationId })
+			.from(appointment)
+			.where(eq(appointment.id, appointmentId))
+	);
+	return row ?? null;
+}
+
 export async function getAppointment(companyId: string, appointmentId: string) {
 	return withTenant(companyId, async (tx) => {
 		const rows = await tx

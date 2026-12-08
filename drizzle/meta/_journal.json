@@ -134,6 +134,13 @@
       "when": 1796722002634,
       "tag": "0018_stylist_logins",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796723889451,
+      "tag": "0019_manager_locations",
+      "breakpoints": true
     }
   ]
 }

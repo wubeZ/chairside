@@ -19,8 +19,14 @@
 	const roleLabels = {
 		owner: () => m.team_role_owner(),
 		admin: () => m.team_role_admin(),
-		stylist: () => m.team_role_stylist()
+		stylist: () => m.team_role_stylist(),
+		manager: () => m.team_role_manager()
 	};
+
+	/** Locations shown with a manager's role, and the role's own detail for a stylist. */
+	function roleDetail(row: { staffName: string | null; locationNames: string[] }) {
+		return row.locationNames.length > 0 ? row.locationNames.join(', ') : (row.staffName ?? '');
+	}
 
 	const staffOptions = $derived([
 		{ value: '', label: m.team_invite_staff_none() },
@@ -40,6 +46,8 @@
 <svelte:head>
 	<title>{m.team_title()} - {m.app_name()}</title>
 </svelte:head>
+
+<Toast message={form?.locationsSaved ? m.team_locations_saved() : undefined} source={form} />
 
 <Toast
 	message={form?.invitedEmail
@@ -82,12 +90,52 @@
 									<Badge tone={member.role === 'owner' ? 'info' : 'neutral'}>
 										{roleLabels[member.role]()}
 									</Badge>
-									{#if member.staffName && member.staffName !== member.name}
-										<span class="ml-1 text-xs text-fg-muted">{member.staffName}</span>
+									{#if roleDetail(member) && roleDetail(member) !== member.name}
+										<span class="ml-1 text-xs text-fg-muted">{roleDetail(member)}</span>
 									{/if}
 								</td>
 								{#if isOwner}
 									<td class="text-right">
+										{#if member.role === 'manager'}
+											<details class="mb-1 inline-block text-left">
+												<summary
+													class="btn btn-ghost btn-sm"
+													aria-label={m.team_change_locations_named({ name: member.name })}
+												>
+													{m.team_change_locations()}
+												</summary>
+												<form
+													method="POST"
+													action="?/setLocations"
+													use:enhance
+													class="mt-2 space-y-2 rounded-lg border border-border bg-surface p-3"
+												>
+													<input type="hidden" name="id" value={member.id} />
+													<fieldset>
+														<legend class="sr-only">
+															{m.team_change_locations_named({ name: member.name })}
+														</legend>
+														{#each data.locations as place (place.id)}
+															<label class="flex min-h-9 items-center gap-2 text-sm">
+																<input
+																	type="checkbox"
+																	name="locationId"
+																	value={place.id}
+																	checked={member.locationIds.includes(place.id)}
+																/>
+																{place.name}
+															</label>
+														{/each}
+													</fieldset>
+													{#if form?.locationsFor === member.id}
+														<p role="alert" class="text-sm text-danger">{form.locationsError}</p>
+													{/if}
+													<button type="submit" class="btn btn-primary btn-sm">
+														{m.team_save_locations()}
+													</button>
+												</form>
+											</details>
+										{/if}
 										{#if member.role !== 'owner'}
 											<form
 												method="POST"
@@ -144,8 +192,8 @@
 									<tr>
 										<td>{invitation.email}</td>
 										<td class="text-fg-muted">
-											{roleLabels[invitation.role]()}{invitation.staffName
-												? ` · ${invitation.staffName}`
+											{roleLabels[invitation.role]()}{roleDetail(invitation)
+												? ` · ${roleDetail(invitation)}`
 												: ''}
 										</td>
 										<td class="text-fg-muted">{dateFormat.format(invitation.expiresAt)}</td>
@@ -229,11 +277,34 @@
 						name="role"
 						options={[
 							{ value: 'admin', label: m.team_role_admin() },
+							{ value: 'manager', label: m.team_role_manager() },
 							{ value: 'stylist', label: m.team_role_stylist() }
 						]}
 						value={form?.values?.role ?? 'admin'}
 						error={form?.errors?.role}
 					/>
+					<fieldset aria-describedby="invite-locations-hint">
+						<legend class="label">{m.team_invite_locations()}</legend>
+						<p id="invite-locations-hint" class="mt-0.5 text-xs text-fg-muted">
+							{m.team_invite_locations_hint()}
+						</p>
+						<div class="mt-2 space-y-1">
+							{#each data.locations as place (place.id)}
+								<label class="flex min-h-9 items-center gap-2 text-sm">
+									<input
+										type="checkbox"
+										name="locationId"
+										value={place.id}
+										checked={form?.checked?.includes(place.id) ?? false}
+									/>
+									{place.name}
+								</label>
+							{/each}
+						</div>
+						{#if form?.errors?.locationIds}
+							<p role="alert" class="mt-1.5 text-sm text-danger">{form.errors.locationIds}</p>
+						{/if}
+					</fieldset>
 					<SelectField
 						label={m.team_invite_staff()}
 						name="staffId"

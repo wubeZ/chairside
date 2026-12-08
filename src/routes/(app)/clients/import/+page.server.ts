@@ -9,7 +9,7 @@ import {
 	type ParsedImport
 } from '#lib/server/client-import.ts';
 import { importClients, previewClientImport } from '#lib/server/clients.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireAdmin } from '#lib/server/guards.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions } from './$types';
 
@@ -35,7 +35,7 @@ async function readImport(data: FormData): Promise<ParsedImport | { error: strin
 
 export const actions: Actions = {
 	preview: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 
 		const parsed = await readImport(await request.formData());
 		if ('error' in parsed) return fail(400, { error: parsed.error });
@@ -59,7 +59,7 @@ export const actions: Actions = {
 	},
 
 	import: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 
 		const parsed = await readImport(await request.formData());
 		if ('error' in parsed) return fail(400, { error: parsed.error });

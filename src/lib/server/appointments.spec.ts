@@ -948,12 +948,24 @@ describe('a stylist’s own view', () => {
 		const everyone = await getCalendarData(setup.companyId, setup.locationId, day);
 		expect(everyone.appointments.map((row) => row.id).sort()).toEqual([mine, theirs].sort());
 
-		const sam = { companyId: setup.companyId, role: 'stylist' as const, staffId: setup.staffId };
-		const owner = { companyId: setup.companyId, role: 'owner' as const, staffId: null };
+		const sam = {
+			companyId: setup.companyId,
+			role: 'stylist' as const,
+			staffId: setup.staffId,
+			locationIds: null
+		};
+		const owner = {
+			companyId: setup.companyId,
+			role: 'owner' as const,
+			staffId: null,
+			locationIds: null
+		};
 		expect((await listMemberLocations(sam)).map((row) => row.name)).toEqual(['Main']);
 		expect(await listMemberLocations(owner)).toHaveLength(2);
-		expect(canSeeAppointment(sam, setup.staffId)).toBe(true);
-		expect(canSeeAppointment(sam, alex)).toBe(false);
-		expect(canSeeAppointment(owner, alex)).toBe(true);
+		expect(canSeeAppointment(sam, { staffId: setup.staffId, locationId: setup.locationId })).toBe(
+			true
+		);
+		expect(canSeeAppointment(sam, { staffId: alex, locationId: setup.locationId })).toBe(false);
+		expect(canSeeAppointment(owner, { staffId: alex, locationId: setup.locationId })).toBe(true);
 	});
 });
