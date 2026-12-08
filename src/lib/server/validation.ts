@@ -10,6 +10,7 @@ import {
 } from '#lib/booking-options.ts';
 import { BOOKING_SLUG } from '#lib/booking-slug.ts';
 import { isWeekStart } from '#lib/week-start.ts';
+import type { PaymentMethod, PaymentPart } from '#lib/server/payments.ts';
 
 const text = (max: number) =>
 	z
@@ -280,18 +281,55 @@ export function bookingFields(data: FormData) {
 	return { ...Object.fromEntries(data), serviceIds: data.getAll('serviceId') };
 }
 
+/** The payment form's methods, in the order it shows them. */
+export const PAYMENT_METHODS = ['card', 'cash', 'other'] as const satisfies PaymentMethod[];
+
+/**
+ * The payment form: an amount for each method used, left empty for the others, and an optional
+ * tip with the method it was paid by. Returns one part per method. A method with nothing paid is
+ * dropped, unless every amount is zero, as for a free visit.
+ */
 export function paymentSchema(currencyCode: string) {
-	return z.object({
-		amount: z.string({ error: () => m.error_price() }).transform((value, ctx) => {
+	const amount = z
+		.string()
+		.optional()
+		.transform((value, ctx) => {
+			if (!value?.trim()) return null;
 			const minor = parseMoney(value, currencyCode);
 			if (minor === null) {
 				ctx.addIssue({ code: 'custom', message: m.error_price() });
 				return z.NEVER;
 			}
 			return minor;
-		}),
-		method: z.enum(['cash', 'card', 'other'], { error: () => m.error_payment_method() })
-	});
+		});
+
+	return z
+		.object({
+			card: amount,
+			cash: amount,
+			other: amount,
+			tip: amount,
+			tipMethod: z.enum(PAYMENT_METHODS, { error: () => m.error_payment_method() })
+		})
+		.transform((form, ctx) => {
+			const entered: PaymentPart[] = PAYMENT_METHODS.flatMap((method) => {
+				const amountMinor = form[method];
+				return amountMinor === null ? [] : [{ method, amountMinor, tipMinor: 0 }];
+			});
+			if (form.tip) {
+				const paidBy = entered.find((part) => part.method === form.tipMethod);
+				if (paidBy) paidBy.tipMinor = form.tip;
+				else entered.push({ method: form.tipMethod, amountMinor: 0, tipMinor: form.tip });
+			}
+
+			const used = entered.filter((part) => part.amountMinor > 0 || part.tipMinor);
+			const [first, ...rest] = used.length > 0 ? used : entered.slice(0, 1);
+			if (!first) {
+				ctx.addIssue({ code: 'custom', path: ['card'], message: m.error_payment_none() });
+				return z.NEVER;
+			}
+			return [first, ...rest] as [PaymentPart, ...PaymentPart[]];
+		});
 }
 
 export type FieldErrors = Record<string, string>;

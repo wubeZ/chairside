@@ -1,4 +1,5 @@
 import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
 	appointment,
 	appointmentService,
@@ -9,6 +10,7 @@ import {
 	staff
 } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { paid } from '#lib/server/payments.ts';
 import { addDays, weekDates } from '#lib/server/time.ts';
 
 export type ReportFilter = { from: string; to: string; locationId: string | null };
@@ -16,7 +18,7 @@ export type ReportFilter = { from: string; to: string; locationId: string | null
 /** The appointment's calendar date at its own location, so each branch uses its own "today". */
 const localDate = sql`(${appointment.startsAt} at time zone ${location.timeZone})::date`;
 
-const sumOf = (column: typeof payment.amountMinor | typeof appointmentService.priceMinor) =>
+const sumOf = (column: SQL.Aliased<number | null> | AnyPgColumn) =>
 	sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
 
 export async function getReport(companyId: string, filter: ReportFilter) {
@@ -40,7 +42,8 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 		const revenueRows = await tx
 			.select({
 				date: sql<string>`${localDate}::text`,
-				amountMinor: sumOf(payment.amountMinor)
+				amountMinor: sumOf(payment.amountMinor),
+				tipMinor: sumOf(payment.tipMinor)
 			})
 			.from(payment)
 			.innerJoin(appointment, eq(appointment.id, payment.appointmentId))
@@ -57,11 +60,11 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 			.select({
 				id: appointment.locationId,
 				completed: count(),
-				revenueMinor: sumOf(payment.amountMinor)
+				revenueMinor: sumOf(paid.amountMinor)
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
-			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(and(inPeriod, isCompleted))
 			.groupBy(appointment.locationId);
 
@@ -70,15 +73,17 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 				id: staff.id,
 				name: staff.name,
 				completed: count(),
-				revenueMinor: sumOf(payment.amountMinor)
+				revenueMinor: sumOf(paid.amountMinor),
+				// Tips go to the stylist who did the work, so they're kept out of revenue.
+				tipsMinor: sumOf(paid.tipMinor)
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
-			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(inScope(isCompleted))
 			.groupBy(staff.id, staff.name)
-			.orderBy(desc(sumOf(payment.amountMinor)), staff.name);
+			.orderBy(desc(sumOf(paid.amountMinor)), staff.name);
 
 		const topServices = await tx
 			.select({
@@ -116,11 +121,13 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 		const statusCount = (status: string) =>
 			statusRows.find((row) => row.status === status)?.total ?? 0;
 		const revenueMinor = revenueRows.reduce((sum, row) => sum + row.amountMinor, 0);
+		const tipsMinor = revenueRows.reduce((sum, row) => sum + row.tipMinor, 0);
 		const completed = statusCount('completed');
 
 		return {
 			totals: {
 				revenueMinor,
+				tipsMinor,
 				completed,
 				// Rounded only for display; it's never stored or added to anything.
 				averageMinor: completed > 0 ? Math.round(revenueMinor / completed) : 0,
@@ -130,7 +137,7 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 				newClients: clients.filter((row) => row.isNew).length,
 				returningClients: clients.filter((row) => !row.isNew).length
 			},
-			revenueByDay: revenueRows,
+			revenueByDay: revenueRows.map(({ date, amountMinor }) => ({ date, amountMinor })),
 			byLocation: locations
 				.map(({ id, name, isActive }) => {
 					const row = locationRows.find((candidate) => candidate.id === id);
@@ -264,14 +271,15 @@ export async function listCompletedVisits(companyId: string, filter: ReportFilte
 				staffName: staff.name,
 				clientFirstName: client.firstName,
 				clientLastName: client.lastName,
-				paidMinor: payment.amountMinor,
-				method: payment.method
+				paidMinor: paid.amountMinor,
+				tipMinor: paid.tipMinor,
+				methods: paid.methods
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.innerJoin(client, eq(client.id, appointment.clientId))
-			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(
 				and(
 					eq(appointment.status, 'completed'),

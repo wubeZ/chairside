@@ -120,6 +120,13 @@
       "when": 1796673027269,
       "tag": "0016_part_day_time_off",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796720543904,
+      "tag": "0017_split_payments_and_tips",
+      "breakpoints": true
     }
   ]
 }

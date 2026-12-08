@@ -11,6 +11,7 @@
 	import { stylistClass } from '#lib/stylist-colors.ts';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import { formatMoney, minorToInput } from '#lib/money.ts';
+	import { methodLabel, paymentEventText } from '#lib/payments.ts';
 	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -26,11 +27,18 @@
 		no_show: () => m.status_no_show()
 	};
 
-	const methodLabels = {
-		cash: () => m.payment_method_cash(),
-		card: () => m.payment_method_card(),
-		other: () => m.payment_method_other()
-	};
+	const tipMethodOptions = [
+		{ value: 'card', label: m.payment_method_card() },
+		{ value: 'cash', label: m.payment_method_cash() },
+		{ value: 'other', label: m.payment_method_other() }
+	];
+
+	/** Methods that paid for the services, or all of them if nothing was charged. */
+	const paidParts = $derived.by(() => {
+		const parts = appointment.payment?.parts ?? [];
+		const charged = parts.filter((part) => part.amountMinor > 0);
+		return charged.length > 0 ? charged : parts;
+	});
 
 	const price = (minor: number) => formatMoney(minor, data.company.currency, data.company.locale);
 	const backHref = $derived(`${resolve('/(app)/calendar')}?date=${appointment.date}&view=day`);
@@ -122,12 +130,24 @@
 						<Banknote class="size-4 text-success" aria-hidden="true" />
 						{m.payment_title()}
 					</h2>
-					<p class="mt-2 text-lg font-semibold">
-						{m.payment_summary({
-							amount: price(appointment.payment.amountMinor),
-							method: methodLabels[appointment.payment.method]()
-						})}
-					</p>
+					<ul class="mt-2 text-lg font-semibold">
+						{#each paidParts as part (part.method)}
+							<li>
+								{m.payment_summary({
+									amount: price(part.amountMinor),
+									method: methodLabel(part.method)
+								})}
+							</li>
+						{/each}
+					</ul>
+					{#each appointment.payment.parts.filter((part) => part.tipMinor > 0) as part (part.method)}
+						<p class="font-medium">
+							{m.payment_tip_summary({
+								amount: price(part.tipMinor),
+								method: methodLabel(part.method)
+							})}
+						</p>
+					{/each}
 					<p class="text-fg-muted">
 						{m.payment_recorded({ when: appointment.paymentRecordedLabel ?? '' })}
 					</p>
@@ -160,27 +180,45 @@
 					<h2 class="section-title">
 						{appointment.status === 'booked' ? m.payment_complete_title() : m.payment_missing()}
 					</h2>
+					<fieldset aria-describedby="paid-by-hint">
+						<legend class="label">{m.payment_paid_by()}</legend>
+						<p id="paid-by-hint" class="mt-0.5 text-xs text-fg-muted">
+							{m.payment_paid_by_hint()}
+						</p>
+						<div class="mt-2 grid gap-4 sm:grid-cols-3">
+							{#each tipMethodOptions as option (option.value)}
+								<Field
+									label={m.payment_method_amount({
+										method: option.label,
+										currency: data.company.currency
+									})}
+									name={option.value}
+									inputmode="decimal"
+									value={form?.paymentValues
+										? (form.paymentValues[option.value] ?? '')
+										: option.value === 'card'
+											? minorToInput(appointment.totalMinor, data.company.currency)
+											: ''}
+									error={form?.paymentErrors?.[option.value]}
+								/>
+							{/each}
+						</div>
+					</fieldset>
 					<div class="grid gap-4 sm:grid-cols-2">
 						<Field
-							label={m.payment_amount({ currency: data.company.currency })}
-							name="amount"
+							label={m.payment_tip({ currency: data.company.currency })}
+							name="tip"
 							inputmode="decimal"
-							required
-							value={form?.paymentValues?.amount ??
-								minorToInput(appointment.totalMinor, data.company.currency)}
-							error={form?.paymentErrors?.amount}
+							hint={m.payment_tip_hint()}
+							value={form?.paymentValues?.tip ?? ''}
+							error={form?.paymentErrors?.tip}
 						/>
 						<SelectField
-							label={m.payment_method()}
-							name="method"
-							required
-							options={[
-								{ value: 'card', label: m.payment_method_card() },
-								{ value: 'cash', label: m.payment_method_cash() },
-								{ value: 'other', label: m.payment_method_other() }
-							]}
-							value={form?.paymentValues?.method ?? 'card'}
-							error={form?.paymentErrors?.method}
+							label={m.payment_tip_method()}
+							name="tipMethod"
+							options={tipMethodOptions}
+							value={form?.paymentValues?.tipMethod ?? 'card'}
+							error={form?.paymentErrors?.tipMethod}
 						/>
 					</div>
 					<button type="submit" class="btn btn-primary w-full">
@@ -236,15 +274,14 @@
 				<ul class="card-body space-y-2 text-sm">
 					{#each data.paymentEvents as event (event.id)}
 						<li>
-							{event.action === 'payment_recorded'
-								? m.audit_payment_recorded({
-										actor: event.actorName,
-										amount: price(event.amountMinor)
-									})
-								: m.audit_payment_removed({
-										actor: event.actorName,
-										amount: price(event.amountMinor)
-									})}
+							{paymentEventText(
+								{
+									action: event.action,
+									actor: event.actorName,
+									amount: price(event.amountMinor)
+								},
+								event.tipMinor > 0 ? price(event.tipMinor) : null
+							)}
 							<span class="block text-xs text-fg-muted">{event.when}</span>
 						</li>
 					{/each}

@@ -7,6 +7,7 @@ import { requireTenant } from '#lib/server/guards.ts';
 import { listCompletedVisits } from '#lib/server/reports.ts';
 import { formatTime } from '#lib/server/time.ts';
 import { uuidSchema } from '#lib/server/validation.ts';
+import { methodList } from '#lib/payments.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { RequestHandler } from './$types';
 
@@ -30,11 +31,6 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	const visits = await listCompletedVisits(companyId, { from, to, locationId });
 	const money = (minor: number | null) =>
 		minor === null ? '' : minorToInput(minor, company.currency);
-	const methods: Record<string, () => string> = {
-		cash: () => m.payment_method_cash(),
-		card: () => m.payment_method_card(),
-		other: () => m.payment_method_other()
-	};
 
 	const csv = toCsv(
 		[
@@ -46,6 +42,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 			m.csv_services(),
 			m.csv_booked_price(),
 			m.csv_paid(),
+			m.csv_tip(),
 			m.csv_method(),
 			m.csv_currency()
 		],
@@ -58,7 +55,8 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 			visit.services.join(', '),
 			money(visit.bookedMinor),
 			money(visit.paidMinor),
-			visit.method ? (methods[visit.method]?.() ?? '') : '',
+			money(visit.tipMinor),
+			visit.methods ? methodList(visit.methods, company.locale) : '',
 			company.currency
 		])
 	);

@@ -23,17 +23,12 @@
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import { formatDate } from '#lib/dates.ts';
 	import { formatMoney } from '#lib/money.ts';
+	import { methodList } from '#lib/payments.ts';
 	import { ask } from '#lib/confirm.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-
-	const methodLabels = {
-		cash: () => m.payment_method_cash(),
-		card: () => m.payment_method_card(),
-		other: () => m.payment_method_other()
-	};
 
 	const client = $derived(data.client);
 	const name = $derived(`${client.firstName} ${client.lastName}`.trim());
@@ -273,9 +268,14 @@
 									</td>
 									<td>{money(appointment.totalMinor)}</td>
 									<td class="whitespace-nowrap">
-										{#if appointment.paidMinor !== null && appointment.paidMethod}
+										{#if appointment.paidMinor !== null && appointment.paidMethods}
 											{money(appointment.paidMinor)}
-											({methodLabels[appointment.paidMethod]()})
+											({methodList(appointment.paidMethods, locale)})
+											{#if appointment.tipMinor}
+												<span class="block text-xs text-fg-muted">
+													{m.history_tip({ amount: money(appointment.tipMinor) })}
+												</span>
+											{/if}
 										{/if}
 									</td>
 									<td><StatusBadge status={appointment.status} /></td>

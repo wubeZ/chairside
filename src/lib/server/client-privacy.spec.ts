@@ -72,7 +72,7 @@ async function bookAndPay(clientId: string, date = PAST, paid = true) {
 		await completeAppointment(
 			companyId,
 			result.id,
-			{ amountMinor: 4000, method: 'card' },
+			[{ amountMinor: 4000, method: 'card' }],
 			new Date(),
 			OWNER
 		);
@@ -126,7 +126,8 @@ describe('buildClientExport', () => {
 			status: 'completed',
 			amountPaidMinor: 4000,
 			currency: 'USD',
-			paymentMethod: 'card',
+			tipMinor: 0,
+			paymentMethods: ['card'],
 			services: ['Cut'],
 			notes: 'SECRET-APPOINTMENT-NOTE'
 		});
@@ -265,7 +266,7 @@ describe('payment audit trail', () => {
 			expect(event).toMatchObject({
 				actorName: 'Olivia Owner',
 				actorUserId: OWNER.id,
-				details: { amountMinor: 4000, currency: 'USD', method: 'card' }
+				details: { amountMinor: 4000, tipMinor: 0, currency: 'USD', methods: ['card'] }
 			});
 		}
 	});

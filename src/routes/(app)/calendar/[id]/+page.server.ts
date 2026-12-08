@@ -56,12 +56,16 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
 			whenLabel: `${formatInstant(appointment.startsAt, company.locale, appointment.timeZone)} – ${formatTime(appointment.endsAt, company.locale, appointment.timeZone)}`
 		},
 		paymentEvents: events
-			.filter((event) => event.action.startsWith('payment_'))
+			.filter(
+				(event): event is typeof event & { action: 'payment_recorded' | 'payment_removed' } =>
+					event.action === 'payment_recorded' || event.action === 'payment_removed'
+			)
 			.map((event) => ({
 				id: event.id,
 				action: event.action,
 				actorName: event.actorName,
 				amountMinor: event.details.amountMinor ?? 0,
+				tipMinor: event.details.tipMinor ?? 0,
 				when: formatInstant(event.createdAt, company.locale, appointment.timeZone)
 			})),
 		// Whatever is already on the appointment stays available, even if since deactivated.
@@ -151,13 +155,7 @@ export const actions: Actions = {
 			});
 		}
 
-		const result = await completeAppointment(
-			companyId,
-			id,
-			{ amountMinor: parsed.data.amount, method: parsed.data.method },
-			new Date(),
-			actor(user)
-		);
+		const result = await completeAppointment(companyId, id, parsed.data, new Date(), actor(user));
 		switch (result) {
 			case 'ok':
 				return;

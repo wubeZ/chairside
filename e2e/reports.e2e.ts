@@ -29,6 +29,7 @@ async function visit(
 		date: string;
 		time?: string;
 		amount?: string;
+		tip?: string;
 	}
 ) {
 	await page.goto('/calendar/new');
@@ -57,7 +58,8 @@ async function visit(
 			.click();
 		await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);
 		await page.waitForLoadState('networkidle');
-		await page.getByLabel(/^Amount paid/).fill(options.amount);
+		await page.getByLabel('Card (USD)').fill(options.amount);
+		if (options.tip) await page.getByLabel('Tip (USD)').fill(options.tip);
 		await page.getByRole('button', { name: 'Complete and record payment' }).click();
 		await expect(page.getByRole('button', { name: 'Remove payment' })).toBeVisible();
 	}
@@ -81,7 +83,8 @@ test('reports show revenue, stylists, services and clients for a period', async 
 		stylist: 'Sam Rivera',
 		service: 'Dry cut',
 		date: '2026-02-02',
-		amount: '35.50'
+		amount: '35.50',
+		tip: '6'
 	});
 	await visit(page, {
 		client: 'Priya Shah',
@@ -106,7 +109,9 @@ test('reports show revenue, stylists, services and clients for a period', async 
 	// With only one location, there's no switcher to mention.
 	await expect(page.getByText('location switcher')).toHaveCount(0);
 
+	// The tip is shown beside revenue, not in it.
 	await expect(statValue(page, 'Revenue')).toHaveText('$75.50');
+	await expect(page.getByText('Plus $6.00 in tips')).toBeVisible();
 	await expect(statValue(page, 'Completed')).toHaveText('2');
 	await expect(statValue(page, 'Average per visit')).toHaveText('$37.75');
 	await expect(statValue(page, 'New clients')).toHaveText('2');
@@ -115,6 +120,7 @@ test('reports show revenue, stylists, services and clients for a period', async 
 	await expect(stylists.getByRole('row').nth(1)).toContainText('Alex Kim');
 	await expect(stylists.getByRole('row').nth(1)).toContainText('$40.00');
 	await expect(stylists.getByRole('row').nth(2)).toContainText('$35.50');
+	await expect(stylists.getByRole('cell').last()).toHaveText('$6.00');
 	// Each stylist's share of the period's $75.50.
 	await expect(stylists.getByRole('row').nth(1)).toContainText('53%');
 	await expect(stylists.getByRole('row').nth(2)).toContainText('47%');

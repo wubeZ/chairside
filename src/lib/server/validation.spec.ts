@@ -4,6 +4,7 @@ import {
 	fieldErrors,
 	inviteSchema,
 	locationSchema,
+	paymentSchema,
 	serviceSchema,
 	timeOffSchema
 } from './validation';
@@ -144,5 +145,57 @@ describe('timeOffSchema', () => {
 
 	it('rejects a time that isn’t one', () => {
 		expect(errorsFor({ ...day, startTime: '25:00', endTime: '26:00' })).toHaveProperty('startTime');
+	});
+});
+
+describe('paymentSchema', () => {
+	const schema = paymentSchema('USD');
+	const form = (fields: Record<string, string>) =>
+		schema.safeParse({ card: '', cash: '', other: '', tip: '', tipMethod: 'card', ...fields });
+
+	it('turns one amount into one part', () => {
+		expect(form({ card: '45.50' }).data).toEqual([
+			{ method: 'card', amountMinor: 4550, tipMinor: 0 }
+		]);
+	});
+
+	it('splits a bill between methods and puts the tip on its method', () => {
+		expect(form({ card: '30', cash: '15', tip: '5', tipMethod: 'cash' }).data).toEqual([
+			{ method: 'card', amountMinor: 3000, tipMinor: 0 },
+			{ method: 'cash', amountMinor: 1500, tipMinor: 500 }
+		]);
+	});
+
+	it('adds a part for a tip paid by a method with no amount', () => {
+		expect(form({ card: '45', tip: '5', tipMethod: 'cash' }).data).toEqual([
+			{ method: 'card', amountMinor: 4500, tipMinor: 0 },
+			{ method: 'cash', amountMinor: 0, tipMinor: 500 }
+		]);
+	});
+
+	it('drops a method entered as zero, but keeps one zero for a free visit', () => {
+		expect(form({ card: '45', cash: '0' }).data).toEqual([
+			{ method: 'card', amountMinor: 4500, tipMinor: 0 }
+		]);
+		expect(form({ cash: '0' }).data).toEqual([{ method: 'cash', amountMinor: 0, tipMinor: 0 }]);
+	});
+
+	it('needs at least one amount', () => {
+		const result = form({ tip: '' });
+
+		expect(result.success).toBe(false);
+		if (!result.success) expect(Object.keys(fieldErrors(result.error))).toEqual(['card']);
+	});
+
+	it.each([
+		['a negative amount', { card: '-5' }, 'card'],
+		['too many decimals', { cash: '1.234' }, 'cash'],
+		['a bad tip', { card: '45', tip: 'lots' }, 'tip'],
+		['an unknown tip method', { card: '45', tipMethod: 'cheque' }, 'tipMethod']
+	])('rejects %s', (_name, change, field) => {
+		const result = form(change);
+
+		expect(result.success).toBe(false);
+		if (!result.success) expect(Object.keys(fieldErrors(result.error))).toContain(field);
 	});
 });
