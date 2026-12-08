@@ -20,7 +20,11 @@ export type LocationInput = {
 export async function getMembership(userId: string) {
 	return withUser(userId, async (tx) => {
 		const [row] = await tx
-			.select({ companyId: membership.companyId, role: membership.role })
+			.select({
+				companyId: membership.companyId,
+				role: membership.role,
+				staffId: membership.staffId
+			})
 			.from(membership)
 			.where(eq(membership.userId, userId));
 		return row ?? null;

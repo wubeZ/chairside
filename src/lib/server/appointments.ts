@@ -486,6 +486,7 @@ export async function getAppointment(companyId: string, appointmentId: string) {
 			.select({
 				...summaryFields,
 				clientAllergies: client.allergies,
+				clientPhone: client.phone,
 				clientDeletedAt: client.deletedAt,
 				locationName: location.name,
 				timeZone: location.timeZone
@@ -520,11 +521,15 @@ export async function getAppointment(companyId: string, appointmentId: string) {
 	});
 }
 
-/** Everything a location's calendar needs for a period, including stylists' hours and time off. */
+/**
+ * Everything a location's calendar needs for a period, including stylists' hours and time off.
+ * With `onlyStaffId`, just that stylist's column, for a stylist looking at their own schedule.
+ */
 export async function getCalendarData(
 	companyId: string,
 	locationId: string,
-	range: { start: Date; end: Date; firstDate: string; lastDate: string }
+	range: { start: Date; end: Date; firstDate: string; lastDate: string },
+	onlyStaffId: string | null = null
 ) {
 	return withTenant(companyId, async (tx) => {
 		const rows = await tx
@@ -535,6 +540,7 @@ export async function getCalendarData(
 			.where(
 				and(
 					eq(appointment.locationId, locationId),
+					onlyStaffId ? eq(appointment.staffId, onlyStaffId) : undefined,
 					lt(appointment.startsAt, range.end),
 					gt(appointment.endsAt, range.start)
 				)
@@ -552,7 +558,12 @@ export async function getCalendarData(
 			})
 			.from(staffLocationHours)
 			.innerJoin(staff, eq(staff.id, staffLocationHours.staffId))
-			.where(eq(staffLocationHours.locationId, locationId))
+			.where(
+				and(
+					eq(staffLocationHours.locationId, locationId),
+					onlyStaffId ? eq(staffLocationHours.staffId, onlyStaffId) : undefined
+				)
+			)
 			.orderBy(staff.name, staff.id);
 
 		const staffIds = assigned.map((person) => person.id);

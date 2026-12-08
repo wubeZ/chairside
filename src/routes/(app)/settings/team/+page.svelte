@@ -2,6 +2,7 @@
 	import { Copy, MailPlus } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import Field from '#lib/components/Field.svelte';
+	import SelectField from '#lib/components/SelectField.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -14,6 +15,17 @@
 	let { data, form }: PageProps = $props();
 
 	const isOwner = $derived(data.role === 'owner');
+
+	const roleLabels = {
+		owner: () => m.team_role_owner(),
+		admin: () => m.team_role_admin(),
+		stylist: () => m.team_role_stylist()
+	};
+
+	const staffOptions = $derived([
+		{ value: '', label: m.team_invite_staff_none() },
+		...data.stylists.map((person) => ({ value: person.id, label: person.name }))
+	]);
 	async function copyLink(link: string | undefined) {
 		if (!link) return;
 		await navigator.clipboard.writeText(link);
@@ -68,12 +80,15 @@
 								<td class="text-fg-muted">{member.email}</td>
 								<td>
 									<Badge tone={member.role === 'owner' ? 'info' : 'neutral'}>
-										{member.role === 'owner' ? m.team_role_owner() : m.team_role_admin()}
+										{roleLabels[member.role]()}
 									</Badge>
+									{#if member.staffName && member.staffName !== member.name}
+										<span class="ml-1 text-xs text-fg-muted">{member.staffName}</span>
+									{/if}
 								</td>
 								{#if isOwner}
 									<td class="text-right">
-										{#if member.role === 'admin'}
+										{#if member.role !== 'owner'}
 											<form
 												method="POST"
 												action="?/remove"
@@ -119,6 +134,7 @@
 							<thead>
 								<tr>
 									<th scope="col">{m.field_email()}</th>
+									<th scope="col">{m.team_role()}</th>
 									<th scope="col">{m.team_pending_expires()}</th>
 									<th scope="col"><span class="sr-only">{m.team_actions()}</span></th>
 								</tr>
@@ -127,6 +143,11 @@
 								{#each data.invitations as invitation (invitation.id)}
 									<tr>
 										<td>{invitation.email}</td>
+										<td class="text-fg-muted">
+											{roleLabels[invitation.role]()}{invitation.staffName
+												? ` · ${invitation.staffName}`
+												: ''}
+										</td>
 										<td class="text-fg-muted">{dateFormat.format(invitation.expiresAt)}</td>
 										<td class="text-right">
 											<form method="POST" action="?/revoke" use:enhance>
@@ -200,7 +221,28 @@
 						type="email"
 						autocomplete="off"
 						required
+						value={form?.values?.email ?? ''}
 						error={form?.errors?.email}
+					/>
+					<SelectField
+						label={m.team_role()}
+						name="role"
+						options={[
+							{ value: 'admin', label: m.team_role_admin() },
+							{ value: 'stylist', label: m.team_role_stylist() }
+						]}
+						value={form?.values?.role ?? 'admin'}
+						error={form?.errors?.role}
+					/>
+					<SelectField
+						label={m.team_invite_staff()}
+						name="staffId"
+						hint={data.stylists.length === 0
+							? m.team_invite_staff_empty()
+							: m.team_invite_staff_hint()}
+						options={staffOptions}
+						value={form?.values?.staffId ?? ''}
+						error={form?.errors?.staffId}
 					/>
 					<button type="submit" class="btn btn-primary w-full">
 						<MailPlus class="size-4" aria-hidden="true" />

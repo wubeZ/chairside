@@ -118,7 +118,18 @@ export const location = pgTable(
 	]
 );
 
-export const membershipRole = pgEnum('membership_role', ['owner', 'admin']);
+/**
+ * Owners and admins see everything in their company. A stylist signs in to see their own
+ * schedule, and is linked to their staff record.
+ */
+export const membershipRole = pgEnum('membership_role', ['owner', 'admin', 'stylist']);
+
+/**
+ * A stylist's login is linked to their staff record, and only a stylist's is. Compared as text,
+ * because Postgres won't use an enum value in the transaction that adds it.
+ */
+const stylistLinkCheck = (table: string) =>
+	check(`${table}_stylist_staff`, sql`(role::text = 'stylist') = (staff_id is not null)`);
 
 export const membership = pgTable(
 	'membership',
@@ -131,12 +142,21 @@ export const membership = pgTable(
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
 		role: membershipRole('role').notNull(),
+		staffId: uuid('staff_id'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [
 		// In v1 each person belongs to exactly one company.
 		uniqueIndex('membership_user_idx').on(t.userId),
 		index('membership_company_idx').on(t.companyId),
+		// One login per stylist.
+		uniqueIndex('membership_staff_idx').on(t.staffId),
+		foreignKey({
+			name: 'membership_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+		}).onDelete('cascade'),
+		stylistLinkCheck('membership'),
 		tenantPolicy('membership'),
 		pgPolicy('membership_own_read', {
 			for: 'select',
@@ -158,6 +178,9 @@ export const invitation = pgTable(
 		invitedByUserId: text('invited_by_user_id')
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
+		/** The role the invitee gets: admin or stylist, never owner. */
+		role: membershipRole('role').notNull().default('admin'),
+		staffId: uuid('staff_id'),
 		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 		acceptedAt: timestamp('accepted_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -167,6 +190,13 @@ export const invitation = pgTable(
 		uniqueIndex('invitation_pending_email_idx')
 			.on(t.companyId, t.email)
 			.where(sql`accepted_at is null`),
+		foreignKey({
+			name: 'invitation_staff_fk',
+			columns: [t.companyId, t.staffId],
+			foreignColumns: [staff.companyId, staff.id]
+		}).onDelete('cascade'),
+		stylistLinkCheck('invitation'),
+		check('invitation_not_owner', sql`role::text <> 'owner'`),
 		tenantPolicy('invitation')
 	]
 );

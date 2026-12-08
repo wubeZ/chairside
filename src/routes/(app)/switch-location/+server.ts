@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
-import { ACTIVE_LOCATION_COOKIE, getLocation } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { listMemberLocations } from '#lib/server/access.ts';
+import { ACTIVE_LOCATION_COOKIE } from '#lib/server/company.ts';
+import { requireMember } from '#lib/server/guards.ts';
 import { uuidSchema } from '#lib/server/validation.ts';
 import type { RequestHandler } from './$types';
 
@@ -11,15 +12,17 @@ function safeReturnPath(value: FormDataEntryValue | null): string {
 }
 
 export const POST: RequestHandler = async ({ request, locals, cookies }) => {
-	const { companyId } = requireTenant(locals);
+	const member = requireMember(locals);
 	const data = await request.formData();
 	const submitted = data.get('locationId');
 	let locationId = 'all';
 
-	if (submitted !== 'all') {
+	// "All locations" is for owners and admins; a stylist picks one of their own.
+	if (submitted !== 'all' || member.role === 'stylist') {
 		const parsed = uuidSchema.safeParse(submitted);
-		const location = parsed.success ? await getLocation(companyId, parsed.data) : null;
-		if (!location?.isActive) error(400);
+		const allowed = parsed.success ? await listMemberLocations(member) : [];
+		const location = allowed.find((row) => row.id === parsed.data);
+		if (!location) error(400);
 		locationId = location.id;
 	}
 

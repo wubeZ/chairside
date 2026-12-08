@@ -2,13 +2,13 @@ import { fail } from '@sveltejs/kit';
 import { DEMO_MODE } from '$app/env/private';
 import { auth } from '#lib/server/auth.ts';
 import { refuseInDemo } from '#lib/server/demo.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireMember } from '#lib/server/guards.ts';
 import { fieldErrors, formValues, profileSchema } from '#lib/server/validation.ts';
 import { describeDevice } from '#lib/user-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, request, parent }) => {
-	requireTenant(locals);
+	requireMember(locals);
 	const { company } = await parent();
 
 	// Demo visitors share one account, so its sessions would show other visitors' devices.
@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ locals, request, parent }) => {
 
 export const actions: Actions = {
 	saveProfile: async ({ request, locals }) => {
-		requireTenant(locals);
+		requireMember(locals);
 		const refused = refuseInDemo();
 		if (refused) return refused;
 		const data = await request.formData();
@@ -48,7 +48,7 @@ export const actions: Actions = {
 	},
 
 	signOutOthers: async ({ request, locals }) => {
-		requireTenant(locals);
+		requireMember(locals);
 		const refused = refuseInDemo();
 		if (refused) return refused;
 		await auth.api.revokeOtherSessions({ headers: request.headers });

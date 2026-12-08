@@ -10,11 +10,19 @@ import {
 import { listAuditEvents } from '#lib/server/audit.ts';
 import { bookingFailure, parseBookingForm } from '#lib/server/booking-form.ts';
 import { getCompany } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { canSeeAppointment } from '#lib/server/access.ts';
+import { addFormulaNote, listFormulaNotes } from '#lib/server/clients.ts';
+import { requireMember, requireTenant } from '#lib/server/guards.ts';
 import { listServices } from '#lib/server/services.ts';
 import { listStaff } from '#lib/server/staff.ts';
 import { formatInstant, formatTime, toLocal } from '#lib/server/time.ts';
-import { fieldErrors, formValues, paymentSchema, uuidSchema } from '#lib/server/validation.ts';
+import {
+	appointmentNoteSchema,
+	fieldErrors,
+	formValues,
+	paymentSchema,
+	uuidSchema
+} from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -27,25 +35,46 @@ function parseId(id: string): string {
 
 const actor = (user: { id: string; name: string }) => ({ id: user.id, name: user.name });
 
+const noEvents: Awaited<ReturnType<typeof listAuditEvents>> = [];
+
+/** The most recent formula notes shown on an appointment; the client's page has them all. */
+const NOTES_SHOWN = 5;
+
 const STATUSES: Exclude<AppointmentStatus, 'completed'>[] = ['booked', 'cancelled', 'no_show'];
 
+/**
+ * The appointment, if this member may see it. A stylist gets a 404 for anyone else's, the same
+ * as for an appointment that doesn't exist.
+ */
+async function findVisible(locals: App.Locals, id: string) {
+	const member = requireMember(locals);
+	const appointment = await getAppointment(member.companyId, parseId(id));
+	if (!appointment || !canSeeAppointment(member, appointment.staffId)) error(404);
+	return { member, appointment };
+}
+
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
-	const { companyId } = requireTenant(locals);
+	const { member, appointment: found } = await findVisible(locals, params.id);
+	const { companyId } = member;
 	const { company } = await parent();
+	// Stylists see the visit and the client's notes, and add notes. Payments and changes are for
+	// owners and admins, so a stylist's page data leaves them out.
+	const canEdit = member.role !== 'stylist';
+	const appointment = canEdit ? found : { ...found, payment: null };
 
-	const appointment = await getAppointment(companyId, parseId(params.id));
-	if (!appointment) error(404);
-
-	const [services, staff, events] = await Promise.all([
-		listServices(companyId),
-		listStaff(companyId),
-		listAuditEvents(companyId, { targetId: appointment.id })
+	const [services, staff, events, formulaNotes] = await Promise.all([
+		canEdit ? listServices(companyId) : [],
+		canEdit ? listStaff(companyId) : [],
+		canEdit ? listAuditEvents(companyId, { targetId: appointment.id }) : noEvents,
+		appointment.clientDeletedAt ? [] : listFormulaNotes(companyId, appointment.clientId)
 	]);
 	const start = toLocal(appointment.startsAt, appointment.timeZone);
 	const bookedServiceIds = appointment.services.map((line) => line.serviceId);
 	const clientName = `${appointment.clientFirstName} ${appointment.clientLastName}`.trim();
 
 	return {
+		canEdit,
+		formulaNotes: formulaNotes.slice(0, NOTES_SHOWN),
 		appointment: {
 			...appointment,
 			clientName,
@@ -172,5 +201,24 @@ export const actions: Actions = {
 	removePayment: async ({ params, locals }) => {
 		const { companyId, user } = requireTenant(locals);
 		await removePayment(companyId, parseId(params.id), actor(user));
+	},
+
+	/** A formula note for this visit, by its stylist. Open to the stylist themselves. */
+	addNote: async ({ params, request, locals }) => {
+		const { member, appointment } = await findVisible(locals, params.id);
+		const data = await request.formData();
+
+		const parsed = appointmentNoteSchema.safeParse(Object.fromEntries(data));
+		if (!parsed.success) {
+			return fail(400, { noteErrors: fieldErrors(parsed.error), noteValues: formValues(data) });
+		}
+
+		const added = await addFormulaNote(member.companyId, appointment.clientId, {
+			...parsed.data,
+			visitDate: toLocal(appointment.startsAt, appointment.timeZone).date,
+			staffId: appointment.staffId
+		});
+		if (!added) return fail(400, { noteMessage: m.appointment_note_failed() });
+		return { noteAdded: true };
 	}
 };

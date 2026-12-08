@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createCompany, getMembership } from '#lib/server/company.ts';
+import { createStaff, setStaffActive } from '#lib/server/staff.ts';
 import { db } from '#lib/server/db/index.ts';
 import { company, invitation, session, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import {
 	acceptInvitation,
 	findInvitation,
-	inviteAdmin,
+	invite,
 	listPendingInvitations,
 	removeMember,
 	revokeInvitation,
@@ -25,6 +26,8 @@ vi.mock('#lib/server/email.ts', () => ({
 		sent.push(email);
 	}
 }));
+
+const asAdmin = (email: string) => ({ email, role: 'admin' as const, staffId: null });
 
 const createdUsers: string[] = [];
 const createdCompanies: string[] = [];
@@ -51,7 +54,7 @@ async function createOwnerCompany() {
 }
 
 async function inviteAndGetToken(companyId: string, ownerId: string, email: string) {
-	await inviteAdmin(companyId, ownerId, email);
+	await invite(companyId, ownerId, asAdmin(email));
 	const message = sent.findLast((candidate) => candidate.to === email);
 	const token = message?.text.match(/\/invite\/(\S+)/)?.[1];
 	if (!token) throw new Error('No invitation email was sent');
@@ -95,7 +98,7 @@ describe('team invitations', () => {
 			companyName: 'Salon'
 		});
 		expect(await acceptInvitation(token, invitee)).toBe('accepted');
-		expect(await getMembership(invitee.id)).toEqual({ companyId, role: 'admin' });
+		expect(await getMembership(invitee.id)).toEqual({ companyId, role: 'admin', staffId: null });
 
 		expect(await findInvitation(token)).toBeNull();
 		const other = await createUser();
@@ -172,7 +175,7 @@ describe('team invitations', () => {
 	});
 
 	it('refuses to invite an existing team member', async () => {
-		expect(await inviteAdmin(companyId, owner.id, owner.email)).toEqual({
+		expect(await invite(companyId, owner.id, asAdmin(owner.email))).toEqual({
 			status: 'already_member'
 		});
 	});
@@ -183,7 +186,7 @@ describe('invitation links', () => {
 		const { owner, companyId } = await createOwnerCompany();
 		const invitee = await createUser();
 
-		const result = await inviteAdmin(companyId, owner.id, invitee.email);
+		const result = await invite(companyId, owner.id, asAdmin(invitee.email));
 		const emailed = sent.findLast((message) => message.to === invitee.email);
 
 		expect(result).toMatchObject({ status: 'created', emailed: true });
@@ -196,7 +199,7 @@ describe('invitation links', () => {
 		emailSetUp.value = false;
 
 		try {
-			const result = await inviteAdmin(companyId, owner.id, invitee.email);
+			const result = await invite(companyId, owner.id, asAdmin(invitee.email));
 
 			expect(result).toMatchObject({ status: 'created', emailed: false });
 			expect(sent.some((message) => message.to === invitee.email)).toBe(false);
@@ -230,5 +233,81 @@ describe('removing team members', () => {
 		await removeMember(companyId, members.find((row) => row.role === 'admin')!.id);
 		expect(await getMembership(admin.id)).toBeNull();
 		expect(await db.select().from(session).where(eq(session.userId, admin.id))).toEqual([]);
+	});
+});
+
+describe('stylist logins', () => {
+	const profile = { title: '', email: '', phone: '' };
+
+	async function inviteStylist(companyId: string, ownerId: string, staffId: string) {
+		const invitee = await createUser();
+		const result = await invite(companyId, ownerId, {
+			email: invitee.email,
+			role: 'stylist',
+			staffId
+		});
+		if (result.status !== 'created') throw new Error(result.status);
+		return { invitee, token: result.link.split('/invite/')[1] as string };
+	}
+
+	it('links the stylist’s login to their staff record', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const sam = await createStaff(companyId, { name: 'Sam', ...profile });
+		const { invitee, token } = await inviteStylist(companyId, owner.id, sam);
+
+		expect(await findInvitation(token)).toMatchObject({ role: 'stylist', staffId: sam });
+		expect(await acceptInvitation(token, invitee)).toBe('accepted');
+		expect(await getMembership(invitee.id)).toEqual({ companyId, role: 'stylist', staffId: sam });
+		expect(await listMembers(companyId)).toContainEqual(
+			expect.objectContaining({ role: 'stylist', staffName: 'Sam' })
+		);
+	});
+
+	it('gives each staff member one login, and none to inactive or other companies’ staff', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const sam = await createStaff(companyId, { name: 'Sam', ...profile });
+		const { invitee, token } = await inviteStylist(companyId, owner.id, sam);
+		await acceptInvitation(token, invitee);
+		const gone = await createStaff(companyId, { name: 'Gone', ...profile });
+		await setStaffActive(companyId, gone, false);
+		const other = await createOwnerCompany();
+		const theirs = await createStaff(other.companyId, { name: 'Theirs', ...profile });
+
+		for (const staffId of [sam, gone, theirs]) {
+			const someone = await createUser();
+			expect(
+				await invite(companyId, owner.id, { email: someone.email, role: 'stylist', staffId })
+			).toEqual({ status: 'staff_unavailable' });
+		}
+	});
+
+	it('removes the login and signs them out when the staff member is deactivated', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const sam = await createStaff(companyId, { name: 'Sam', ...profile });
+		const { invitee, token } = await inviteStylist(companyId, owner.id, sam);
+		await acceptInvitation(token, invitee);
+		await db.insert(session).values({
+			id: randomUUID(),
+			token: randomUUID(),
+			userId: invitee.id,
+			expiresAt: new Date(Date.now() + 60_000)
+		});
+
+		expect(await setStaffActive(companyId, sam, false)).toBe('ok');
+
+		expect(await getMembership(invitee.id)).toBeNull();
+		expect(await db.select().from(session).where(eq(session.userId, invitee.id))).toEqual([]);
+	});
+
+	it('lets the owner remove a stylist like an admin', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const sam = await createStaff(companyId, { name: 'Sam', ...profile });
+		const { invitee, token } = await inviteStylist(companyId, owner.id, sam);
+		await acceptInvitation(token, invitee);
+
+		const members = await listMembers(companyId);
+		await removeMember(companyId, members.find((row) => row.role === 'stylist')!.id);
+
+		expect(await getMembership(invitee.id)).toBeNull();
 	});
 });

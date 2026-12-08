@@ -39,7 +39,18 @@
 		if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut = '⌘K';
 	});
 
-	const groups = $derived([
+	const isStylist = $derived(data.role === 'stylist');
+
+	// A stylist only has their own calendar. The server refuses every other page too.
+	const stylistGroups = $derived([
+		{
+			id: 'workspace',
+			label: m.nav_group_workspace(),
+			items: [{ href: resolve('/(app)/calendar'), label: m.nav_calendar(), icon: CalendarDays }]
+		}
+	]);
+
+	const fullGroups = $derived([
 		{
 			id: 'workspace',
 			label: m.nav_group_workspace(),
@@ -79,6 +90,8 @@
 			]
 		}
 	]);
+
+	const groups = $derived(isStylist ? stylistGroups : fullGroups);
 
 	const returnTo = $derived(page.url.pathname + page.url.search);
 	const userInitials = $derived(initials(data.user.name));
@@ -127,7 +140,9 @@
 	<div class="loading-bar" aria-hidden="true"></div>
 {/if}
 
-<CommandPalette pages={groups.flatMap((group) => group.items)} bind:open={searchOpen} />
+{#if !isStylist}
+	<CommandPalette pages={groups.flatMap((group) => group.items)} bind:open={searchOpen} />
+{/if}
 
 <div class="min-h-screen md:flex">
 	<!-- Top bar, only on small screens. -->
@@ -191,7 +206,9 @@
 						onchange={(event) => event.currentTarget.form?.requestSubmit()}
 						class="input mt-1 min-h-9 py-1.5"
 					>
-						<option value="all">{m.switcher_all()}</option>
+						{#if !isStylist}
+							<option value="all">{m.switcher_all()}</option>
+						{/if}
 						{#each data.locations as location (location.id)}
 							<option value={location.id}>{location.name}</option>
 						{/each}
@@ -213,23 +230,25 @@
 			{/if}
 		</div>
 
-		<div class="mx-3 mb-4">
-			<button
-				type="button"
-				class="flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg-muted transition-colors hover:border-border-input/60 hover:text-fg"
-				aria-haspopup="dialog"
-				onclick={() => {
-					closeMenu();
-					searchOpen = true;
-				}}
-			>
-				<Search class="size-4 shrink-0" aria-hidden="true" />
-				<span class="flex-1 text-left">{m.search_open()}</span>
-				<kbd class="rounded border border-border px-1.5 text-[11px]" aria-hidden="true">
-					{shortcut}
-				</kbd>
-			</button>
-		</div>
+		{#if !isStylist}
+			<div class="mx-3 mb-4">
+				<button
+					type="button"
+					class="flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg-muted transition-colors hover:border-border-input/60 hover:text-fg"
+					aria-haspopup="dialog"
+					onclick={() => {
+						closeMenu();
+						searchOpen = true;
+					}}
+				>
+					<Search class="size-4 shrink-0" aria-hidden="true" />
+					<span class="flex-1 text-left">{m.search_open()}</span>
+					<kbd class="rounded border border-border px-1.5 text-[11px]" aria-hidden="true">
+						{shortcut}
+					</kbd>
+				</button>
+			</div>
+		{/if}
 
 		<nav aria-label={m.nav_main()} class="flex-1 space-y-5 px-3">
 			{#each groups as group (group.id)}

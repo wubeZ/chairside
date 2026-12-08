@@ -2,8 +2,11 @@ import { and, asc, count, desc, eq, gt, inArray } from 'drizzle-orm';
 import { STYLIST_COLORS } from '#lib/stylist-colors.ts';
 import {
 	appointment,
+	invitation,
 	location,
+	membership,
 	service,
+	session,
 	staff,
 	staffLocationHours,
 	staffService,
@@ -95,7 +98,10 @@ export async function updateStaff(
 	return rows.length > 0;
 }
 
-/** Refuses to deactivate someone with upcoming appointments, which would need a new stylist. */
+/**
+ * Refuses to deactivate someone with upcoming appointments, which would need a new stylist.
+ * Deactivating also removes their stylist login.
+ */
 export async function setStaffActive(
 	companyId: string,
 	staffId: string,
@@ -123,7 +129,21 @@ export async function setStaffActive(
 			.set({ isActive })
 			.where(eq(staff.id, staffId))
 			.returning({ id: staff.id });
-		return rows.length > 0 ? 'ok' : 'not_found';
+		if (rows.length === 0) return 'not_found';
+
+		// Someone who no longer works here loses their login and any invitation, and is signed
+		// out. Reactivating them doesn't restore it: the owner invites them again.
+		if (!isActive) {
+			await tx.delete(invitation).where(eq(invitation.staffId, staffId));
+			const removed = await tx
+				.delete(membership)
+				.where(eq(membership.staffId, staffId))
+				.returning({ userId: membership.userId });
+			for (const { userId } of removed) {
+				await tx.delete(session).where(eq(session.userId, userId));
+			}
+		}
+		return 'ok';
 	});
 }
 

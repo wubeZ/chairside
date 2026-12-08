@@ -7,6 +7,7 @@
 		CircleCheck,
 		Contact,
 		Globe,
+		MapPin,
 		Printer
 	} from '@lucide/svelte';
 	import { enhance } from '$app/forms';
@@ -194,7 +195,13 @@
 	<title>{m.calendar_title()} - {m.app_name()}</title>
 </svelte:head>
 
-{#if !calendar}
+{#if !calendar && data.locations.length === 0}
+	<EmptyState
+		icon={MapPin}
+		title={m.calendar_no_locations()}
+		description={m.calendar_no_locations_detail()}
+	/>
+{:else if !calendar}
 	<ChooseLocation locations={data.locations} />
 {:else}
 	<header class="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -202,18 +209,20 @@
 			<h1 class="page-title">{calendar.locationName}</h1>
 			<p class="mt-1 text-sm text-fg-muted">{calendar.heading}</p>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
-			<a class="btn btn-secondary" href={`${sheetBase}?date=${calendar.date}`}>
-				<Printer class="size-4" aria-hidden="true" />
-				{m.calendar_day_sheet()}
-			</a>
-			<a class="btn btn-primary" href={`${newBase}?date=${calendar.date}`}>
-				<CalendarPlus class="size-4" aria-hidden="true" />
-				{m.calendar_new()}
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		</div>
+		{#if data.canEdit}
+			<div class="flex flex-wrap gap-2">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
+				<a class="btn btn-secondary" href={`${sheetBase}?date=${calendar.date}`}>
+					<Printer class="size-4" aria-hidden="true" />
+					{m.calendar_day_sheet()}
+				</a>
+				<a class="btn btn-primary" href={`${newBase}?date=${calendar.date}`}>
+					<CalendarPlus class="size-4" aria-hidden="true" />
+					{m.calendar_new()}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</div>
+		{/if}
 	</header>
 
 	<div class="mb-4 flex flex-wrap items-end gap-3 border-b border-border pb-4">
@@ -286,7 +295,7 @@
 			location: calendar.locationName,
 			zone: calendar.zone.replaceAll('_', ' ')
 		})}
-		{#if calendar.view === 'day'}{m.calendar_drag_hint()}{/if}
+		{#if calendar.view === 'day' && data.canEdit}{m.calendar_drag_hint()}{/if}
 	</p>
 
 	<Toast message={form?.moved ? m.calendar_moved() : undefined} source={form} />
@@ -406,20 +415,27 @@
 
 								{#each day.slotLabels as slot (slot.minute)}
 									<!-- Out of the tab order: "New appointment" is the keyboard route to booking. -->
+									<!-- Stylists can't book, so for them it's only the grid line. -->
 									<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
-									<a
-										tabindex="-1"
-										href={`${newBase}?date=${calendar.date}&time=${slot.value}&staff=${column.id}`}
-										aria-label={m.calendar_book_slot({ stylist: column.name, time: slot.label })}
+									<svelte:element
+										this={data.canEdit ? 'a' : 'div'}
+										tabindex={data.canEdit ? -1 : undefined}
+										href={data.canEdit
+											? `${newBase}?date=${calendar.date}&time=${slot.value}&staff=${column.id}`
+											: undefined}
+										aria-label={data.canEdit
+											? m.calendar_book_slot({ stylist: column.name, time: slot.label })
+											: undefined}
 										class={[
-											'absolute inset-x-0 border-t transition-colors hover:bg-accent-soft/60',
+											'absolute inset-x-0 border-t transition-colors',
+											data.canEdit && 'hover:bg-accent-soft/60',
 											slot.minute % 60 === 0
 												? 'border-border-input/40'
 												: 'border-dashed border-border/70'
 										]}
 										style:top={px(slot.minute - day.startMinute)}
 										style:height={px(day.slotMinutes)}
-									></a>
+									></svelte:element>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								{/each}
 
@@ -456,7 +472,9 @@
 									<a
 										href={resolve('/(app)/calendar/[id]', { id: card.id })}
 										draggable="false"
-										onpointerdown={(event) => startDrag(event, card, column.id)}
+										onpointerdown={(event) => {
+											if (data.canEdit) startDrag(event, card, column.id);
+										}}
 										onclick={(event) => {
 											if (suppressClick) event.preventDefault();
 										}}
@@ -470,7 +488,7 @@
 										class={[
 											'stylist-card absolute inset-x-1 z-10 overflow-hidden rounded-sm border border-l-[3px] px-2 py-1 text-xs leading-snug transition-colors select-none hover:brightness-[0.97]',
 											card.status === 'completed' && 'bg-muted text-fg-muted',
-											card.status === 'booked' && 'cursor-grab',
+											card.status === 'booked' && data.canEdit && 'cursor-grab',
 											drag?.active && drag.id === card.id && 'opacity-40'
 										]}
 										style:top={`calc(${px(card.startMinute - day.startMinute)} + 1px)`}
