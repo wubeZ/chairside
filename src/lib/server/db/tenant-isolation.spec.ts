@@ -547,6 +547,49 @@ describe('services and staff isolation', () => {
 			);
 		});
 
+		it('rejects a stylist login or invitation for another company’s staff', async () => {
+			const stylist = await createUser();
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(membership).values({
+						companyId: a.companyId,
+						userId: stylist,
+						role: 'stylist',
+						staffId: b.staffId
+					})
+				)
+			);
+			await expectForeignKeyRejection(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(invitation).values({
+						companyId: a.companyId,
+						email: `stylist-${randomUUID()}@example.test`,
+						role: 'stylist',
+						staffId: b.staffId,
+						tokenHash: randomUUID(),
+						invitedByUserId: a.userId,
+						expiresAt: new Date(Date.now() + 60_000)
+					})
+				)
+			);
+		});
+
+		it('links a stylist login to a staff record, and only a stylist’s', async () => {
+			const someone = await createUser();
+			await expect(
+				withTenant(a.companyId, (tx) =>
+					tx.insert(membership).values({ companyId: a.companyId, userId: someone, role: 'stylist' })
+				)
+			).rejects.toThrow();
+			await expect(
+				withTenant(a.companyId, (tx) =>
+					tx
+						.insert(membership)
+						.values({ companyId: a.companyId, userId: someone, role: 'admin', staffId: a.staffId })
+				)
+			).rejects.toThrow();
+		});
+
 		it('rejects time off for another company’s staff', async () => {
 			await expectForeignKeyRejection(
 				withTenant(a.companyId, (tx) =>

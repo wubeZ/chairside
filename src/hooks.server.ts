@@ -55,6 +55,13 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 	return svelteKitHandler({ event, resolve, auth, building });
 };
 
+const STYLIST_ROUTES = new Set([
+	'/(app)/calendar',
+	'/(app)/calendar/[id]',
+	'/(app)/account',
+	'/(app)/switch-location'
+]);
+
 /** Default-deny: any route not explicitly allowed below requires a signed-in company member. */
 const handleRouteGuard: Handle = ({ event, resolve }) => {
 	const route = event.route.id;
@@ -86,6 +93,10 @@ const handleRouteGuard: Handle = ({ event, resolve }) => {
 	}
 
 	if (!membership) redirect(303, '/setup');
+
+	// Stylists only see their own schedule. Anything not listed is closed to them, and the pages
+	// listed check what each stylist may see.
+	if (membership.role === 'stylist' && !STYLIST_ROUTES.has(route)) redirect(303, '/calendar');
 
 	return resolve(event);
 };

@@ -59,7 +59,11 @@
 			<p class="text-sm text-fg-muted">{m.invite_invalid()}</p>
 		{:else}
 			<h1 class="page-title">{m.invite_title({ company: data.companyName })}</h1>
-			<p class="text-sm text-fg-muted">{m.invite_intro({ email: data.email })}</p>
+			<p class="text-sm text-fg-muted">
+				{data.role === 'stylist'
+					? m.invite_intro_stylist({ email: data.email })
+					: m.invite_intro({ email: data.email })}
+			</p>
 			<FormMessage kind="error" message={form?.message} />
 
 			{#if data.state === 'accept'}

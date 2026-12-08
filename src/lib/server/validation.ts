@@ -72,13 +72,28 @@ export const locationSchema = z
 		error: () => m.error_map_pin()
 	});
 
-export const inviteSchema = z.object({
-	email: z
-		.string({ error: () => m.error_required() })
-		.trim()
-		.toLowerCase()
-		.pipe(z.email({ error: () => m.error_email() }))
-});
+/** An admin, or a stylist linked to their staff record. */
+export const inviteSchema = z
+	.object({
+		email: z
+			.string({ error: () => m.error_required() })
+			.trim()
+			.toLowerCase()
+			.pipe(z.email({ error: () => m.error_email() })),
+		role: z.enum(['admin', 'stylist'], { error: () => m.error_choice() }).default('admin'),
+		staffId: z.union([z.literal(''), z.uuid({ error: () => m.error_choice() })]).default('')
+	})
+	.transform((value, ctx) => {
+		if (value.role === 'admin')
+			return { email: value.email, role: 'admin' as const, staffId: null };
+		if (!value.staffId) {
+			ctx.addIssue({ code: 'custom', path: ['staffId'], message: m.error_invite_staff() });
+			return z.NEVER;
+		}
+		return { email: value.email, role: 'stylist' as const, staffId: value.staffId };
+	});
+
+export type InviteInput = z.output<typeof inviteSchema>;
 
 export const MAX_SERVICE_MINUTES = 12 * 60;
 
@@ -190,6 +205,14 @@ export const formulaNoteSchema = z
 		formula: text(5000).default(''),
 		notes: text(5000).default('')
 	})
+	.refine((value) => value.formula !== '' || value.notes !== '', {
+		path: ['formula'],
+		error: () => m.error_note_empty()
+	});
+
+/** A formula note added from an appointment, which supplies the date and stylist. */
+export const appointmentNoteSchema = z
+	.object({ formula: text(5000).default(''), notes: text(5000).default('') })
 	.refine((value) => value.formula !== '' || value.notes !== '', {
 		path: ['formula'],
 		error: () => m.error_note_empty()

@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, ne } from 'drizzle-orm';
 import { ORIGIN } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
-import { company, invitation, membership, session, user } from '#lib/server/db/schema.ts';
+import { company, invitation, membership, session, staff, user } from '#lib/server/db/schema.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
 import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import { getMembership } from '#lib/server/company.ts';
-import { uuidSchema } from '#lib/server/validation.ts';
+import { uuidSchema, type InviteInput } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -31,10 +31,12 @@ export async function listMembers(companyId: string) {
 				userId: membership.userId,
 				role: membership.role,
 				name: user.name,
-				email: user.email
+				email: user.email,
+				staffName: staff.name
 			})
 			.from(membership)
 			.innerJoin(user, eq(user.id, membership.userId))
+			.leftJoin(staff, eq(staff.id, membership.staffId))
 			.orderBy(asc(membership.createdAt))
 	);
 }
@@ -42,35 +44,66 @@ export async function listMembers(companyId: string) {
 export async function listPendingInvitations(companyId: string) {
 	return withTenant(companyId, (tx) =>
 		tx
-			.select({ id: invitation.id, email: invitation.email, expiresAt: invitation.expiresAt })
+			.select({
+				id: invitation.id,
+				email: invitation.email,
+				role: invitation.role,
+				staffName: staff.name,
+				expiresAt: invitation.expiresAt
+			})
 			.from(invitation)
+			.leftJoin(staff, eq(staff.id, invitation.staffId))
 			.where(and(isNull(invitation.acceptedAt), gt(invitation.expiresAt, new Date())))
 			.orderBy(asc(invitation.createdAt))
 	);
 }
 
+/** Active staff members who could be given a stylist login: those without one yet. */
+export async function listStaffWithoutLogin(companyId: string) {
+	return withTenant(companyId, (tx) =>
+		tx
+			.select({ id: staff.id, name: staff.name, email: staff.email })
+			.from(staff)
+			.leftJoin(membership, eq(membership.staffId, staff.id))
+			.where(and(eq(staff.isActive, true), isNull(membership.id)))
+			.orderBy(asc(staff.name), asc(staff.id))
+	);
+}
+
 export type InviteResult =
-	{ status: 'created'; link: string; emailed: boolean } | { status: 'already_member' };
+	| { status: 'created'; link: string; emailed: boolean }
+	| { status: 'already_member' | 'staff_unavailable' };
 
 /**
- * Creates an invitation, replacing any pending one for the same email. Returns its link, which
+ * Creates an invitation, replacing any pending one for the same email. A stylist's invitation
+ * names their staff record, which must be active and without a login. Returns the link, which
  * the owner can share by hand, and emails it too when email is set up. A failed email doesn't
  * undo the invitation, because the link still works.
  */
-export async function inviteAdmin(
+export async function invite(
 	companyId: string,
 	invitedByUserId: string,
-	email: string
+	input: InviteInput
 ): Promise<InviteResult> {
+	const { email, role, staffId } = input;
 	const secret = randomBytes(32).toString('base64url');
 
-	const companyName = await withTenant(companyId, async (tx) => {
+	const outcome = await withTenant(companyId, async (tx) => {
 		const existing = await tx
 			.select({ id: membership.id })
 			.from(membership)
 			.innerJoin(user, eq(user.id, membership.userId))
 			.where(eq(user.email, email));
-		if (existing.length > 0) return null;
+		if (existing.length > 0) return { status: 'already_member' as const };
+
+		if (staffId) {
+			const [person] = await tx
+				.select({ isActive: staff.isActive, login: membership.id })
+				.from(staff)
+				.leftJoin(membership, eq(membership.staffId, staff.id))
+				.where(eq(staff.id, staffId));
+			if (!person?.isActive || person.login) return { status: 'staff_unavailable' as const };
+		}
 
 		await tx
 			.delete(invitation)
@@ -78,16 +111,19 @@ export async function inviteAdmin(
 		await tx.insert(invitation).values({
 			companyId,
 			email,
+			role,
+			staffId,
 			invitedByUserId,
 			tokenHash: hashSecret(secret),
 			expiresAt: new Date(Date.now() + INVITE_LIFETIME_MS)
 		});
 
 		const [row] = await tx.select({ name: company.name }).from(company);
-		return row?.name ?? '';
+		return { status: 'created' as const, companyName: row?.name ?? '' };
 	});
 
-	if (companyName === null) return { status: 'already_member' };
+	if (outcome.status !== 'created') return outcome;
+	const { companyName } = outcome;
 
 	const link = `${ORIGIN}/invite/${companyId}.${secret}`;
 	let emailed = false;
@@ -113,12 +149,12 @@ export async function revokeInvitation(companyId: string, invitationId: string) 
 	);
 }
 
-/** Removes an admin and ends their sessions. The owner cannot be removed. */
+/** Removes an admin or stylist and ends their sessions. The owner cannot be removed. */
 export async function removeMember(companyId: string, membershipId: string) {
 	await withTenant(companyId, async (tx) => {
 		const [removed] = await tx
 			.delete(membership)
-			.where(and(eq(membership.id, membershipId), eq(membership.role, 'admin')))
+			.where(and(eq(membership.id, membershipId), ne(membership.role, 'owner')))
 			.returning({ userId: membership.userId });
 
 		if (removed) await tx.delete(session).where(eq(session.userId, removed.userId));
@@ -127,7 +163,13 @@ export async function removeMember(companyId: string, membershipId: string) {
 
 function findUsable(tx: Tx, tokenHash: string) {
 	return tx
-		.select({ id: invitation.id, email: invitation.email, companyName: company.name })
+		.select({
+			id: invitation.id,
+			email: invitation.email,
+			role: invitation.role,
+			staffId: invitation.staffId,
+			companyName: company.name
+		})
 		.from(invitation)
 		.innerJoin(company, eq(company.id, invitation.companyId))
 		.where(
@@ -172,7 +214,8 @@ export async function acceptInvitation(
 		await tx.insert(membership).values({
 			companyId: parsed.companyId,
 			userId: currentUser.id,
-			role: 'admin'
+			role: found.role,
+			staffId: found.staffId
 		});
 		return 'accepted';
 	});

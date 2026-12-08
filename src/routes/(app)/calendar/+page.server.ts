@@ -4,7 +4,7 @@ import { getCalendarData, moveAppointment } from '#lib/server/appointments.ts';
 import { bookingFailure } from '#lib/server/booking-form.ts';
 import { buildDayView, buildWeekView } from '#lib/server/calendar.ts';
 import { getLocation } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireMember, requireTenant } from '#lib/server/guards.ts';
 import {
 	addDays,
 	dayBounds,
@@ -19,10 +19,12 @@ import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId, role, staffId } = requireMember(locals);
 	const { activeLocationId, company } = await parent();
+	// Stylists see only their own column, and can't book or move appointments.
+	const canEdit = role !== 'stylist';
 
-	if (activeLocationId === 'all') return { calendar: null };
+	if (activeLocationId === 'all') return { calendar: null, canEdit };
 
 	const location = await getLocation(companyId, activeLocationId);
 	if (!location) error(404);
@@ -37,12 +39,17 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	const firstDate = dates[0] as string;
 	const lastDate = dates.at(-1) as string;
 
-	const data = await getCalendarData(companyId, location.id, {
-		start: dayBounds(firstDate, zone).start,
-		end: dayBounds(lastDate, zone).end,
-		firstDate,
-		lastDate
-	});
+	const data = await getCalendarData(
+		companyId,
+		location.id,
+		{
+			start: dayBounds(firstDate, zone).start,
+			end: dayBounds(lastDate, zone).end,
+			firstDate,
+			lastDate
+		},
+		canEdit ? null : staffId
+	);
 	const input = {
 		...data,
 		zone,
@@ -66,6 +73,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 
 	if (view === 'week') {
 		return {
+			canEdit,
 			calendar: {
 				...shared,
 				view,
@@ -82,6 +90,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 
 	const day = buildDayView(date, input);
 	return {
+		canEdit,
 		calendar: {
 			...shared,
 			view,

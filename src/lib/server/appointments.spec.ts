@@ -12,6 +12,7 @@ import {
 import { db } from '#lib/server/db/index.ts';
 import { appointment, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { canSeeAppointment, listMemberLocations } from '#lib/server/access.ts';
 import type { PaymentPart } from '#lib/server/payments.ts';
 import { dayBounds } from '#lib/server/time.ts';
 import {
@@ -31,6 +32,7 @@ import {
 	completeAppointment,
 	createAppointment,
 	getAppointment,
+	getCalendarData,
 	getClientSummary,
 	getDaySheet,
 	moveAppointment,
@@ -915,5 +917,43 @@ describe('moveAppointment', () => {
 
 		const move = { staffId: setup.staffId, date: MONDAY, time: '13:00', confirmed: true };
 		expect((await moveAppointment(setup.companyId, id, move)).status).toBe('invalid');
+	});
+});
+
+describe('a stylist’s own view', () => {
+	it('shows only their column and appointments, at the locations they work at', async () => {
+		const setup = await createSetup();
+		const alex = await createStaff(setup.companyId, {
+			name: 'Alex',
+			title: '',
+			email: '',
+			phone: ''
+		});
+		await addStaffToLocation(setup.companyId, alex, setup.locationId);
+		await setStaffServices(setup.companyId, alex, [setup.cut]);
+		await createLocation(setup.companyId, {
+			name: 'Elsewhere',
+			address: '',
+			phone: '',
+			timeZone: 'Asia/Tokyo',
+			openingHours: defaultOpeningHours()
+		});
+		const mine = await book(setup, { time: '10:00' });
+		const theirs = await book(setup, { staffId: alex, time: '10:00' });
+
+		const day = { ...dayBounds(MONDAY, 'Asia/Tokyo'), firstDate: MONDAY, lastDate: MONDAY };
+		const own = await getCalendarData(setup.companyId, setup.locationId, day, setup.staffId);
+		expect(own.assigned.map((person) => person.name)).toEqual(['Sam']);
+		expect(own.appointments.map((row) => row.id)).toEqual([mine]);
+		const everyone = await getCalendarData(setup.companyId, setup.locationId, day);
+		expect(everyone.appointments.map((row) => row.id).sort()).toEqual([mine, theirs].sort());
+
+		const sam = { companyId: setup.companyId, role: 'stylist' as const, staffId: setup.staffId };
+		const owner = { companyId: setup.companyId, role: 'owner' as const, staffId: null };
+		expect((await listMemberLocations(sam)).map((row) => row.name)).toEqual(['Main']);
+		expect(await listMemberLocations(owner)).toHaveLength(2);
+		expect(canSeeAppointment(sam, setup.staffId)).toBe(true);
+		expect(canSeeAppointment(sam, alex)).toBe(false);
+		expect(canSeeAppointment(owner, alex)).toBe(true);
 	});
 });
