@@ -15,11 +15,12 @@ a company with one location, and the location controls stay out of its way.
 
 ### Users
 
-| Role          | Access                                                                              |
-| ------------- | ----------------------------------------------------------------------------------- |
-| Owner / admin | Full access across all locations in their own company                               |
-| Stylists      | Optional login: their own appointments at their locations, and adding formula notes |
-| Clients       | Records only, no login or portal                                                    |
+| Role          | Access                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Owner / admin | Full access across all locations in their own company                                                              |
+| Managers      | The locations the owner chooses: calendar, bookings, payments, reports, reminders and staff there, and all clients |
+| Stylists      | Optional login: their own appointments at their locations, and adding formula notes                                |
+| Clients       | Records only, no login or portal                                                                                   |
 
 ### In scope
 
@@ -29,6 +30,7 @@ a company with one location, and the location controls stay out of its way.
 - Email and password login, logout and password reset
 - Owners can invite more admins by email and remove them
 - Owners can give a stylist a login linked to their staff record, and remove it
+- Owners can invite managers for chosen locations, change those locations, and remove them
 - Company settings: name, currency, date/time format
 - Location management: add, edit and deactivate locations, each with its own address, phone,
   time zone and opening hours
@@ -87,7 +89,6 @@ a company with one location, and the location controls stay out of its way.
 
 Later candidates, in no fixed order:
 
-- Managers limited to chosen locations
 - Different service prices per location
 - Multiple currencies within one company
 - Client portal: client accounts and history online (online booking itself is in v1)
@@ -154,7 +155,8 @@ Authentication uses Better Auth, with Argon2id password hashing and its database
 
 - `company`: name, currency, locale, first day of the week
 - `location`: company, name, address, phone, time zone, opening hours, active status
-- `user`, `session`, `membership`: login and link to a company, with a role: owner, admin or stylist. A stylist's membership names their staff record
+- `user`, `session`, `membership`: login and link to a company, with a role: owner, admin, manager or stylist. A stylist's membership names their staff record
+- `membership_location`, `invitation_location`: the locations a manager runs, or will run once they accept
 - `client`: contact details, preferences, archived status (company-wide)
 - `service`: name, category, price, duration, active status (company-wide)
 - `staff`, `staff_time_off`, `staff_service`
@@ -196,6 +198,8 @@ Each phase ends with a review from you and its own git commit.
 - v1 includes CSV import of existing client lists.
 - Only owners can invite or remove admins. Admins can otherwise manage all company settings and locations.
 - Stylists can sign in (added 2026-12-08). A stylist's login is linked to their staff record and sees only that person's appointments, at the locations they work at. They can read the client's allergies, phone number and formula notes on their own appointments, and add formula notes. They can't book, move, cancel or complete appointments, and they don't see payments, reports, client lists or settings.
+- Managers can sign in (added 2026-12-08). A manager runs the locations the owner chose, which they can change at any time. At those locations they book, change and complete appointments, record payments, see the dashboard, reports and reminders, and edit the staff who work there, including hours and time off. They see and edit all clients, because clients belong to the whole company, but they can't import or export them. They don't see services, settings, team or other locations, and they have no "all locations" view. They can't deactivate staff, because that takes someone off every location.
+- The server enforces manager access in the same way as stylist access below. Another location's appointment or staff member returns 404.
 - The server enforces stylist access. The route guard sends a stylist to the calendar from any page not on a short allowlist, owner and admin checks refuse stylists, and another stylist's appointment returns 404. Row-level security still enforces only the company boundary.
 - Deactivating a staff member removes their login and signs them out. Reactivating them doesn't restore it: the owner invites them again.
 - In v1 an account belongs to exactly one company. Someone invited with an email already tied to a company must use a different email.
