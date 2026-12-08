@@ -91,9 +91,11 @@ test('someone can work at several locations with different hours', async ({ page
 	await downtown.getByRole('button', { name: 'Save hours at Downtown' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
 
+	// The first save's message may still be showing, so wait for this save itself.
 	await uptown.getByLabel('Monday opening time').fill('14:00');
+	const saved = page.waitForResponse((response) => response.url().includes('?/saveHours'));
 	await uptown.getByRole('button', { name: 'Save hours at Uptown' }).click();
-	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await saved;
 
 	await page.reload();
 	await expect(downtown.getByLabel('Monday closing time')).toHaveValue('13:00');
