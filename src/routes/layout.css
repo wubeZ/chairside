@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/bricolage-grotesque';
 
 /*
  * Colour roles. Components use these, never raw palette colours, so light and dark mode both
@@ -25,11 +26,14 @@
 	--fg-muted: light-dark(#515a70, #a3aabb);
 	--fg-subtle: light-dark(#626a80, #8c93a6);
 	/* Pairs: ink text 13.4:1 / 12.3:1, muted 6.0:1 / 6.4:1, subtle 4.7:1 / 4.9:1 on any fill. */
-	--primary: light-dark(#1b2440, #e6e9f2);
-	--primary-hover: light-dark(#2a3560, #c9cfdd);
-	--primary-fg: light-dark(#ffffff, #161a21);
+	/* Primary buttons stay navy in dark mode, a step lighter. White on it: 6.6:1, on hover 6.0:1. */
+	--primary: light-dark(#1b2440, #4353b8);
+	--primary-hover: light-dark(#2a3560, #4a5ac0);
+	--primary-fg: #ffffff;
 	/* Accent text on any fill 7.8:1 / 7.5:1, on accent-soft 7.8:1 / 7.7:1. */
 	--accent: light-dark(#2e3fa3, #a9b4f5);
+	/* Text on a solid accent fill, such as the "now" time. */
+	--accent-fg: light-dark(#ffffff, #161a21);
 	--accent-soft: light-dark(#eceffc, #1d2342);
 	--accent-text: var(--accent);
 	/* The sign-in brand panel is navy ink in both themes. White on it: 15.3:1. */
@@ -74,6 +78,9 @@
 
 @theme inline {
 	--font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+	/* Page titles and calendar dates only. Everything else stays in the sans. */
+	--font-display:
+		'Bricolage Grotesque Variable', 'Schibsted Grotesk Variable', ui-sans-serif, sans-serif;
 	--color-canvas: var(--canvas);
 	--color-surface: var(--surface);
 	--color-muted: var(--muted);
@@ -88,6 +95,7 @@
 	--color-accent: var(--accent);
 	--color-accent-soft: var(--accent-soft);
 	--color-accent-text: var(--accent-text);
+	--color-accent-fg: var(--accent-fg);
 	--color-brand-panel: var(--brand-panel);
 	--color-brand-panel-fg: var(--brand-panel-fg);
 	--color-success: var(--success);
@@ -185,7 +193,7 @@
 	 * spacing rather than size, so dense screens keep room for content.
 	 */
 	.page-title {
-		@apply text-[1.75rem] leading-tight font-bold tracking-[-0.02em] text-balance text-fg;
+		@apply font-display text-[1.875rem] leading-tight font-bold tracking-[-0.02em] text-balance text-fg;
 	}
 
 	.section-title {
@@ -206,7 +214,7 @@
 
 	/* Number columns line up on the right, so digits compare at a glance. */
 	.data-table .num {
-		@apply text-right;
+		@apply text-right tabular-nums;
 	}
 
 	.data-table tbody tr:last-child td {
@@ -226,13 +234,16 @@
 	}
 
 	/*
-	 * An appointment card tinted with its stylist's colour, inside a .stylist-N element. Muted text
-	 * on the tint stays above 5.8:1 for every stylist colour in both themes.
+	 * An appointment card tinted with its stylist's colour, inside a .stylist-N element. The tint is
+	 * a little stronger in dark mode, where 10% looks muddy. Muted text on the tint stays above
+	 * 5.9:1 for every stylist colour in both themes.
 	 */
 	.stylist-card {
-		background-color: color-mix(in srgb, var(--stylist) 10%, var(--surface));
-		border-color: color-mix(in srgb, var(--stylist) 22%, var(--border));
-		border-left-color: var(--stylist);
+		background-color: light-dark(
+			color-mix(in srgb, var(--stylist) 10%, var(--surface)),
+			color-mix(in srgb, var(--stylist) 16%, var(--surface))
+		);
+		border-color: color-mix(in srgb, var(--stylist) 45%, var(--border));
 	}
 
 	.stylist-1 {

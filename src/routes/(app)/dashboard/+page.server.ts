@@ -46,7 +46,10 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 				isOver: row.endsAt <= instant,
 				time: formatTime(row.startsAt, company.locale, row.timeZone),
 				clientName: `${row.clientFirstName} ${row.clientLastName}`.trim(),
+				hasAllergies: row.clientHasAllergies,
+				serviceNames: row.serviceNames,
 				staffName: row.staffName,
+				staffColor: row.staffColor,
 				locationName: row.locationName
 			}))
 		}

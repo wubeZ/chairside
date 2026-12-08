@@ -23,6 +23,8 @@ type SourceAppointment = {
 	source?: 'staff' | 'online';
 	clientFirstName: string;
 	clientLastName: string;
+	/** Missing means none recorded. */
+	clientHasAllergies?: boolean;
 	services: { name: string }[];
 };
 
@@ -75,6 +77,7 @@ function card(appointment: SourceAppointment, input: CalendarInput) {
 		colorIndex: appointment.staffColor,
 		timeLabel: formatTime(appointment.startsAt, input.locale, input.zone),
 		clientName: `${appointment.clientFirstName} ${appointment.clientLastName}`.trim(),
+		hasAllergies: appointment.clientHasAllergies ?? false,
 		serviceNames: appointment.services.map((service) => service.name).join(', ')
 	};
 }

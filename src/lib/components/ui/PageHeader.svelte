@@ -16,7 +16,7 @@
 	let { title, eyebrow, description, back, actions, leading }: Props = $props();
 </script>
 
-<header class="mb-6">
+<header class="mb-6 border-b-[3px] border-double border-border pb-5">
 	{#if back}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved paths -->
 		<a

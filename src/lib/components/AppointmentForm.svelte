@@ -51,6 +51,16 @@
 	let query = $state('');
 	let results = $state<ClientChoice[] | null>(null);
 	let chosenServices = $state(untrack(() => [...initial.serviceIds]));
+	let date = $state(untrack(() => initial.date));
+
+	// The browser shows a date field in the device's own format, which may differ from the
+	// company's. Spelling the date out underneath removes any doubt about day and month.
+	const dateLabel = $derived.by(() => {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+		return new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).format(
+			new Date(`${date}T00:00:00Z`)
+		);
+	});
 
 	const stylistOptions = $derived([
 		{ value: '', label: m.appointment_stylist_choose() },
@@ -262,7 +272,8 @@
 			name="date"
 			type="date"
 			required
-			value={initial.date}
+			bind:value={date}
+			hint={dateLabel}
 			error={errors?.date}
 		/>
 		<Field

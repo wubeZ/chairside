@@ -71,6 +71,7 @@
 		"node": ">=22.17"
 	},
 	"dependencies": {
+		"@fontsource-variable/bricolage-grotesque": "^5.3.1",
 		"@fontsource-variable/schibsted-grotesk": "^5.3.0",
 		"@lucide/svelte": "^1.87.0",
 		"@node-rs/argon2": "^2.2.2",

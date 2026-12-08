@@ -68,14 +68,14 @@ async function createChain() {
 		await addStaffToLocation(companyId, person, honolulu);
 	}
 
-	const person = (firstName: string) =>
+	const person = (firstName: string, allergies = '') =>
 		createClient(companyId, {
 			firstName,
 			lastName: '',
 			email: '',
 			phone: '',
 			preferences: '',
-			allergies: ''
+			allergies
 		});
 
 	return { companyId, tokyo, honolulu, cut, colour, sam, alex, person };
@@ -368,6 +368,34 @@ describe('getDashboard', () => {
 		const honolulu = await getDashboard(chain.companyId, chain.honolulu, now);
 		expect(honolulu.total).toBe(1);
 		expect(honolulu.revenueMinor).toBe(0);
+	});
+
+	it('lists each visit’s services and flags clients with allergies', async () => {
+		const chain = await createChain();
+		const jane = await chain.person('Jane');
+		const nia = await chain.person('Nia', 'Peroxide');
+		const now = new Date('2026-03-14T20:00:00Z');
+		await visit(chain, {
+			locationId: chain.tokyo,
+			clientId: jane,
+			date: '2026-03-15',
+			time: '10:00',
+			serviceIds: [chain.colour, chain.cut]
+		});
+		await visit(chain, {
+			locationId: chain.tokyo,
+			clientId: nia,
+			date: '2026-03-15',
+			time: '12:00'
+		});
+
+		const { today } = await getDashboard(chain.companyId, chain.tokyo, now);
+		expect(
+			today.map((row) => [row.clientFirstName, row.serviceNames, row.clientHasAllergies])
+		).toEqual([
+			['Jane', 'Colour, Cut', false],
+			['Nia', 'Cut', true]
+		]);
 	});
 });
 

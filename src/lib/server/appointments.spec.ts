@@ -920,6 +920,29 @@ describe('moveAppointment', () => {
 	});
 });
 
+describe('calendar data', () => {
+	it('flags clients with allergies without sending the allergies themselves', async () => {
+		const setup = await createSetup();
+		const ana = await createClient(setup.companyId, {
+			firstName: 'Ana',
+			lastName: 'Lee',
+			email: '',
+			phone: '',
+			preferences: '',
+			allergies: 'Peroxide'
+		});
+		const flagged = await book(setup, { client: { id: ana }, time: '10:00' });
+		const plain = await book(setup, { time: '12:00' });
+
+		const day = { ...dayBounds(MONDAY, 'Asia/Tokyo'), firstDate: MONDAY, lastDate: MONDAY };
+		const { appointments } = await getCalendarData(setup.companyId, setup.locationId, day);
+		const byId = new Map(appointments.map((row) => [row.id, row]));
+		expect(byId.get(flagged)?.clientHasAllergies).toBe(true);
+		expect(byId.get(plain)?.clientHasAllergies).toBe(false);
+		expect(JSON.stringify(appointments)).not.toContain('Peroxide');
+	});
+});
+
 describe('a stylist’s own view', () => {
 	it('shows only their column and appointments, at the locations they work at', async () => {
 		const setup = await createSetup();
