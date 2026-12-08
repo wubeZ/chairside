@@ -119,10 +119,11 @@ export const location = pgTable(
 );
 
 /**
- * Owners and admins see everything in their company. A stylist signs in to see their own
- * schedule, and is linked to their staff record.
+ * Owners and admins see everything in their company. A manager runs chosen locations, listed in
+ * `membership_location`. A stylist signs in to see their own schedule, and is linked to their
+ * staff record.
  */
-export const membershipRole = pgEnum('membership_role', ['owner', 'admin', 'stylist']);
+export const membershipRole = pgEnum('membership_role', ['owner', 'admin', 'stylist', 'manager']);
 
 /**
  * A stylist's login is linked to their staff record, and only a stylist's is. Compared as text,
@@ -151,6 +152,7 @@ export const membership = pgTable(
 		index('membership_company_idx').on(t.companyId),
 		// One login per stylist.
 		uniqueIndex('membership_staff_idx').on(t.staffId),
+		unique('membership_company_id_key').on(t.companyId, t.id),
 		foreignKey({
 			name: 'membership_staff_fk',
 			columns: [t.companyId, t.staffId],
@@ -197,7 +199,62 @@ export const invitation = pgTable(
 		}).onDelete('cascade'),
 		stylistLinkCheck('invitation'),
 		check('invitation_not_owner', sql`role::text <> 'owner'`),
+		unique('invitation_company_id_key').on(t.companyId, t.id),
 		tenantPolicy('invitation')
+	]
+);
+
+/** The locations a manager runs. Owners, admins and stylists have none. */
+export const membershipLocation = pgTable(
+	'membership_location',
+	{
+		companyId: uuid('company_id').notNull(),
+		membershipId: uuid('membership_id').notNull(),
+		locationId: uuid('location_id').notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.membershipId, t.locationId] }),
+		foreignKey({
+			name: 'membership_location_membership_fk',
+			columns: [t.companyId, t.membershipId],
+			foreignColumns: [membership.companyId, membership.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'membership_location_location_fk',
+			columns: [t.companyId, t.locationId],
+			foreignColumns: [location.companyId, location.id]
+		}).onDelete('cascade'),
+		tenantPolicy('membership_location'),
+		// A manager reads their own locations when signing in, before a tenant is chosen.
+		pgPolicy('membership_location_own_read', {
+			for: 'select',
+			to: appRole,
+			using: sql`exists (select 1 from membership m where m.id = membership_id and m.user_id = ${currentUserId})`
+		})
+	]
+);
+
+/** The locations an invited manager will run, copied to `membership_location` on accepting. */
+export const invitationLocation = pgTable(
+	'invitation_location',
+	{
+		companyId: uuid('company_id').notNull(),
+		invitationId: uuid('invitation_id').notNull(),
+		locationId: uuid('location_id').notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.invitationId, t.locationId] }),
+		foreignKey({
+			name: 'invitation_location_invitation_fk',
+			columns: [t.companyId, t.invitationId],
+			foreignColumns: [invitation.companyId, invitation.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'invitation_location_location_fk',
+			columns: [t.companyId, t.locationId],
+			foreignColumns: [location.companyId, location.id]
+		}).onDelete('cascade'),
+		tenantPolicy('invitation_location')
 	]
 );
 

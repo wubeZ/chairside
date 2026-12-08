@@ -14,12 +14,12 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	const locations = memberLocations.map(({ id, name }) => ({ id, name }));
 
 	// A single-location company never sees "all locations". A stale cookie falls back safely.
-	// Stylists don't get "all locations" either: their calendar is one location at a time.
+	// Managers and stylists don't get "all locations" either: they work one location at a time.
 	const selected = cookies.get(ACTIVE_LOCATION_COOKIE);
 	const isValid = locations.some((location) => location.id === selected);
 	const activeLocationId = isValid
 		? selected!
-		: locations.length === 1 || tenant.role === 'stylist'
+		: locations.length === 1 || tenant.role === 'stylist' || tenant.role === 'manager'
 			? (locations[0]?.id ?? 'all')
 			: 'all';
 

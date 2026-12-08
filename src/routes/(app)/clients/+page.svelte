@@ -57,10 +57,13 @@
 				{m.clients_export()}
 			</a>
 		{/if}
-		<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
-			<Upload class="size-4" aria-hidden="true" />
-			{m.clients_import()}
-		</a>
+		<!-- Importing changes the whole company's client list, so it's for owners and admins. -->
+		{#if data.role !== 'manager'}
+			<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
+				<Upload class="size-4" aria-hidden="true" />
+				{m.clients_import()}
+			</a>
+		{/if}
 		<a class="btn btn-primary" href={resolve('/(app)/clients/new')}>
 			<UserPlus class="size-4" aria-hidden="true" />
 			{m.clients_add()}
@@ -108,9 +111,11 @@
 			<EmptyState icon={Search} title={m.clients_no_results()} />
 		{:else}
 			<EmptyState icon={Users} title={m.clients_empty_title()} description={m.clients_empty()}>
-				<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
-					{m.clients_import()}
-				</a>
+				{#if data.role !== 'manager'}
+					<a class="btn btn-secondary" href={resolve('/(app)/clients/import')}>
+						{m.clients_import()}
+					</a>
+				{/if}
 				<a class="btn btn-primary" href={resolve('/(app)/clients/new')}>{m.clients_add()}</a>
 			</EmptyState>
 		{/if}

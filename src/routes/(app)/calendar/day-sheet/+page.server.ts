@@ -2,17 +2,20 @@ import { error } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
 import { getDaySheet } from '#lib/server/appointments.ts';
 import { getLocation } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { activeScope } from '#lib/server/access.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { dayBounds, formatLongDate, formatTime, todayIn } from '#lib/server/time.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
-	const { companyId } = requireTenant(locals);
+	const member = requireManager(locals);
+	const { companyId } = member;
 	const { activeLocationId, company } = await parent();
 
-	if (activeLocationId === 'all') return { sheet: null };
+	const scope = activeScope(member, activeLocationId);
+	if (!scope) return { sheet: null };
 
-	const location = await getLocation(companyId, activeLocationId);
+	const location = await getLocation(companyId, scope);
 	if (!location) error(404);
 
 	const zone = location.timeZone;

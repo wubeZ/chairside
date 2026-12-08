@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createCompany, getMembership } from '#lib/server/company.ts';
+import {
+	createCompany,
+	createLocation,
+	getMembership,
+	listLocations
+} from '#lib/server/company.ts';
+import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { createStaff, setStaffActive } from '#lib/server/staff.ts';
 import { db } from '#lib/server/db/index.ts';
 import { company, invitation, session, user } from '#lib/server/db/schema.ts';
@@ -10,6 +16,7 @@ import {
 	acceptInvitation,
 	findInvitation,
 	invite,
+	setManagerLocations,
 	listPendingInvitations,
 	removeMember,
 	revokeInvitation,
@@ -27,7 +34,12 @@ vi.mock('#lib/server/email.ts', () => ({
 	}
 }));
 
-const asAdmin = (email: string) => ({ email, role: 'admin' as const, staffId: null });
+const asAdmin = (email: string) => ({
+	email,
+	role: 'admin' as const,
+	staffId: null,
+	locationIds: []
+});
 
 const createdUsers: string[] = [];
 const createdCompanies: string[] = [];
@@ -98,7 +110,12 @@ describe('team invitations', () => {
 			companyName: 'Salon'
 		});
 		expect(await acceptInvitation(token, invitee)).toBe('accepted');
-		expect(await getMembership(invitee.id)).toEqual({ companyId, role: 'admin', staffId: null });
+		expect(await getMembership(invitee.id)).toEqual({
+			companyId,
+			role: 'admin',
+			staffId: null,
+			locationIds: null
+		});
 
 		expect(await findInvitation(token)).toBeNull();
 		const other = await createUser();
@@ -244,7 +261,8 @@ describe('stylist logins', () => {
 		const result = await invite(companyId, ownerId, {
 			email: invitee.email,
 			role: 'stylist',
-			staffId
+			staffId,
+			locationIds: []
 		});
 		if (result.status !== 'created') throw new Error(result.status);
 		return { invitee, token: result.link.split('/invite/')[1] as string };
@@ -257,7 +275,12 @@ describe('stylist logins', () => {
 
 		expect(await findInvitation(token)).toMatchObject({ role: 'stylist', staffId: sam });
 		expect(await acceptInvitation(token, invitee)).toBe('accepted');
-		expect(await getMembership(invitee.id)).toEqual({ companyId, role: 'stylist', staffId: sam });
+		expect(await getMembership(invitee.id)).toEqual({
+			companyId,
+			role: 'stylist',
+			staffId: sam,
+			locationIds: null
+		});
 		expect(await listMembers(companyId)).toContainEqual(
 			expect.objectContaining({ role: 'stylist', staffName: 'Sam' })
 		);
@@ -276,7 +299,12 @@ describe('stylist logins', () => {
 		for (const staffId of [sam, gone, theirs]) {
 			const someone = await createUser();
 			expect(
-				await invite(companyId, owner.id, { email: someone.email, role: 'stylist', staffId })
+				await invite(companyId, owner.id, {
+					email: someone.email,
+					role: 'stylist',
+					staffId,
+					locationIds: []
+				})
 			).toEqual({ status: 'staff_unavailable' });
 		}
 	});
@@ -309,5 +337,79 @@ describe('stylist logins', () => {
 		await removeMember(companyId, members.find((row) => row.role === 'stylist')!.id);
 
 		expect(await getMembership(invitee.id)).toBeNull();
+	});
+});
+
+describe('manager logins', () => {
+	async function withSecondLocation() {
+		const { owner, companyId } = await createOwnerCompany();
+		await createLocation(companyId, {
+			name: 'Uptown',
+			address: '',
+			phone: '',
+			timeZone: 'UTC',
+			openingHours: defaultOpeningHours()
+		});
+		const locations = await listLocations(companyId);
+		const id = (name: string) => locations.find((row) => row.name === name)!.id;
+		return { owner, companyId, main: id('Main'), uptown: id('Uptown') };
+	}
+
+	async function inviteManager(companyId: string, ownerId: string, locationIds: string[]) {
+		const invitee = await createUser();
+		const result = await invite(companyId, ownerId, {
+			email: invitee.email,
+			role: 'manager',
+			staffId: null,
+			locationIds
+		});
+		return { invitee, result };
+	}
+
+	it('gives a manager the locations they were invited to run', async () => {
+		const { owner, companyId, uptown } = await withSecondLocation();
+		const { invitee, result } = await inviteManager(companyId, owner.id, [uptown]);
+		if (result.status !== 'created') throw new Error(result.status);
+		const token = result.link.split('/invite/')[1] as string;
+
+		expect(await findInvitation(token)).toMatchObject({
+			role: 'manager',
+			locationNames: ['Uptown']
+		});
+		expect(await acceptInvitation(token, invitee)).toBe('accepted');
+		expect(await getMembership(invitee.id)).toEqual({
+			companyId,
+			role: 'manager',
+			staffId: null,
+			locationIds: [uptown]
+		});
+		expect(await listMembers(companyId)).toContainEqual(
+			expect.objectContaining({ role: 'manager', locationNames: ['Uptown'] })
+		);
+	});
+
+	it('refuses another company’s location', async () => {
+		const { owner, companyId } = await withSecondLocation();
+		const other = await withSecondLocation();
+
+		const { result } = await inviteManager(companyId, owner.id, [other.main]);
+		expect(result).toEqual({ status: 'location_unavailable' });
+	});
+
+	it('changes a manager’s locations, and nobody else’s', async () => {
+		const { owner, companyId, main, uptown } = await withSecondLocation();
+		const { invitee, result } = await inviteManager(companyId, owner.id, [main]);
+		if (result.status !== 'created') throw new Error(result.status);
+		await acceptInvitation(result.link.split('/invite/')[1] as string, invitee);
+		const members = await listMembers(companyId);
+		const manager = members.find((row) => row.role === 'manager')!;
+		const ownerRow = members.find((row) => row.role === 'owner')!;
+		const other = await withSecondLocation();
+
+		expect(await setManagerLocations(companyId, manager.id, [uptown])).toBe(true);
+		expect((await getMembership(invitee.id))?.locationIds).toEqual([uptown]);
+		expect(await setManagerLocations(companyId, ownerRow.id, [uptown])).toBe(false);
+		expect(await setManagerLocations(companyId, manager.id, [other.main])).toBe(false);
+		expect((await getMembership(invitee.id))?.locationIds).toEqual([uptown]);
 	});
 });

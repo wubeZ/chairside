@@ -62,8 +62,10 @@ import {
 	company,
 	formulaNote,
 	invitation,
+	invitationLocation,
 	location,
 	membership,
+	membershipLocation,
 	payment,
 	service,
 	staff,
@@ -1324,6 +1326,88 @@ describe('stylist colours', () => {
 
 		await withTenant(tenant.companyId, (tx) =>
 			tx.delete(company).where(eq(company.id, tenant.companyId))
+		);
+	});
+});
+
+describe('manager locations isolation', () => {
+	let a: Tenant;
+	let b: Tenant;
+	let managerId: string;
+
+	beforeAll(async () => {
+		a = await createTenant('Managed A');
+		b = await createTenant('Managed B');
+		const person = await createUser();
+		const [joined] = await withTenant(a.companyId, (tx) =>
+			tx
+				.insert(membership)
+				.values({ companyId: a.companyId, userId: person, role: 'manager' })
+				.returning()
+		);
+		managerId = joined!.id;
+		await withTenant(a.companyId, (tx) =>
+			tx
+				.insert(membershipLocation)
+				.values({ companyId: a.companyId, membershipId: managerId, locationId: a.locationId })
+		);
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+		await db.delete(user).where(inArray(user.id, createdUsers));
+	});
+
+	it.each([
+		['membership_location', membershipLocation],
+		['invitation_location', invitationLocation]
+	])('returns no %s rows without a tenant context', async (_name, table) => {
+		expect(await db.select().from(table)).toEqual([]);
+	});
+
+	it('hides a company’s manager locations from another company', async () => {
+		await withTenant(b.companyId, async (tx) => {
+			expect(await tx.select().from(membershipLocation)).toEqual([]);
+		});
+	});
+
+	it('rejects giving a manager another company’s location', async () => {
+		await expectForeignKeyRejection(
+			withTenant(a.companyId, (tx) =>
+				tx
+					.insert(membershipLocation)
+					.values({ companyId: a.companyId, membershipId: managerId, locationId: b.locationId })
+			)
+		);
+		await expectForeignKeyRejection(
+			withTenant(a.companyId, (tx) =>
+				tx.insert(invitationLocation).values({
+					companyId: a.companyId,
+					invitationId: a.invitationId,
+					locationId: b.locationId
+				})
+			)
+		);
+	});
+
+	it('rejects linking a location to another company’s manager or invitation', async () => {
+		await expectForeignKeyRejection(
+			withTenant(b.companyId, (tx) =>
+				tx
+					.insert(membershipLocation)
+					.values({ companyId: b.companyId, membershipId: managerId, locationId: b.locationId })
+			)
+		);
+		await expectForeignKeyRejection(
+			withTenant(b.companyId, (tx) =>
+				tx.insert(invitationLocation).values({
+					companyId: b.companyId,
+					invitationId: a.invitationId,
+					locationId: b.locationId
+				})
+			)
 		);
 	});
 });

@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import {
 	completeAppointment,
 	getAppointment,
+	getAppointmentPlace,
 	removePayment,
 	setAppointmentStatus,
 	updateAppointment,
@@ -12,7 +13,7 @@ import { bookingFailure, parseBookingForm } from '#lib/server/booking-form.ts';
 import { getCompany } from '#lib/server/company.ts';
 import { canSeeAppointment } from '#lib/server/access.ts';
 import { addFormulaNote, listFormulaNotes } from '#lib/server/clients.ts';
-import { requireMember, requireTenant } from '#lib/server/guards.ts';
+import { requireManager, requireMember } from '#lib/server/guards.ts';
 import { listServices } from '#lib/server/services.ts';
 import { listStaff } from '#lib/server/staff.ts';
 import { formatInstant, formatTime, toLocal } from '#lib/server/time.ts';
@@ -49,8 +50,20 @@ const STATUSES: Exclude<AppointmentStatus, 'completed'>[] = ['booked', 'cancelle
 async function findVisible(locals: App.Locals, id: string) {
 	const member = requireMember(locals);
 	const appointment = await getAppointment(member.companyId, parseId(id));
-	if (!appointment || !canSeeAppointment(member, appointment.staffId)) error(404);
+	if (!appointment || !canSeeAppointment(member, appointment)) error(404);
 	return { member, appointment };
+}
+
+/**
+ * For changing an appointment: an owner or admin, or a manager of its location. Another
+ * location's appointment looks like one that doesn't exist.
+ */
+async function requireChangeable(locals: App.Locals, id: string) {
+	const member = requireManager(locals);
+	const appointmentId = parseId(id);
+	const place = await getAppointmentPlace(member.companyId, appointmentId);
+	if (!place || !canSeeAppointment(member, place)) error(404);
+	return { ...member, appointmentId };
 }
 
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
@@ -58,7 +71,7 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
 	const { companyId } = member;
 	const { company } = await parent();
 	// Stylists see the visit and the client's notes, and add notes. Payments and changes are for
-	// owners and admins, so a stylist's page data leaves them out.
+	// owners, admins and managers, so a stylist's page data leaves them out.
 	const canEdit = member.role !== 'stylist';
 	const appointment = canEdit ? found : { ...found, payment: null };
 
@@ -133,8 +146,7 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
 
 export const actions: Actions = {
 	save: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
-		const id = parseId(params.id);
+		const { companyId, appointmentId: id } = await requireChangeable(locals, params.id);
 
 		const { input, failure } = parseBookingForm(await request.formData());
 		if (failure) return failure;
@@ -146,13 +158,13 @@ export const actions: Actions = {
 	},
 
 	setStatus: async ({ params, request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId, appointmentId } = await requireChangeable(locals, params.id);
 		const data = await request.formData();
 
 		const status = data.get('status') as Exclude<AppointmentStatus, 'completed'>;
 		if (!STATUSES.includes(status)) error(400);
 
-		const result = await setAppointmentStatus(companyId, parseId(params.id), status);
+		const result = await setAppointmentStatus(companyId, appointmentId, status);
 		switch (result) {
 			case 'ok':
 				return;
@@ -171,8 +183,7 @@ export const actions: Actions = {
 	},
 
 	complete: async ({ params, request, locals }) => {
-		const { companyId, user } = requireTenant(locals);
-		const id = parseId(params.id);
+		const { companyId, user, appointmentId: id } = await requireChangeable(locals, params.id);
 		const data = await request.formData();
 		const { currency } = await getCompany(companyId);
 
@@ -199,8 +210,8 @@ export const actions: Actions = {
 	},
 
 	removePayment: async ({ params, locals }) => {
-		const { companyId, user } = requireTenant(locals);
-		await removePayment(companyId, parseId(params.id), actor(user));
+		const { companyId, user, appointmentId } = await requireChangeable(locals, params.id);
+		await removePayment(companyId, appointmentId, actor(user));
 	},
 
 	/** A formula note for this visit, by its stylist. Open to the stylist themselves. */

@@ -283,30 +283,32 @@
 	</section>
 </div>
 
-<div class="mt-6 space-y-3">
-	<FormMessage kind="error" message={form?.section === 'status' ? form.statusError : undefined} />
-	<form
-		method="POST"
-		action="?/setActive"
-		use:enhance={async ({ cancel }) => {
-			if (!person.isActive) return;
-			const confirmed = await ask({
-				title: m.staff_deactivate_confirm({ name: person.name }),
-				message: m.staff_deactivate_confirm_detail(),
-				confirmLabel: m.staff_deactivate()
-			});
-			if (!confirmed) cancel();
-		}}
-	>
-		<input type="hidden" name="isActive" value={person.isActive ? 'false' : 'true'} />
-		<button type="submit" class="btn btn-secondary">
-			{#if person.isActive}
-				<UserX class="size-4" aria-hidden="true" />
-				{m.staff_deactivate()}
-			{:else}
-				<UserCheck class="size-4" aria-hidden="true" />
-				{m.staff_reactivate()}
-			{/if}
-		</button>
-	</form>
-</div>
+{#if data.canDeactivate}
+	<div class="mt-6 space-y-3">
+		<FormMessage kind="error" message={form?.section === 'status' ? form.statusError : undefined} />
+		<form
+			method="POST"
+			action="?/setActive"
+			use:enhance={async ({ cancel }) => {
+				if (!person.isActive) return;
+				const confirmed = await ask({
+					title: m.staff_deactivate_confirm({ name: person.name }),
+					message: m.staff_deactivate_confirm_detail(),
+					confirmLabel: m.staff_deactivate()
+				});
+				if (!confirmed) cancel();
+			}}
+		>
+			<input type="hidden" name="isActive" value={person.isActive ? 'false' : 'true'} />
+			<button type="submit" class="btn btn-secondary">
+				{#if person.isActive}
+					<UserX class="size-4" aria-hidden="true" />
+					{m.staff_deactivate()}
+				{:else}
+					<UserCheck class="size-4" aria-hidden="true" />
+					{m.staff_reactivate()}
+				{/if}
+			</button>
+		</form>
+	</div>
+{/if}

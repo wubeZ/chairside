@@ -1,13 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { parseOpeningHours } from '#lib/opening-hours.ts';
 import { createLocation, listLocations } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireAdmin } from '#lib/server/guards.ts';
 import { fieldErrors, formValues, locationSchema } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireAdmin(locals);
 	const [first] = await listLocations(companyId);
 	// Most new branches share a time zone with the existing ones.
 	return { defaultTimeZone: first?.timeZone ?? 'UTC' };
@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const data = await request.formData();
 
 		const parsed = locationSchema.safeParse(Object.fromEntries(data));

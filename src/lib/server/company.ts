@@ -1,5 +1,12 @@
 import { and, asc, eq, gt, ne } from 'drizzle-orm';
-import { appointment, company, location, membership, service } from '#lib/server/db/schema.ts';
+import {
+	appointment,
+	company,
+	location,
+	membership,
+	membershipLocation,
+	service
+} from '#lib/server/db/schema.ts';
 import { withTenant, withUser } from '#lib/server/db/tenant.ts';
 import { defaultOpeningHours, type OpeningHours } from '#lib/opening-hours.ts';
 import { defaultWeekStart } from '#lib/week-start.ts';
@@ -17,17 +24,30 @@ export type LocationInput = {
 	longitude?: number | null;
 };
 
+/**
+ * The user's company and role. `locationIds` lists a manager's locations, and is null for
+ * everyone else: owners and admins have all of them, and a stylist's follow their staff record.
+ */
 export async function getMembership(userId: string) {
 	return withUser(userId, async (tx) => {
 		const [row] = await tx
 			.select({
+				id: membership.id,
 				companyId: membership.companyId,
 				role: membership.role,
 				staffId: membership.staffId
 			})
 			.from(membership)
 			.where(eq(membership.userId, userId));
-		return row ?? null;
+		if (!row) return null;
+
+		const { id, ...found } = row;
+		if (found.role !== 'manager') return { ...found, locationIds: null };
+		const runs = await tx
+			.select({ locationId: membershipLocation.locationId })
+			.from(membershipLocation)
+			.where(eq(membershipLocation.membershipId, id));
+		return { ...found, locationIds: runs.map((place) => place.locationId) };
 	});
 }
 

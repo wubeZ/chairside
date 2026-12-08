@@ -1,4 +1,4 @@
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { DUE_BACK_WEEKS, listClientsDueBack, type DueBackWeeks } from '#lib/server/due-back.ts';
 import { toLocal } from '#lib/server/time.ts';
 import type { PageServerLoad } from './$types';
@@ -6,7 +6,7 @@ import type { PageServerLoad } from './$types';
 const DEFAULT_WEEKS: DueBackWeeks = 8;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireManager(locals);
 
 	const requested = Number(url.searchParams.get('weeks'));
 	const weeks = (DUE_BACK_WEEKS as readonly number[]).includes(requested)

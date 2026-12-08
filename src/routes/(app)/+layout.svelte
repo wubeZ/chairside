@@ -40,6 +40,7 @@
 	});
 
 	const isStylist = $derived(data.role === 'stylist');
+	const isManager = $derived(data.role === 'manager');
 
 	// A stylist only has their own calendar. The server refuses every other page too.
 	const stylistGroups = $derived([
@@ -65,7 +66,10 @@
 			id: 'business',
 			label: m.nav_group_business(),
 			items: [
-				{ href: resolve('/(app)/services'), label: m.nav_services(), icon: Scissors },
+				// Services are company-wide, so managers leave them to owners and admins.
+				...(isManager
+					? []
+					: [{ href: resolve('/(app)/services'), label: m.nav_services(), icon: Scissors }]),
 				{ href: resolve('/(app)/staff'), label: m.nav_staff(), icon: Contact },
 				{ href: resolve('/(app)/reports'), label: m.nav_reports(), icon: ChartColumn }
 			]
@@ -91,7 +95,14 @@
 		}
 	]);
 
-	const groups = $derived(isStylist ? stylistGroups : fullGroups);
+	// Managers run their locations: no company settings.
+	const groups = $derived(
+		isStylist
+			? stylistGroups
+			: isManager
+				? fullGroups.filter((group) => group.id !== 'settings')
+				: fullGroups
+	);
 
 	const returnTo = $derived(page.url.pathname + page.url.search);
 	const userInitials = $derived(initials(data.user.name));
@@ -206,7 +217,7 @@
 						onchange={(event) => event.currentTarget.form?.requestSubmit()}
 						class="input mt-1 min-h-9 py-1.5"
 					>
-						{#if !isStylist}
+						{#if !isStylist && !isManager}
 							<option value="all">{m.switcher_all()}</option>
 						{/if}
 						{#each data.locations as location (location.id)}

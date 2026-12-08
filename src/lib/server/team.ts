@@ -1,8 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, ne } from 'drizzle-orm';
 import { ORIGIN } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
-import { company, invitation, membership, session, staff, user } from '#lib/server/db/schema.ts';
+import {
+	company,
+	invitation,
+	invitationLocation,
+	location,
+	membership,
+	membershipLocation,
+	session,
+	staff,
+	user
+} from '#lib/server/db/schema.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
 import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import { getMembership } from '#lib/server/company.ts';
@@ -23,9 +33,32 @@ function parseToken(token: string) {
 	return { companyId: companyId as string, tokenHash: hashSecret(secret) };
 }
 
+/** Location names, in name order, for each membership or invitation ID. */
+function groupLocations(rows: { ownerId: string; locationId: string; name: string }[]) {
+	const byOwner = new Map<string, { ids: string[]; names: string[] }>();
+	for (const row of rows) {
+		const entry = byOwner.get(row.ownerId) ?? { ids: [], names: [] };
+		entry.ids.push(row.locationId);
+		entry.names.push(row.name);
+		byOwner.set(row.ownerId, entry);
+	}
+	return byOwner;
+}
+
 export async function listMembers(companyId: string) {
-	return withTenant(companyId, (tx) =>
-		tx
+	return withTenant(companyId, async (tx) => {
+		const places = groupLocations(
+			await tx
+				.select({
+					ownerId: membershipLocation.membershipId,
+					locationId: location.id,
+					name: location.name
+				})
+				.from(membershipLocation)
+				.innerJoin(location, eq(location.id, membershipLocation.locationId))
+				.orderBy(asc(location.name))
+		);
+		const rows = await tx
 			.select({
 				id: membership.id,
 				userId: membership.userId,
@@ -37,13 +70,29 @@ export async function listMembers(companyId: string) {
 			.from(membership)
 			.innerJoin(user, eq(user.id, membership.userId))
 			.leftJoin(staff, eq(staff.id, membership.staffId))
-			.orderBy(asc(membership.createdAt))
-	);
+			.orderBy(asc(membership.createdAt));
+		return rows.map((row) => ({
+			...row,
+			locationIds: places.get(row.id)?.ids ?? [],
+			locationNames: places.get(row.id)?.names ?? []
+		}));
+	});
 }
 
 export async function listPendingInvitations(companyId: string) {
-	return withTenant(companyId, (tx) =>
-		tx
+	return withTenant(companyId, async (tx) => {
+		const places = groupLocations(
+			await tx
+				.select({
+					ownerId: invitationLocation.invitationId,
+					locationId: location.id,
+					name: location.name
+				})
+				.from(invitationLocation)
+				.innerJoin(location, eq(location.id, invitationLocation.locationId))
+				.orderBy(asc(location.name))
+		);
+		const rows = await tx
 			.select({
 				id: invitation.id,
 				email: invitation.email,
@@ -54,8 +103,9 @@ export async function listPendingInvitations(companyId: string) {
 			.from(invitation)
 			.leftJoin(staff, eq(staff.id, invitation.staffId))
 			.where(and(isNull(invitation.acceptedAt), gt(invitation.expiresAt, new Date())))
-			.orderBy(asc(invitation.createdAt))
-	);
+			.orderBy(asc(invitation.createdAt));
+		return rows.map((row) => ({ ...row, locationNames: places.get(row.id)?.names ?? [] }));
+	});
 }
 
 /** Active staff members who could be given a stylist login: those without one yet. */
@@ -72,11 +122,22 @@ export async function listStaffWithoutLogin(companyId: string) {
 
 export type InviteResult =
 	| { status: 'created'; link: string; emailed: boolean }
-	| { status: 'already_member' | 'staff_unavailable' };
+	| { status: 'already_member' | 'staff_unavailable' | 'location_unavailable' };
+
+/** Whether every ID is one of the company's active locations. */
+async function allActiveLocations(tx: Tx, locationIds: string[]) {
+	if (locationIds.length === 0) return false;
+	const found = await tx
+		.select({ id: location.id })
+		.from(location)
+		.where(and(inArray(location.id, locationIds), eq(location.isActive, true)));
+	return found.length === locationIds.length;
+}
 
 /**
  * Creates an invitation, replacing any pending one for the same email. A stylist's invitation
- * names their staff record, which must be active and without a login. Returns the link, which
+ * names their staff record, which must be active and without a login, and a manager's lists
+ * the active locations they'll run. Returns the link, which
  * the owner can share by hand, and emails it too when email is set up. A failed email doesn't
  * undo the invitation, because the link still works.
  */
@@ -85,7 +146,7 @@ export async function invite(
 	invitedByUserId: string,
 	input: InviteInput
 ): Promise<InviteResult> {
-	const { email, role, staffId } = input;
+	const { email, role, staffId, locationIds } = input;
 	const secret = randomBytes(32).toString('base64url');
 
 	const outcome = await withTenant(companyId, async (tx) => {
@@ -104,19 +165,34 @@ export async function invite(
 				.where(eq(staff.id, staffId));
 			if (!person?.isActive || person.login) return { status: 'staff_unavailable' as const };
 		}
+		if (role === 'manager' && !(await allActiveLocations(tx, locationIds))) {
+			return { status: 'location_unavailable' as const };
+		}
 
 		await tx
 			.delete(invitation)
 			.where(and(eq(invitation.email, email), isNull(invitation.acceptedAt)));
-		await tx.insert(invitation).values({
-			companyId,
-			email,
-			role,
-			staffId,
-			invitedByUserId,
-			tokenHash: hashSecret(secret),
-			expiresAt: new Date(Date.now() + INVITE_LIFETIME_MS)
-		});
+		const [created] = await tx
+			.insert(invitation)
+			.values({
+				companyId,
+				email,
+				role,
+				staffId,
+				invitedByUserId,
+				tokenHash: hashSecret(secret),
+				expiresAt: new Date(Date.now() + INVITE_LIFETIME_MS)
+			})
+			.returning({ id: invitation.id });
+		if (locationIds.length > 0) {
+			await tx.insert(invitationLocation).values(
+				locationIds.map((locationId) => ({
+					companyId,
+					invitationId: created!.id,
+					locationId
+				}))
+			);
+		}
 
 		const [row] = await tx.select({ name: company.name }).from(company);
 		return { status: 'created' as const, companyName: row?.name ?? '' };
@@ -149,7 +225,32 @@ export async function revokeInvitation(companyId: string, invitationId: string) 
 	);
 }
 
-/** Removes an admin or stylist and ends their sessions. The owner cannot be removed. */
+/**
+ * Replaces the locations a manager runs. Returns false for anyone who isn't a manager, or a
+ * location that isn't one of the company's active ones. It applies from their next request.
+ */
+export async function setManagerLocations(
+	companyId: string,
+	membershipId: string,
+	locationIds: string[]
+): Promise<boolean> {
+	return withTenant(companyId, async (tx) => {
+		const [manager] = await tx
+			.select({ id: membership.id })
+			.from(membership)
+			.where(and(eq(membership.id, membershipId), eq(membership.role, 'manager')))
+			.for('update');
+		if (!manager || !(await allActiveLocations(tx, locationIds))) return false;
+
+		await tx.delete(membershipLocation).where(eq(membershipLocation.membershipId, membershipId));
+		await tx
+			.insert(membershipLocation)
+			.values(locationIds.map((locationId) => ({ companyId, membershipId, locationId })));
+		return true;
+	});
+}
+
+/** Removes an admin, manager or stylist and ends their sessions. The owner cannot be removed. */
 export async function removeMember(companyId: string, membershipId: string) {
 	await withTenant(companyId, async (tx) => {
 		const [removed] = await tx
@@ -185,8 +286,18 @@ export async function findInvitation(token: string) {
 	const parsed = parseToken(token);
 	if (!parsed) return null;
 
-	const [row] = await withTenant(parsed.companyId, (tx) => findUsable(tx, parsed.tokenHash));
-	return row ?? null;
+	return withTenant(parsed.companyId, async (tx) => {
+		const [row] = await findUsable(tx, parsed.tokenHash);
+		if (!row) return null;
+		// The locations an invited manager will run, to show on the invitation.
+		const places = await tx
+			.select({ name: location.name })
+			.from(invitationLocation)
+			.innerJoin(location, eq(location.id, invitationLocation.locationId))
+			.where(eq(invitationLocation.invitationId, row.id))
+			.orderBy(asc(location.name));
+		return { ...row, locationNames: places.map((place) => place.name) };
+	});
 }
 
 export async function emailHasAccount(email: string): Promise<boolean> {
@@ -211,12 +322,28 @@ export async function acceptInvitation(
 		if (!found || found.email !== currentUser.email.toLowerCase()) return 'invalid';
 
 		await tx.update(invitation).set({ acceptedAt: new Date() }).where(eq(invitation.id, found.id));
-		await tx.insert(membership).values({
-			companyId: parsed.companyId,
-			userId: currentUser.id,
-			role: found.role,
-			staffId: found.staffId
-		});
+		const [joined] = await tx
+			.insert(membership)
+			.values({
+				companyId: parsed.companyId,
+				userId: currentUser.id,
+				role: found.role,
+				staffId: found.staffId
+			})
+			.returning({ id: membership.id });
+		const places = await tx
+			.select({ locationId: invitationLocation.locationId })
+			.from(invitationLocation)
+			.where(eq(invitationLocation.invitationId, found.id));
+		if (places.length > 0) {
+			await tx.insert(membershipLocation).values(
+				places.map(({ locationId }) => ({
+					companyId: parsed.companyId,
+					membershipId: joined!.id,
+					locationId
+				}))
+			);
+		}
 		return 'accepted';
 	});
 }

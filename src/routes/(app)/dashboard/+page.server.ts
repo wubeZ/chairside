@@ -1,20 +1,24 @@
 import { partOfDay } from '#lib/greeting.ts';
 import { listLocations } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { activeScope } from '#lib/server/access.ts';
+import { requireManager } from '#lib/server/guards.ts';
 import { getDashboard } from '#lib/server/reports.ts';
 import { getSetupProgress } from '#lib/server/setup-progress.ts';
 import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, parent }) => {
-	const { companyId } = requireTenant(locals);
+	const member = requireManager(locals);
+	const { companyId } = member;
 	const { activeLocationId, company } = await parent();
+	const scope = activeScope(member, activeLocationId);
 
 	const instant = new Date();
 	const [dashboard, locations, setup] = await Promise.all([
-		getDashboard(companyId, activeLocationId === 'all' ? null : activeLocationId, instant),
+		getDashboard(companyId, scope, instant),
 		listLocations(companyId),
-		getSetupProgress(companyId)
+		// Setting up services, staff and locations is for owners and admins.
+		member.role === 'manager' ? null : getSetupProgress(companyId)
 	]);
 
 	// The greeting follows the location's clock. With all locations, the first one's is close enough.
@@ -28,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 
 	return {
 		// Only shown until every step is done.
-		setup: setup.complete ? null : setup.steps,
+		setup: !setup || setup.complete ? null : setup.steps,
 		greeting: {
 			partOfDay: partOfDay(now.minutes),
 			date: formatLongDate(now.date, company.locale)

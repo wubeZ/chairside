@@ -1,19 +1,19 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getCompany } from '#lib/server/company.ts';
-import { requireTenant } from '#lib/server/guards.ts';
+import { requireAdmin } from '#lib/server/guards.ts';
 import { createService, listServices } from '#lib/server/services.ts';
 import { fieldErrors, formValues, serviceSchema } from '#lib/server/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const { companyId } = requireTenant(locals);
+	const { companyId } = requireAdmin(locals);
 	const services = await listServices(companyId);
 	return { categories: [...new Set(services.map((service) => service.category))] };
 };
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {
-		const { companyId } = requireTenant(locals);
+		const { companyId } = requireAdmin(locals);
 		const data = await request.formData();
 		const { currency } = await getCompany(companyId);
 

@@ -72,7 +72,16 @@ export const locationSchema = z
 		error: () => m.error_map_pin()
 	});
 
-/** An admin, or a stylist linked to their staff record. */
+/** A manager's locations, from the form's `locationId` checkboxes. */
+export const locationIdsSchema = z
+	.array(z.uuid({ error: () => m.error_choice() }))
+	.min(1, { error: () => m.error_invite_locations() })
+	.transform((ids) => [...new Set(ids)]);
+
+/**
+ * An admin, a manager of chosen locations, or a stylist linked to their staff record. Pass the
+ * form's `locationId` values as `locationIds`.
+ */
 export const inviteSchema = z
 	.object({
 		email: z
@@ -80,17 +89,39 @@ export const inviteSchema = z
 			.trim()
 			.toLowerCase()
 			.pipe(z.email({ error: () => m.error_email() })),
-		role: z.enum(['admin', 'stylist'], { error: () => m.error_choice() }).default('admin'),
-		staffId: z.union([z.literal(''), z.uuid({ error: () => m.error_choice() })]).default('')
+		role: z
+			.enum(['admin', 'manager', 'stylist'], { error: () => m.error_choice() })
+			.default('admin'),
+		staffId: z.union([z.literal(''), z.uuid({ error: () => m.error_choice() })]).default(''),
+		locationIds: z.array(z.string()).default([])
 	})
 	.transform((value, ctx) => {
-		if (value.role === 'admin')
-			return { email: value.email, role: 'admin' as const, staffId: null };
-		if (!value.staffId) {
-			ctx.addIssue({ code: 'custom', path: ['staffId'], message: m.error_invite_staff() });
-			return z.NEVER;
+		const { email } = value;
+		if (value.role === 'stylist') {
+			if (!value.staffId) {
+				ctx.addIssue({ code: 'custom', path: ['staffId'], message: m.error_invite_staff() });
+				return z.NEVER;
+			}
+			return {
+				email,
+				role: 'stylist' as const,
+				staffId: value.staffId,
+				locationIds: [] as string[]
+			};
 		}
-		return { email: value.email, role: 'stylist' as const, staffId: value.staffId };
+		if (value.role === 'manager') {
+			const locations = locationIdsSchema.safeParse(value.locationIds);
+			if (!locations.success) {
+				ctx.addIssue({
+					code: 'custom',
+					path: ['locationIds'],
+					message: m.error_invite_locations()
+				});
+				return z.NEVER;
+			}
+			return { email, role: 'manager' as const, staffId: null, locationIds: locations.data };
+		}
+		return { email, role: 'admin' as const, staffId: null, locationIds: [] as string[] };
 	});
 
 export type InviteInput = z.output<typeof inviteSchema>;
