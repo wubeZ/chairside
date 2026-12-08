@@ -241,17 +241,33 @@ try {
 					if (status === 'completed') {
 						// Most pay the price; some get a small discount.
 						const amount = random() < 0.85 ? service.price : Math.round(service.price * 0.9);
-						await tx`
-							insert into payment (company_id, appointment_id, amount_minor, currency, method, recorded_at)
-							values (
-								${COMPANY_ID},
-								${appointment.id},
-								${amount},
-								'USD',
-								${random() < 0.8 ? 'card' : 'cash'},
-								${end.toJSDate()}
-							)
-						`;
+						const method = random() < 0.8 ? 'card' : 'cash';
+						// About half leave a tip of 10 to 20 percent, in whole dollars.
+						const tip =
+							random() < 0.5 ? Math.round((amount * (0.1 + random() * 0.1)) / 100) * 100 : 0;
+						// A few bigger bills are split: $20 in cash and the rest, with any tip, by card.
+						const parts =
+							amount > 4000 && random() < 0.1
+								? [
+										{ method: 'cash', amount: 2000, tip: 0 },
+										{ method: 'card', amount: amount - 2000, tip }
+									]
+								: [{ method, amount, tip }];
+						for (const part of parts) {
+							await tx`
+								insert into payment
+									(company_id, appointment_id, amount_minor, tip_minor, currency, method, recorded_at)
+								values (
+									${COMPANY_ID},
+									${appointment.id},
+									${part.amount},
+									${part.tip},
+									'USD',
+									${part.method},
+									${end.toJSDate()}
+								)
+							`;
+						}
 
 						if (service.minutes >= 90) {
 							await tx`
