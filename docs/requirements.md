@@ -58,7 +58,9 @@ a company with one location, and the location controls stay out of its way.
 
 **Recording payments**
 
-- Completing an appointment records the amount and method (cash, card, other)
+- Completing an appointment records the amount paid by each method used (cash, card, other),
+  so a bill can be split, and an optional tip with the method it was paid by
+- Tips are kept apart from revenue, and reports show them per stylist
 - No payment provider is involved; this is a manual record
 
 **Dashboard and reports**
@@ -160,7 +162,7 @@ Authentication uses Better Auth, with Argon2id password hashing and its database
 - `appointment`: location, client, staff, start and end time, status, notes
 - `appointment_service`: services on the appointment, with price and duration captured at booking
 - `formula_note`: colour formula and visit notes, linked to client and appointment
-- `payment`: appointment, amount, currency, method, time recorded
+- `payment`: appointment, method, amount, tip, currency, time recorded; one row per method used
 
 Double-booking is enforced in the database with an exclusion constraint on staff and time
 range, regardless of location, so it holds even when two people book at the same moment.
@@ -215,7 +217,8 @@ Each phase ends with a review from you and its own git commit.
 - The week view has one row per stylist and one column per day. Each company chooses whether its week starts on Monday, Saturday or Sunday, in company settings. New companies get their locale's usual first day, and companies created before this setting existed keep Monday. Weekly report totals use the same week.
 - Formula notes aren't linked to a specific appointment in v1. They carry their own date and stylist.
 - A location or stylist with upcoming booked appointments can't be deactivated until those are moved or cancelled.
-- Each appointment has one payment: one amount and one method, with no split payments, tips or partial payments. The amount starts from the booked price and can be changed, including to zero.
+- An appointment's payment can be split between cash, card and other, with one row per method. The card amount starts from the booked price and can be changed, including to zero. Partial payments, where a balance is still owed, aren't supported. (Changed 2026-12-08: each appointment used to have one amount and one method.)
+- A tip is recorded with the method it was paid by. It's stored apart from the service amount, so revenue, averages and a client's total spend leave it out, and the reports show tips per stylist and for the period.
 - Completing an appointment requires recording its payment. A payment can be removed to correct it, with no audit trail of who did so yet.
 - Revenue counts on the local date of the visit at its location, not the date the payment was recorded, so entering old paper records places them correctly.
 - Reports follow the location switcher, except the comparison by location, which always shows every location. Top services are valued at booked prices, not amounts paid.
