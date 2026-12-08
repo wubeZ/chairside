@@ -70,8 +70,9 @@ test('reports download every completed visit in the period', async ({ page }) =>
 	if (await anyway.isVisible()) await anyway.click();
 	await page.getByRole('link', { name: /Jane Doe/ }).click();
 	await page.waitForLoadState('networkidle');
-	await page.getByLabel(/^Amount paid/).fill('35.50');
-	await page.getByLabel('Payment method').selectOption('cash');
+	await page.getByLabel('Card (USD)').fill('20');
+	await page.getByLabel('Cash (USD)').fill('15.50');
+	await page.getByLabel('Tip (USD)').fill('4');
 	await page.getByRole('button', { name: 'Complete and record payment' }).click();
 	await expect(page.getByRole('button', { name: 'Remove payment' })).toBeVisible();
 
@@ -82,7 +83,7 @@ test('reports download every completed visit in the period', async ({ page }) =>
 	const lines = csv.text.trim().split('\r\n');
 	expect(lines).toHaveLength(2);
 	expect(lines[1]).toBe(
-		'"2026-02-02","10:00 AM","Downtown","Sam Rivera","Jane Doe","Dry cut","40.00","35.50","Cash","USD"'
+		'"2026-02-02","10:00 AM","Downtown","Sam Rivera","Jane Doe","Dry cut","40.00","35.50","4.00","Cash and Card","USD"'
 	);
 });
 

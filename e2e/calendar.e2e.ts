@@ -279,20 +279,33 @@ test('completing records a payment, which must be removed before reopening', asy
 	await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);
 	await page.waitForLoadState('networkidle');
 
-	// The amount starts from the price, and the server checks what's typed.
-	const amount = page.getByLabel(/^Amount paid/);
-	await expect(amount).toHaveValue('40.00');
-	await amount.fill('abc');
+	// Card starts from the price, and the server checks what's typed.
+	const card = page.getByLabel('Card (USD)');
+	await expect(card).toHaveValue('40.00');
+	await card.fill('abc');
 	await page.getByRole('button', { name: 'Complete and record payment' }).click();
 	await expect(page.getByText('Enter a valid price')).toBeVisible();
 
-	await amount.fill('35.50');
-	await page.getByLabel('Payment method').selectOption('cash');
+	// Nothing entered at all.
+	await card.fill('');
+	await page.getByRole('button', { name: 'Complete and record payment' }).click();
+	await expect(page.getByText('Enter what was paid by at least one method.')).toBeVisible();
+
+	// Split between card and cash, with a tip in cash.
+	await card.fill('20');
+	await page.getByLabel('Cash (USD)').fill('15.50');
+	await page.getByLabel('Tip (USD)').fill('5');
+	await page.getByLabel('Tip paid by').selectOption('cash');
 	await page.getByRole('button', { name: 'Complete and record payment' }).click();
 
 	const status = page.getByRole('region', { name: 'When' });
 	await expect(status).toContainText('Completed');
-	await expect(page.getByText('$35.50 by Cash')).toBeVisible();
+	await expect(page.getByText('$20.00 by Card')).toBeVisible();
+	await expect(page.getByText('$15.50 by Cash')).toBeVisible();
+	await expect(page.getByText('Plus a $5.00 tip by Cash')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Payment history' })).toContainText(
+		'recorded a payment of $35.50 plus a $5.00 tip'
+	);
 	await expect(page.getByRole('button', { name: 'Mark no-show' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Reopen appointment' })).toHaveCount(0);
 

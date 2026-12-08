@@ -6,11 +6,11 @@ import {
 	client,
 	formulaNote,
 	location,
-	payment,
 	service,
 	staff
 } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { paid } from '#lib/server/payments.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /** Everything held about a client, for answering a data request. Null if not found. */
@@ -32,14 +32,15 @@ export async function buildClientExport(companyId: string, clientId: string, act
 				stylist: staff.name,
 				status: appointment.status,
 				notes: appointment.notes,
-				amountPaidMinor: payment.amountMinor,
-				currency: payment.currency,
-				paymentMethod: payment.method
+				amountPaidMinor: paid.amountMinor,
+				tipMinor: paid.tipMinor,
+				currency: paid.currency,
+				paymentMethods: paid.methods
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
-			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(eq(appointment.clientId, clientId))
 			.orderBy(desc(appointment.startsAt));
 

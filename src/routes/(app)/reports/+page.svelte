@@ -85,6 +85,11 @@
 			<dd class="mt-1 text-5xl leading-none font-bold tracking-[-0.03em]">
 				{money(totals.revenueMinor)}
 			</dd>
+			{#if totals.tipsMinor > 0}
+				<dd class="mt-2 text-sm text-fg-muted">
+					{m.reports_tips_total({ amount: money(totals.tipsMinor) })}
+				</dd>
+			{/if}
 		</div>
 		<div class="lg:border-l lg:border-border lg:pl-10">
 			<dt class="text-sm text-fg-muted">{m.reports_completed()}</dt>
@@ -163,6 +168,7 @@
 							<th scope="col" class="num">{m.reports_average()}</th>
 							<th scope="col" class="num">{m.reports_revenue()}</th>
 							<th scope="col" class="num">{m.reports_share()}</th>
+							<th scope="col" class="num">{m.reports_tips()}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -187,6 +193,7 @@
 										{percent(row.share)}
 									</span>
 								</td>
+								<td class="num">{money(row.tipsMinor)}</td>
 							</tr>
 						{/each}
 					</tbody>

@@ -69,7 +69,8 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
 			serviceNames: appointment.services.map((line) => line.name).join(', '),
 			totalMinor: appointment.totalMinor,
 			paidMinor: appointment.paidMinor,
-			paidMethod: appointment.paidMethod
+			tipMinor: appointment.tipMinor,
+			paidMethods: appointment.paidMethods
 		})),
 		stylists: staff.filter((person) => person.isActive).map(({ id, name }) => ({ id, name }))
 	};

@@ -1101,7 +1101,7 @@ describe('payments and reports isolation', () => {
 		};
 		const result = await createAppointment(tenant.companyId, tenant.locationId, booking);
 		if (result.status !== 'saved') throw new Error(result.status);
-		await completeAppointment(tenant.companyId, result.id, { amountMinor, method: 'card' });
+		await completeAppointment(tenant.companyId, result.id, [{ amountMinor, method: 'card' }]);
 
 		const unpaid = await createAppointment(tenant.companyId, tenant.locationId, {
 			...booking,
@@ -1175,7 +1175,7 @@ describe('payments and reports isolation', () => {
 
 	it('won’t complete another company’s appointment', async () => {
 		expect(
-			await completeAppointment(a.companyId, b.appointmentId, { amountMinor: 1, method: 'card' })
+			await completeAppointment(a.companyId, b.appointmentId, [{ amountMinor: 1, method: 'card' }])
 		).toBe('not_found');
 	});
 

@@ -12,6 +12,7 @@ import {
 import { db } from '#lib/server/db/index.ts';
 import { appointment, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import type { PaymentPart } from '#lib/server/payments.ts';
 import { dayBounds } from '#lib/server/time.ts';
 import {
 	createService,
@@ -41,7 +42,7 @@ import {
 } from './appointments';
 
 const MONDAY = '2030-01-07';
-const PAID = { amountMinor: 4000, method: 'card' as const };
+const PAID: [PaymentPart] = [{ amountMinor: 4000, method: 'card' }];
 const userIds: string[] = [];
 const companyIds: string[] = [];
 
@@ -505,12 +506,80 @@ describe('setAppointmentStatus and completeAppointment', () => {
 		const id = await book(setup, { time: '10:00' });
 
 		expect(
-			await completeAppointment(setup.companyId, id, { amountMinor: 3500, method: 'cash' }, NOW)
+			await completeAppointment(setup.companyId, id, [{ amountMinor: 3500, method: 'cash' }], NOW)
 		).toBe('ok');
 
 		const saved = await getAppointment(setup.companyId, id);
 		expect(saved?.status).toBe('completed');
-		expect(saved?.payment).toMatchObject({ amountMinor: 3500, method: 'cash', currency: 'USD' });
+		expect(saved?.payment).toMatchObject({
+			amountMinor: 3500,
+			tipMinor: 0,
+			methods: ['cash'],
+			currency: 'USD'
+		});
+	});
+
+	it('records a bill split between methods, with the tip kept apart', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+
+		await completeAppointment(
+			setup.companyId,
+			id,
+			[
+				{ method: 'card', amountMinor: 3000, tipMinor: 500 },
+				{ method: 'cash', amountMinor: 1000 }
+			],
+			NOW
+		);
+
+		const saved = await getAppointment(setup.companyId, id);
+		expect(saved?.payment).toMatchObject({
+			amountMinor: 4000,
+			tipMinor: 500,
+			methods: ['cash', 'card'],
+			parts: [
+				{ method: 'cash', amountMinor: 1000, tipMinor: 0 },
+				{ method: 'card', amountMinor: 3000, tipMinor: 500 }
+			]
+		});
+		const [row] = await listClientAppointments(setup.companyId, setup.clientId);
+		expect(row).toMatchObject({ paidMinor: 4000, tipMinor: 500, paidMethods: ['cash', 'card'] });
+
+		await removePayment(setup.companyId, id);
+		expect((await getAppointment(setup.companyId, id))?.payment).toBeNull();
+	});
+
+	it('won’t record the same method twice for one appointment', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+
+		await expect(
+			completeAppointment(
+				setup.companyId,
+				id,
+				[
+					{ method: 'card', amountMinor: 3000 },
+					{ method: 'card', amountMinor: 1000 }
+				],
+				NOW
+			)
+		).rejects.toThrow();
+		expect((await getAppointment(setup.companyId, id))?.status).toBe('booked');
+	});
+
+	it('refuses a negative tip', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+
+		await expect(
+			completeAppointment(
+				setup.companyId,
+				id,
+				[{ method: 'card', amountMinor: 3000, tipMinor: -1 }],
+				NOW
+			)
+		).rejects.toThrow();
 	});
 
 	it('won’t record a second payment', async () => {
@@ -702,10 +771,14 @@ describe('getClientSummary', () => {
 		const first = await book(setup, { time: '10:00' });
 		const second = await book(setup, { time: '11:00' });
 		await completeAppointment(setup.companyId, first, PAID, after);
+		// Split two ways with a tip: still one visit, and the tip isn't counted as spent.
 		await completeAppointment(
 			setup.companyId,
 			second,
-			{ amountMinor: 2500, method: 'cash' },
+			[
+				{ amountMinor: 1500, method: 'cash', tipMinor: 300 },
+				{ amountMinor: 1000, method: 'other' }
+			],
 			after
 		);
 		const cancelled = await book(setup, { time: '13:00' });

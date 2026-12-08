@@ -15,6 +15,7 @@ import {
 	staffTimeOff
 } from '#lib/server/db/schema.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
+import { paid, type PaymentPart } from '#lib/server/payments.ts';
 import { dayOfWeek, localToUtc, toLocal } from '#lib/server/time.ts';
 
 export type AppointmentStatus = 'booked' | 'completed' | 'cancelled' | 'no_show';
@@ -346,17 +347,24 @@ export async function setAppointmentStatus(
 	}
 }
 
-export type PaymentMethod = 'cash' | 'card' | 'other';
-export type PaymentInput = { amountMinor: number; method: PaymentMethod };
+/** Adds up payment parts, for the audit log and the appointment page. */
+function totals(parts: { method: string; amountMinor: number; tipMinor?: number }[]) {
+	return {
+		amountMinor: parts.reduce((sum, part) => sum + part.amountMinor, 0),
+		tipMinor: parts.reduce((sum, part) => sum + (part.tipMinor ?? 0), 0),
+		methods: parts.map((part) => part.method)
+	};
+}
 
 /**
  * Completes a booked appointment and records its payment together. Also records a payment on an
- * appointment that's already completed but has none, such as after a payment was removed.
+ * appointment that's already completed but has none, such as after a payment was removed. Each
+ * part is one method; the database refuses two parts with the same method.
  */
 export async function completeAppointment(
 	companyId: string,
 	appointmentId: string,
-	input: PaymentInput,
+	parts: [PaymentPart, ...PaymentPart[]],
 	now: Date = new Date(),
 	actor: Actor | null = null
 ): Promise<'ok' | 'not_found' | 'not_allowed' | 'too_early'> {
@@ -384,17 +392,19 @@ export async function completeAppointment(
 			.update(appointment)
 			.set({ status: 'completed' })
 			.where(eq(appointment.id, appointmentId));
-		await tx.insert(payment).values({
-			companyId,
-			appointmentId,
-			amountMinor: input.amountMinor,
-			currency,
-			method: input.method
-		});
+		await tx.insert(payment).values(
+			parts.map((part) => ({
+				companyId,
+				appointmentId,
+				amountMinor: part.amountMinor,
+				tipMinor: part.tipMinor ?? 0,
+				currency,
+				method: part.method
+			}))
+		);
 		await recordEvent(tx, companyId, actor, 'payment_recorded', appointmentId, {
-			amountMinor: input.amountMinor,
-			currency,
-			method: input.method
+			...totals(parts),
+			currency
 		});
 		return 'ok';
 	});
@@ -407,15 +417,15 @@ export async function removePayment(
 	actor: Actor | null = null
 ): Promise<void> {
 	await withTenant(companyId, async (tx) => {
-		const [removed] = await tx
+		const removed = await tx
 			.delete(payment)
 			.where(eq(payment.appointmentId, appointmentId))
 			.returning();
-		if (removed) {
+		const [first] = removed;
+		if (first) {
 			await recordEvent(tx, companyId, actor, 'payment_removed', appointmentId, {
-				amountMinor: removed.amountMinor,
-				currency: removed.currency,
-				method: removed.method
+				...totals(removed),
+				currency: first.currency
 			});
 		}
 	});
@@ -489,11 +499,24 @@ export async function getAppointment(companyId: string, appointmentId: string) {
 		const [row] = await withLines(tx, rows);
 		if (!row) return null;
 
-		const [recorded] = await tx
-			.select()
+		const parts = await tx
+			.select({
+				method: payment.method,
+				amountMinor: payment.amountMinor,
+				tipMinor: payment.tipMinor,
+				currency: payment.currency,
+				recordedAt: payment.recordedAt
+			})
 			.from(payment)
-			.where(eq(payment.appointmentId, appointmentId));
-		return { ...row, payment: recorded ?? null };
+			.where(eq(payment.appointmentId, appointmentId))
+			.orderBy(payment.method);
+		const [first] = parts;
+		return {
+			...row,
+			payment: first
+				? { ...totals(parts), parts, currency: first.currency, recordedAt: first.recordedAt }
+				: null
+		};
 	});
 }
 
@@ -559,13 +582,14 @@ export async function listClientAppointments(companyId: string, clientId: string
 				staffName: staff.name,
 				locationName: location.name,
 				timeZone: location.timeZone,
-				paidMinor: payment.amountMinor,
-				paidMethod: payment.method
+				paidMinor: paid.amountMinor,
+				tipMinor: paid.tipMinor,
+				paidMethods: paid.methods
 			})
 			.from(appointment)
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.innerJoin(location, eq(location.id, appointment.locationId))
-			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(eq(appointment.clientId, clientId))
 			.orderBy(desc(appointment.startsAt))
 			.limit(limit);
@@ -631,10 +655,10 @@ export async function getClientSummary(companyId: string, clientId: string, now 
 		const [totals] = await tx
 			.select({
 				visits: count(),
-				spentMinor: sql<number>`coalesce(sum(${payment.amountMinor}), 0)`.mapWith(Number)
+				spentMinor: sql<number>`coalesce(sum(${paid.amountMinor}), 0)`.mapWith(Number)
 			})
 			.from(appointment)
-			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
+			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(and(eq(appointment.clientId, clientId), eq(appointment.status, 'completed')));
 
 		const [last] = await tx

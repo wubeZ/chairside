@@ -65,7 +65,7 @@ async function createSalon() {
 			await completeAppointment(
 				companyId,
 				result.id,
-				{ amountMinor: 4000, method: 'card' },
+				[{ amountMinor: 4000, method: 'card' }],
 				new Date('2031-01-01T00:00:00Z')
 			);
 		}

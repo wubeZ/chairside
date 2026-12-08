@@ -13,6 +13,7 @@ import { db } from '#lib/server/db/index.ts';
 import { company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { createService, listServices, updateService } from '#lib/server/services.ts';
+import type { PaymentPart } from '#lib/server/payments.ts';
 import { addStaffToLocation, createStaff } from '#lib/server/staff.ts';
 import { getDashboard, getReport, revenueSeries, withStylistRatios } from './reports';
 
@@ -92,6 +93,7 @@ async function visit(
 		staffId?: string;
 		serviceIds?: string[];
 		paid?: number;
+		parts?: [PaymentPart, ...PaymentPart[]];
 	}
 ) {
 	const result = await createAppointment(chain.companyId, options.locationId, {
@@ -104,11 +106,12 @@ async function visit(
 		confirmed: true
 	});
 	if (result.status !== 'saved') throw new Error(result.status);
-	if (options.paid !== undefined) {
-		await completeAppointment(chain.companyId, result.id, {
-			amountMinor: options.paid,
-			method: 'card'
-		});
+	if (options.paid !== undefined || options.parts) {
+		await completeAppointment(
+			chain.companyId,
+			result.id,
+			options.parts ?? [{ amountMinor: options.paid ?? 0, method: 'card' }]
+		);
 	}
 	return result.id;
 }
@@ -133,13 +136,17 @@ describe('getReport', () => {
 		// Jane visited before this period, so she's returning.
 		await visit(chain, { locationId: chain.tokyo, clientId: jane, date: '2026-01-20', paid: 1111 });
 
-		// Actual amounts deliberately differ from the 4000 and 9000 booked prices.
+		// Actual amounts deliberately differ from the 4000 and 9000 booked prices. Split between
+		// card and cash, with a tip on each, so it's two payment rows for one visit.
 		await visit(chain, {
 			locationId: chain.tokyo,
 			clientId: jane,
 			date: '2026-02-02',
 			serviceIds: [chain.cut, chain.colour],
-			paid: 12000
+			parts: [
+				{ method: 'card', amountMinor: 8000, tipMinor: 1000 },
+				{ method: 'cash', amountMinor: 4000, tipMinor: 500 }
+			]
 		});
 		await visit(chain, { locationId: chain.tokyo, clientId: sam, date: '2026-02-03', paid: 3500 });
 		await visit(chain, {
@@ -171,6 +178,7 @@ describe('getReport', () => {
 		const { totals } = await getReport(chain.companyId, period);
 
 		expect(totals.revenueMinor).toBe(12000 + 3500 + 4000);
+		expect(totals.tipsMinor).toBe(1500);
 		expect(totals.completed).toBe(3);
 		expect(totals.averageMinor).toBe(Math.round(19500 / 3));
 		expect(totals.noShows).toBe(1);
@@ -214,12 +222,12 @@ describe('getReport', () => {
 		]);
 	});
 
-	it('ranks stylists by revenue', async () => {
+	it('ranks stylists by revenue, with their tips kept apart', async () => {
 		const { byStylist } = await getReport(chain.companyId, period);
 
 		expect(byStylist).toMatchObject([
-			{ name: 'Sam', completed: 2, revenueMinor: 15500 },
-			{ name: 'Alex', completed: 1, revenueMinor: 4000 }
+			{ name: 'Sam', completed: 2, revenueMinor: 15500, tipsMinor: 1500 },
+			{ name: 'Alex', completed: 1, revenueMinor: 4000, tipsMinor: 0 }
 		]);
 	});
 
@@ -252,7 +260,12 @@ describe('getReport', () => {
 			locationId: null
 		});
 
-		expect(report.totals).toMatchObject({ revenueMinor: 0, completed: 0, averageMinor: 0 });
+		expect(report.totals).toMatchObject({
+			revenueMinor: 0,
+			tipsMinor: 0,
+			completed: 0,
+			averageMinor: 0
+		});
 		expect(report.byLocation.every((row) => row.revenueMinor === 0)).toBe(true);
 	});
 });

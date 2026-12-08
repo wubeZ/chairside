@@ -4,6 +4,7 @@
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { formatMoney } from '#lib/money.ts';
+	import { paymentEventText } from '#lib/payments.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -15,9 +16,11 @@
 		const actor = event.actorName;
 		switch (event.action) {
 			case 'payment_recorded':
-				return m.audit_payment_recorded({ actor, amount: price(event.amountMinor) });
 			case 'payment_removed':
-				return m.audit_payment_removed({ actor, amount: price(event.amountMinor) });
+				return paymentEventText(
+					{ action: event.action, actor, amount: price(event.amountMinor) },
+					event.tipMinor > 0 ? price(event.tipMinor) : null
+				);
 			case 'client_exported':
 				return m.audit_client_exported({ actor });
 			case 'client_deleted':

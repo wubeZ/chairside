@@ -460,7 +460,11 @@ export const appointmentService = pgTable(
 
 export const paymentMethod = pgEnum('payment_method', ['cash', 'card', 'other']);
 
-/** A manual record of what was paid. No payment provider is involved. One per appointment. */
+/**
+ * A manual record of what was paid. No payment provider is involved. An appointment has one row
+ * per method used, so a bill split between card and cash is two rows. `amount_minor` is for the
+ * services and counts as revenue; `tip_minor` is the tip paid by that method, kept apart.
+ */
 export const payment = pgTable(
 	'payment',
 	{
@@ -468,18 +472,20 @@ export const payment = pgTable(
 		companyId: uuid('company_id').notNull(),
 		appointmentId: uuid('appointment_id').notNull(),
 		amountMinor: integer('amount_minor').notNull(),
+		tipMinor: integer('tip_minor').notNull().default(0),
 		currency: char('currency', { length: 3 }).notNull(),
 		method: paymentMethod('method').notNull(),
 		recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [
-		unique('payment_appointment_key').on(t.appointmentId),
+		unique('payment_appointment_method_key').on(t.appointmentId, t.method),
 		foreignKey({
 			name: 'payment_appointment_fk',
 			columns: [t.companyId, t.appointmentId],
 			foreignColumns: [appointment.companyId, appointment.id]
 		}).onDelete('cascade'),
 		check('payment_amount_not_negative', sql`amount_minor >= 0`),
+		check('payment_tip_not_negative', sql`tip_minor >= 0`),
 		tenantPolicy('payment')
 	]
 );
@@ -492,7 +498,14 @@ export const auditAction = pgEnum('audit_action', [
 	'clients_exported'
 ]);
 
-export type AuditDetails = { amountMinor?: number; currency?: string; method?: string };
+export type AuditDetails = {
+	amountMinor?: number;
+	tipMinor?: number;
+	currency?: string;
+	/** One method, in events recorded before payments could be split. */
+	method?: string;
+	methods?: string[];
+};
 
 /**
  * An append-only record of sensitive actions. The app role can only read and add rows: a
