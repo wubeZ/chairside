@@ -112,7 +112,7 @@ test('a stylist signs in to their own schedule and nothing else', async ({ page,
 	// Their own appointment shows the visit and notes, but no payment or changes.
 	await stylist.goto(samsUrl);
 	await stylist.waitForLoadState('networkidle');
-	await expect(stylist.getByText('Jane Doe')).toBeVisible();
+	await expect(stylist.getByRole('heading', { name: 'Jane Doe' })).toBeVisible();
 	await expect(stylist.getByRole('button', { name: /record payment/i })).toHaveCount(0);
 	await expect(stylist.getByRole('button', { name: 'Cancel appointment' })).toHaveCount(0);
 	await expect(stylist.getByRole('heading', { name: 'Reschedule or change' })).toHaveCount(0);

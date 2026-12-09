@@ -160,6 +160,11 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await expect(page).toHaveURL(/view=week/);
 	await expectNoViolations(page, 'week view');
 
+	await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+	await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+	await expectNoViolations(page, 'keyboard shortcuts');
+	await page.keyboard.press('Escape');
+
 	await page.goto('/calendar?date=2026-02-02&view=day');
 	await page.getByRole('link', { name: /Jane Doe/ }).click();
 	await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);

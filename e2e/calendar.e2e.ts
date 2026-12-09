@@ -661,7 +661,57 @@ test('an appointment can be dragged to a new time or stylist, with the same chec
 		page.getByRole('region', { name: 'Alex Kim' }).getByRole('link', { name: /Jane Doe/ })
 	).toBeVisible();
 
+	// Undo puts it back where it was, without asking again.
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Move undone.' })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Alex Kim' }).getByRole('link', { name: /Jane Doe/ })
+	).toHaveCount(0);
+	await expect(card()).toHaveAccessibleName(/^11:00 AM, Jane Doe/);
+
 	// A plain click still opens the appointment.
 	await card().click();
 	await expect(page).toHaveURL(/\/calendar\/[0-9a-f-]{36}$/);
+});
+
+test('keyboard shortcuts move around the calendar, and can be turned off', async ({ page }) => {
+	await createSalon(page, 'Shortcut Salon');
+	await page.goto(`/calendar?date=${MONDAY}&view=day`);
+	await page.waitForLoadState('networkidle');
+
+	await page.keyboard.press('ArrowRight');
+	await expect(page).toHaveURL(/date=2030-01-08&view=day/);
+	await page.keyboard.press('w');
+	await expect(page).toHaveURL(/date=2030-01-08&view=week/);
+	await page.keyboard.press('d');
+	await expect(page).toHaveURL(/date=2030-01-08&view=day/);
+	await page.keyboard.press('n');
+	await expect(page).toHaveURL(/\/calendar\/new\?date=2030-01-08/);
+
+	// Typing in a field doesn't trigger them.
+	await page.goto(`/calendar?date=${MONDAY}&view=day`);
+	await page.getByLabel('Go to date').focus();
+	await page.keyboard.press('w');
+	await expect(page).toHaveURL(/view=day/);
+
+	// ? lists them, and the list turns them off.
+	await page.locator('body').click({ position: { x: 1, y: 1 } });
+	await page.keyboard.press('?');
+	const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+	await expect(dialog).toContainText('New appointment');
+	await dialog.getByLabel('Use keyboard shortcuts').uncheck();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+	await page.keyboard.press('w');
+	await expect(page).toHaveURL(/view=day/);
+
+	// The choice is remembered, and the button turns them back on.
+	await page.reload();
+	await page.keyboard.press('w');
+	await expect(page).toHaveURL(/view=day/);
+	await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+	await dialog.getByLabel('Use keyboard shortcuts').check();
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await page.keyboard.press('w');
+	await expect(page).toHaveURL(/view=week/);
 });
