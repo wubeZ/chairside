@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight, Clock, Phone } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
+	import { formatMoney } from '#lib/money.ts';
 	import Logo from '#lib/components/ui/Logo.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -28,6 +29,28 @@
 		return `?${params.toString()}`;
 	}
 
+	/*
+	 * The services ticked so far, before the form is sent. On a phone the list is long, so a bar at
+	 * the bottom keeps the count, time and price in view. Without JavaScript the bar shows what was
+	 * last sent.
+	 */
+	let ticked = $state<string[] | null>(null);
+	const selectedIds = $derived(ticked ?? choices.serviceIds);
+	const selected = $derived(data.services.filter((row) => selectedIds.includes(row.id)));
+	const showBar = $derived(selected.length > 0 && !data.chosen);
+
+	function onServiceChange(event: Event & { currentTarget: HTMLInputElement }) {
+		const form = event.currentTarget.form;
+		if (!form) return;
+		ticked = new FormData(form).getAll('service').map(String);
+	}
+
+	// Focused fields scroll clear of the bar (WCAG 2.4.11).
+	$effect(() => {
+		document.documentElement.classList.toggle('has-bottom-bar', showBar);
+		return () => document.documentElement.classList.remove('has-bottom-bar');
+	});
+
 	const categories = $derived(
 		[...new Set(data.services.map((row) => row.category))].map((category) => ({
 			name: category,
@@ -44,6 +67,30 @@
 	<header class="mb-10">
 		<h1 class="text-[2rem] leading-tight font-bold tracking-[-0.02em] text-fg">{data.salonName}</h1>
 		<p class="mt-1 text-pretty text-fg-muted">{m.booking_page_intro()}</p>
+		{#if data.place}
+			<div class="mt-4 flex flex-wrap items-start gap-x-6 gap-y-2 text-sm">
+				{#if data.place.phone}
+					<a class="link inline-flex items-center gap-1.5" href="tel:{data.place.phone}">
+						<Phone class="size-4" aria-hidden="true" />
+						{data.place.phone}
+					</a>
+				{/if}
+				<details class="group">
+					<summary class="inline-flex cursor-pointer items-center gap-1.5 text-fg-muted">
+						<Clock class="size-4" aria-hidden="true" />
+						{data.locations.length > 1
+							? `${m.booking_hours()}, ${data.place.name}`
+							: m.booking_hours()}
+					</summary>
+					<dl class="mt-2 grid grid-cols-[auto_auto] gap-x-6 gap-y-1">
+						{#each data.place.hours as row (row.day)}
+							<dt class="text-fg-muted">{row.name}</dt>
+							<dd class="text-fg">{row.hours ?? m.booking_closed_day()}</dd>
+						{/each}
+					</dl>
+				</details>
+			</div>
+		{/if}
 		{#if page.data.demo}
 			<DemoNotice class="mt-4">{m.demo_booking_notice()}</DemoNotice>
 		{/if}
@@ -51,7 +98,7 @@
 
 	<main>
 		<!-- The choices are a plain GET form, so the page works without JavaScript and links can be shared. -->
-		<form method="GET" class="space-y-8">
+		<form id="booking-choices" method="GET" class="space-y-8">
 			{#if data.locations.length > 1}
 				<fieldset class="space-y-3">
 					<legend class="section-title">{m.booking_choose_location()}</legend>
@@ -104,6 +151,7 @@
 											name="service"
 											value={item.id}
 											checked={choices.serviceIds.includes(item.id)}
+											onchange={onServiceChange}
 										/>
 										<span class="min-w-0 flex-1 font-medium text-fg">{item.name}</span>
 										<span class="text-sm text-fg-muted">
@@ -283,9 +331,34 @@
 				</form>
 			</section>
 		{/if}
+		{#if showBar}
+			<div
+				class="fixed inset-x-0 bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border bg-surface px-5 py-3 shadow-lg sm:hidden"
+			>
+				<p class="min-w-0 text-sm font-medium text-fg">
+					{m.booking_selected({
+						count: selected.length,
+						minutes: selected.reduce((total, row) => total + row.durationMinutes, 0),
+						price: formatMoney(
+							selected.reduce((total, row) => total + row.priceMinor, 0),
+							data.currency,
+							data.locale
+						)
+					})}
+				</p>
+				<button type="submit" form="booking-choices" class="btn btn-primary shrink-0">
+					{m.booking_show_times()}
+				</button>
+			</div>
+		{/if}
 	</main>
 
-	<footer class="mt-16 flex items-center gap-2 border-t border-border pt-6 text-sm text-fg-muted">
+	<footer
+		class={[
+			'mt-16 flex items-center gap-2 border-t border-border pt-6 text-sm text-fg-muted',
+			showBar && 'mb-16 sm:mb-0'
+		]}
+	>
 		{m.booking_powered_by()}
 		<Logo size="sm" />
 	</footer>

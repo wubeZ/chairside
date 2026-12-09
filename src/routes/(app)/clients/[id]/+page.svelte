@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		Archive,
 		ArchiveRestore,
@@ -12,6 +12,7 @@
 		TriangleAlert
 	} from '@lucide/svelte';
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
@@ -41,6 +42,43 @@
 	]);
 
 	const editingId = $derived(form?.editNoteId ?? data.editingNoteId);
+
+	/*
+	 * Long-standing clients can have hundreds of visits and notes, so each list starts with the
+	 * latest few. A note that is being edited, or that a link points to, is always shown.
+	 */
+	const FIRST_SHOWN = 10;
+	let allVisits = $state(false);
+	let allNotes = $state(false);
+	let linkedNoteId = $state<string | null>(null);
+	const visits = $derived(allVisits ? data.appointments : data.appointments.slice(0, FIRST_SHOWN));
+	const notes = $derived.by(() => {
+		const hidden = data.notes.slice(FIRST_SHOWN);
+		const wanted = hidden.some((note) => note.id === editingId || note.id === linkedNoteId);
+		return allNotes || wanted ? data.notes : data.notes.slice(0, FIRST_SHOWN);
+	});
+
+	/** Shows the rest of a list and moves focus to its first newly shown item. */
+	async function showRest(list: 'visits' | 'notes') {
+		if (list === 'visits') allVisits = true;
+		else allNotes = true;
+		await tick();
+		const next = list === 'visits' ? data.appointments[FIRST_SHOWN] : data.notes[FIRST_SHOWN];
+		const target =
+			list === 'visits'
+				? document.querySelector<HTMLElement>(`#visit-${next?.id} a`)
+				: document.getElementById(`note-${next?.id}`);
+		target?.focus();
+	}
+
+	// Saving a note returns to #note-<id>, which may be further down than the first few.
+	afterNavigate(async () => {
+		const id = location.hash.startsWith('#note-') ? location.hash.slice(6) : null;
+		linkedNoteId = id;
+		if (!id) return;
+		await tick();
+		document.getElementById(`note-${id}`)?.scrollIntoView();
+	});
 	const clientPath = $derived(resolve('/(app)/clients/[id]', { id: client.id }));
 
 	/** Active stylists, plus the note's own stylist if they've since left. */
@@ -250,8 +288,8 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each data.appointments as appointment (appointment.id)}
-								<tr>
+							{#each visits as appointment (appointment.id)}
+								<tr id="visit-{appointment.id}">
 									<td class="whitespace-nowrap">
 										<a class="link" href={resolve('/(app)/calendar/[id]', { id: appointment.id })}>
 											{appointment.when}
@@ -284,16 +322,28 @@
 						</tbody>
 					</table>
 				</div>
+				{#if visits.length < data.appointments.length}
+					<div class="border-t border-border px-5 py-3">
+						<button
+							type="button"
+							class="btn btn-secondary btn-sm"
+							onclick={() => showRest('visits')}
+						>
+							{m.history_show_all_visits({ count: number(data.appointments.length) })}
+						</button>
+					</div>
+				{/if}
 			{/if}
 
 			{#if data.notes.length > 0}
 				<div class="border-t border-border p-5">
 					<h3 class="mb-3 text-sm font-semibold">{m.history_notes_title()}</h3>
 					<ul class="space-y-3">
-						{#each data.notes as note (note.id)}
+						{#each notes as note (note.id)}
 							{@const date = formatDate(note.visitDate, locale)}
 							<li
 								id="note-{note.id}"
+								tabindex="-1"
 								class="scroll-mt-6 rounded-lg border border-border bg-canvas p-4"
 							>
 								{#if note.id === editingId}
@@ -401,6 +451,15 @@
 							</li>
 						{/each}
 					</ul>
+					{#if notes.length < data.notes.length}
+						<button
+							type="button"
+							class="btn btn-secondary btn-sm mt-3"
+							onclick={() => showRest('notes')}
+						>
+							{m.history_show_all_notes({ count: number(data.notes.length) })}
+						</button>
+					{/if}
 				</div>
 			{/if}
 		</section>

@@ -548,6 +548,8 @@
 	"payment_remove_confirm_detail": "It will no longer count towards revenue.",
 	"history_paid": "Paid",
 	"history_tip": "Plus {amount} tip",
+	"history_show_all_visits": "Show all {count} appointments",
+	"history_show_all_notes": "Show all {count} notes",
 	"dashboard_today": "Today",
 	"dashboard_nothing_today": "Nothing is booked today.",
 	"dashboard_all_locations": "all locations",
@@ -579,6 +581,7 @@
 	"reports_this_month": "This month",
 	"reports_last_30": "Last 30 days",
 	"reports_this_year": "This year",
+	"reports_presets": "Quick ranges",
 	"reports_date_note": "Sales count on the local date of the visit at each location.",
 	"reports_revenue": "Revenue",
 	"reports_completed": "Completed",
@@ -717,6 +720,23 @@
 	"booking_summary": "{services} on {date} at {time}, with {stylist}.",
 	"booking_first_available": "the first stylist free",
 	"booking_summary_total": "{minutes} min, {price}",
+	"booking_hours": "Opening hours",
+	"booking_closed_day": "Closed",
+	"booking_selected": [
+		{
+			"declarations": [
+				"input count",
+				"input minutes",
+				"input price",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} service, {minutes} min, {price}",
+				"countPlural=*": "{count} services, {minutes} min, {price}"
+			}
+		}
+	],
 	"booking_confirm": "Book appointment",
 	"booking_privacy": "The salon uses your details only for this booking and your visits there.",
 	"booking_powered_by": "Online booking by",

@@ -46,3 +46,20 @@ export function dayName(day: Day, locale: string): string {
 		Date.UTC(2024, 0, 1 + DAYS.indexOf(day))
 	);
 }
+
+/** The week's hours for display, such as Monday "9:00 AM – 6:00 PM", or null when closed. */
+export function weekHours(
+	hours: OpeningHours,
+	locale: string
+): { day: Day; name: string; hours: string | null }[] {
+	const range = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'UTC' });
+	const at = (time: string) => new Date(`2024-01-01T${time}:00Z`);
+	return DAYS.map((day) => {
+		const open = hours[day];
+		return {
+			day,
+			name: dayName(day, locale),
+			hours: open ? range.formatRange(at(open.open), at(open.close)) : null
+		};
+	});
+}

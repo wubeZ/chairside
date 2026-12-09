@@ -72,6 +72,7 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 			.select({
 				id: staff.id,
 				name: staff.name,
+				colorIndex: staff.colorIndex,
 				completed: count(),
 				revenueMinor: sumOf(paid.amountMinor),
 				// Tips go to the stylist who did the work, so they're kept out of revenue.
@@ -82,7 +83,7 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
 			.where(inScope(isCompleted))
-			.groupBy(staff.id, staff.name)
+			.groupBy(staff.id, staff.name, staff.colorIndex)
 			.orderBy(desc(sumOf(paid.amountMinor)), staff.name);
 
 		const topServices = await tx
