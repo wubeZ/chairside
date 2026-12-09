@@ -4,6 +4,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import RevenueChart from '#lib/components/RevenueChart.svelte';
 	import { formatMoney } from '#lib/money.ts';
+	import { stylistClass } from '#lib/stylist-colors.ts';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -22,6 +23,13 @@
 	const base = resolve('/(app)/reports');
 	const rangeHref = (range: { from: string; to: string }) =>
 		`${base}?from=${range.from}&to=${range.to}`;
+	const presets = $derived([
+		{ range: data.presets.month, label: m.reports_this_month() },
+		{ range: data.presets.last30, label: m.reports_last_30() },
+		{ range: data.presets.year, label: m.reports_this_year() }
+	]);
+	const isActive = (range: { from: string; to: string }) =>
+		range.from === data.from && range.to === data.to;
 </script>
 
 <svelte:head>
@@ -58,19 +66,20 @@
 			<Field label={m.reports_to()} name="to" type="date" required value={data.to} />
 			<button type="submit" class="btn btn-primary">{m.reports_apply()}</button>
 		</form>
-		<div class="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+		<nav aria-label={m.reports_presets()} class="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- built from resolve -->
-			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.month)}>
-				{m.reports_this_month()}
-			</a>
-			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.last30)}>
-				{m.reports_last_30()}
-			</a>
-			<a class="btn btn-ghost btn-sm" href={rangeHref(data.presets.year)}>
-				{m.reports_this_year()}
-			</a>
+			{#each presets as preset (preset.label)}
+				{@const active = isActive(preset.range)}
+				<a
+					class={['btn btn-sm min-h-8', active ? 'bg-surface text-fg shadow-sm' : 'btn-ghost']}
+					aria-current={active ? 'page' : undefined}
+					href={rangeHref(preset.range)}
+				>
+					{preset.label}
+				</a>
+			{/each}
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		</div>
+		</nav>
 	</div>
 	<p class="mt-3 text-xs text-fg-muted">{m.reports_date_note()}</p>
 </div>
@@ -174,23 +183,34 @@
 					<tbody>
 						{#each data.report.byStylist as row (row.id)}
 							<tr>
-								<td>{row.name}</td>
+								<td>
+									<span class={['flex items-center gap-2', stylistClass(row.colorIndex)]}>
+										<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"
+										></span>
+										{row.name}
+									</span>
+								</td>
 								<td class="num">{number(row.completed)}</td>
 								<td class="num">{money(row.averageMinor)}</td>
 								<td class="num">{money(row.revenueMinor)}</td>
 								<td class="num">
-									<span class="inline-flex items-center justify-end gap-2">
+									<span
+										class={[
+											'inline-flex items-center justify-end gap-3',
+											stylistClass(row.colorIndex)
+										]}
+									>
 										<!-- Decorative: the percentage beside it is the value. -->
 										<span
-											class="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block"
+											class="hidden h-2.5 w-28 overflow-hidden rounded-full border border-border bg-muted sm:block"
 											aria-hidden="true"
 										>
 											<span
-												class="block h-full rounded-full bg-chart-1"
+												class="block h-full rounded-full bg-(--stylist)"
 												style:width={`${row.share * 100}%`}
 											></span>
 										</span>
-										{percent(row.share)}
+										<span class="w-10 text-right">{percent(row.share)}</span>
 									</span>
 								</td>
 								<td class="num">{money(row.tipsMinor)}</td>

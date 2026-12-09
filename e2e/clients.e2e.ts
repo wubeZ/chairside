@@ -430,3 +430,35 @@ test('clients due back can be invited, and the list starts empty', async ({ page
 	await page.goto('/clients/due-back?weeks=3');
 	await expect(page.getByLabel('Last visit more than')).toHaveValue('8');
 });
+
+test('a long history starts with the latest notes, and the rest are a click away', async ({
+	page
+}) => {
+	await createOwner(page, 'Long History Salon');
+	await addClient(page, 'Jane', 'Doe');
+	for (let day = 1; day <= 12; day++) {
+		const date = `2026-03-${String(day).padStart(2, '0')}`;
+		await page.getByLabel('Visit date').fill(date);
+		await page.getByLabel('Formula', { exact: true }).fill(`Formula ${day}`);
+		await page.getByRole('button', { name: 'Add note' }).click();
+		await expect(page.getByText(`Formula ${day}`, { exact: true })).toBeVisible();
+	}
+	await page.reload();
+
+	const notes = page.getByRole('region', { name: 'Visit history' }).getByRole('listitem');
+	await expect(notes).toHaveCount(10);
+	await expect(notes.first()).toContainText('Formula 12');
+	await expect(page.getByText('Formula 1', { exact: true })).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Show all 12 notes' }).click();
+	await expect(notes).toHaveCount(12);
+	await expect(notes.nth(10)).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Show all 12 notes' })).toHaveCount(0);
+
+	// Editing an older note keeps it in view after the page reloads.
+	await page.getByRole('link', { name: 'Edit note from Mar 1, 2026' }).click();
+	const form = page.getByRole('form', { name: 'Edit note from Mar 1, 2026' });
+	await form.getByLabel('Formula', { exact: true }).fill('Formula one, corrected');
+	await form.getByRole('button', { name: 'Save note' }).click();
+	await expect(page.getByText('Formula one, corrected')).toBeVisible();
+});

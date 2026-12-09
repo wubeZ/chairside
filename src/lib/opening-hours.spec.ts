@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, dayName, parseOpeningHours } from './opening-hours';
+import { DAYS, dayName, defaultOpeningHours, parseOpeningHours, weekHours } from './opening-hours';
 
 function form(fields: Record<string, string>) {
 	const data = new FormData();
@@ -43,5 +43,27 @@ describe('dayName', () => {
 		expect(dayName('mon', 'en-US')).toBe('Monday');
 		expect(dayName('sun', 'en-US')).toBe('Sunday');
 		expect(dayName('mon', 'fr-FR')).toBe('lundi');
+	});
+});
+
+describe('weekHours', () => {
+	it('lists every day in order, with closed days as null', () => {
+		const week = weekHours(defaultOpeningHours(), 'en-US');
+		expect(week.map((row) => row.name)).toEqual([
+			'Monday',
+			'Tuesday',
+			'Wednesday',
+			'Thursday',
+			'Friday',
+			'Saturday',
+			'Sunday'
+		]);
+		expect(week[0]?.hours).toMatch(/^9:00\sAM\s–\s6:00\sPM$/);
+		expect(week[6]?.hours).toBeNull();
+	});
+
+	it('uses the company’s time format', () => {
+		const week = weekHours(defaultOpeningHours(), 'en-GB');
+		expect(week[5]?.hours).toMatch(/^10:00\s?–\s?16:00$/);
 	});
 });

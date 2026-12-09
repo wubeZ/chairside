@@ -43,6 +43,7 @@ a company with one location, and the location controls stay out of its way.
 - Import existing client lists from a CSV file, with a preview and a report of rows that failed
 - Hair and colour formula notes, kept per visit
 - Visit history across all locations, showing past and upcoming appointments and amounts paid
+- A client's profile shows the latest 10 appointments and 10 notes, with a button for the rest (added 2026-12-09)
 
 **Services and staff**
 
@@ -80,6 +81,7 @@ a company with one location, and the location controls stay out of its way.
 
 - Each salon can take bookings at its own public page, `/book/<address>`. The owner turns it on in Online booking settings, chooses the address, the earliest booking, how far ahead clients can book and until when they can cancel online, and which services and stylists clients can choose.
 - Clients choose a location, services, a stylist or anyone, and a free time, then enter their name, email and phone. Free times keep to opening hours, stylists' hours, time off, existing bookings and buffers; the database's double-booking rule decides the final booking.
+- The booking page shows the chosen location's phone number and opening hours. On a phone, a bar at the bottom shows the number of services chosen, their total time and price (added 2026-12-09).
 - A matching email at that salon links the booking to the existing client; otherwise a new client is created. The public page shows nothing stored about a client.
 - Decision, 2026-11-11: there is no email service yet, so the confirmation is a private page whose address is the only key to the booking. The client is asked to bookmark it, and can cancel there until the cutoff. A confirmation email with the same link comes with the email service.
 - Online bookings are marked on the calendar and on the appointment page.
@@ -218,7 +220,7 @@ Each phase ends with a review from you and its own git commit.
 - Clients have a required first name and an optional last name, so single names work.
 - CSV imports skip duplicates, matched on name plus email, name plus phone, or name alone when there are no contact details. Families sharing an email or phone stay separate. Adding a client by hand does not check for duplicates.
 - CSV imports are limited to 2 MB and 20,000 rows.
-- Formula notes can be added and deleted, but not edited.
+- Formula notes can be added, edited and deleted.
 - Search is case-insensitive, but accents must match: searching "Jose" won't find "José". Sorting does ignore accents.
 - An appointment's length is the total of its services' durations, with no manual override.
 - Rescheduling uses the appointment form, or dragging on the day view, which runs the same checks. An appointment's location can't change: cancel it and book at the other location.

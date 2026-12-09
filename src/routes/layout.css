@@ -119,6 +119,13 @@
 		@apply outline-2 outline-offset-2 outline-accent;
 	}
 
+	/* A bar fixed to the bottom of a phone screen mustn't hide the field that has focus. */
+	@media (width < 40rem) {
+		html.has-bottom-bar {
+			scroll-padding-bottom: 6rem;
+		}
+	}
+
 	/* Native checkboxes and radios pick a readable tick colour in both themes. */
 	input[type='checkbox'],
 	input[type='radio'] {

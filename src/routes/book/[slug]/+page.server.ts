@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
 import { formatMoney } from '#lib/money.ts';
+import { weekHours } from '#lib/opening-hours.ts';
 import {
 	bookOnline,
 	findBookingCompany,
@@ -90,13 +91,24 @@ export const load: PageServerLoad = async ({ params, url, getClientAddress }) =>
 
 	return {
 		salonName: salon.name,
+		currency: salon.currency,
+		locale: salon.locale,
 		cancelCutoffHours: salon.cancelCutoffHours,
 		locations: salon.locations.map(({ id, name, address }) => ({ id, name, address })),
+		// Hours and phone for the chosen location, so clients can check before booking or call.
+		place: choices.place
+			? {
+					name: choices.place.name,
+					phone: choices.place.phone,
+					hours: weekHours(choices.place.openingHours, salon.locale)
+				}
+			: null,
 		services: salon.services.map((row) => ({
 			id: row.id,
 			name: row.name,
 			category: row.category,
 			durationMinutes: row.durationMinutes,
+			priceMinor: row.priceMinor,
 			price: money(row.priceMinor)
 		})),
 		stylists: salon.stylists

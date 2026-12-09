@@ -105,8 +105,22 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	).toBeVisible();
 	await expectNoViolations(visitor, 'booking page');
 
-	const date = nextWeekday();
+	// The salon's hours are there to check before choosing a day.
+	await visitor.getByText('Opening hours').click();
+	await expect(
+		visitor.getByRole('definition').filter({ hasText: /9:00\sAM.*6:00\sPM/ })
+	).toHaveCount(5);
+	await expect(visitor.getByRole('definition').filter({ hasText: 'Closed' })).toHaveCount(1);
+
+	// On a phone, a bar keeps the chosen services and total in view.
+	await visitor.setViewportSize({ width: 390, height: 800 });
 	await visitor.getByLabel(/Dry cut/).check();
+	await expect(visitor.getByText('1 service, 30 min, $40.00')).toBeVisible();
+	await expectNoViolations(visitor, 'booking page on a phone');
+	await visitor.setViewportSize({ width: 1280, height: 720 });
+	await expect(visitor.getByText('1 service, 30 min, $40.00')).toBeHidden();
+
+	const date = nextWeekday();
 	await visitor.getByLabel('Day').fill(date);
 	await visitor.getByRole('button', { name: 'Show free times' }).click();
 	await visitor.getByRole('link', { name: '9:00 AM' }).click();

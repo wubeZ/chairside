@@ -134,6 +134,16 @@ test('reports show revenue, stylists, services and clients for a period', async 
 	await chart.getByText('View as table').click();
 	await expect(chart.getByRole('row', { name: /Feb 2.*\$35\.50/ })).toBeVisible();
 
+	// A quick range shows when it's the one in use.
+	const ranges = page.getByRole('navigation', { name: 'Quick ranges' });
+	await expect(ranges.locator('[aria-current="page"]')).toHaveCount(0);
+	await ranges.getByRole('link', { name: 'This year' }).click();
+	await expect(ranges.getByRole('link', { name: 'This year' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect(ranges.locator('[aria-current="page"]')).toHaveCount(1);
+
 	// An empty period is calm, not broken.
 	await page.goto('/reports?from=2020-01-01&to=2020-01-31');
 	await expect(page.getByText('No revenue in this period.')).toBeVisible();

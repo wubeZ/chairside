@@ -239,6 +239,8 @@ export async function getPublicSalon(companyId: string) {
 				id: location.id,
 				name: location.name,
 				address: location.address,
+				phone: location.phone,
+				openingHours: location.openingHours,
 				timeZone: location.timeZone
 			})
 			.from(location)
