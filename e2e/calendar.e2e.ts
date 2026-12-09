@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, chooseLocation, createOwner, signOut } from './helpers';
+import {
+	acceptConfirmations,
+	chooseLocation,
+	createOwner,
+	expectNoViolations,
+	signOut
+} from './helpers';
 
 const MONDAY = '2030-01-07';
 const PAST_MONDAY = '2026-01-12';
@@ -102,6 +108,34 @@ test('clicking an empty slot starts a booking for that stylist and time', async 
 	await expect(page.getByLabel('Date')).toHaveValue(MONDAY);
 	await expect(page.getByLabel('Start time')).toHaveValue('14:30');
 	await expect(page.getByLabel('Stylist')).toHaveValue(/[0-9a-f-]{36}/);
+});
+
+test('the booking form suggests the stylist’s free times', async ({ page }) => {
+	await createSalon(page);
+	await book(page);
+
+	await page.goto('/calendar/new');
+	await page.waitForLoadState('networkidle');
+	const free = page.getByRole('group', { name: 'Free times' });
+	await expect(free).toContainText('Choose services, a stylist and a date');
+
+	await page.getByLabel(/Dry cut/).check();
+	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Date').fill(MONDAY);
+
+	// Sam has Jane at 10:00, so 9:45 would run into her and 10:00 is taken.
+	await expect(free.getByRole('button', { name: '9:30 AM', exact: true })).toBeVisible();
+	await expect(free.getByRole('button', { name: '9:45 AM', exact: true })).toHaveCount(0);
+	await expect(free.getByRole('button', { name: '10:00 AM', exact: true })).toHaveCount(0);
+
+	await free.getByRole('button', { name: /^Show all/ }).click();
+	await free.getByRole('button', { name: '2:00 PM', exact: true }).click();
+	await expect(page.getByLabel('Start time')).toHaveValue('14:00');
+	await expect(free.getByRole('button', { name: '2:00 PM', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expectNoViolations(page, 'booking form with free times');
 });
 
 test('a stylist can’t be double-booked, and cancelling frees the slot', async ({ page }) => {

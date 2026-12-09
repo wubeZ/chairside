@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	acceptConfirmations,
@@ -133,6 +134,17 @@ test('a manager runs only the locations they were given', async ({ page, browser
 	] as const) {
 		expect((await manager.request.post(url, { form, headers })).status()).toBe(404);
 	}
+	// Nor will it show another location's free times.
+	await page.goto('/settings/locations');
+	const uptownEdit = await page.getByRole('link', { name: 'Edit Uptown' }).getAttribute('href');
+	const freeTimes = new URLSearchParams({
+		location: uptownEdit!.split('/').at(-1)!,
+		staff: alexsPage.split('/').at(-1)!,
+		date: DAY,
+		// Any well-formed ID: the location is refused before the service is looked up.
+		service: randomUUID()
+	});
+	expect((await manager.request.get(`/calendar/free-times?${freeTimes}`)).status()).toBe(404);
 	expect(
 		(
 			await manager.request.post(`${samsPage}?/setActive`, { form: { isActive: 'false' }, headers })

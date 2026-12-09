@@ -14,6 +14,7 @@ import { appointment, company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { canSeeAppointment, listMemberLocations } from '#lib/server/access.ts';
 import type { PaymentPart } from '#lib/server/payments.ts';
+import { suggestFreeTimes } from '#lib/server/booking-free-times.ts';
 import { dayBounds } from '#lib/server/time.ts';
 import {
 	createService,
@@ -917,6 +918,81 @@ describe('moveAppointment', () => {
 
 		const move = { staffId: setup.staffId, date: MONDAY, time: '13:00', confirmed: true };
 		expect((await moveAppointment(setup.companyId, id, move)).status).toBe('invalid');
+	});
+});
+
+describe('free time suggestions', () => {
+	// Before 2030 in Tokyo, so the whole of MONDAY is still ahead.
+	const now = new Date('2029-12-31T00:00:00Z');
+	const suggest = (setup: Setup, overrides: { serviceIds?: string[]; excludeId?: string } = {}) =>
+		suggestFreeTimes(
+			setup.companyId,
+			{
+				locationId: setup.locationId,
+				staffId: setup.staffId,
+				serviceIds: [setup.cut],
+				date: MONDAY,
+				...overrides
+			},
+			'en-US',
+			now
+		).then((times) => times.map((slot) => slot.time));
+
+	it('keeps to the stylist’s hours and steps around their appointments', async () => {
+		const setup = await createSetup();
+		await book(setup, { time: '10:00' });
+
+		const times = await suggest(setup);
+		expect(times[0]).toBe('09:00');
+		// A 30 minute cut has to end by 18:00.
+		expect(times.at(-1)).toBe('17:30');
+		// 09:45 would run into the 10:00 cut, and 10:00 and 10:15 are taken.
+		expect(times).toContain('09:30');
+		expect(times).not.toContain('09:45');
+		expect(times).not.toContain('10:00');
+		expect(times).not.toContain('10:15');
+		expect(times).toContain('10:30');
+	});
+
+	it('needs room for every chosen service', async () => {
+		const setup = await createSetup();
+		await book(setup, { time: '11:00' });
+
+		const times = await suggest(setup, { serviceIds: [setup.cut, setup.colour] });
+		// Ninety minutes from 09:30 would run into 11:00.
+		expect(times).toContain('09:30');
+		expect(times).not.toContain('09:45');
+		expect(times.at(-1)).toBe('16:30');
+	});
+
+	it('leaves out the appointment being moved', async () => {
+		const setup = await createSetup();
+		const id = await book(setup, { time: '10:00' });
+
+		expect(await suggest(setup, { excludeId: id })).toContain('10:00');
+	});
+
+	it('suggests nothing for an inactive service', async () => {
+		const setup = await createSetup();
+		await setServiceActive(setup.companyId, setup.cut, false);
+
+		expect(await suggest(setup)).toEqual([]);
+	});
+
+	it('formats the times in the company’s locale', async () => {
+		const setup = await createSetup();
+		const [first] = await suggestFreeTimes(
+			setup.companyId,
+			{
+				locationId: setup.locationId,
+				staffId: setup.staffId,
+				serviceIds: [setup.cut],
+				date: MONDAY
+			},
+			'en-US',
+			now
+		);
+		expect(first).toEqual({ time: '09:00', label: '9:00 AM' });
 	});
 });
 

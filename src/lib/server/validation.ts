@@ -292,6 +292,15 @@ export const publicBookingSchema = z.object({
 });
 
 /** A drag on the calendar: which appointment, and the stylist, day and time it was dropped on. */
+/** A query for a stylist's free times, from the booking form. Services are capped at 20. */
+export const freeTimeQuerySchema = z.object({
+	locationId: z.uuid(),
+	staffId: z.uuid(),
+	date: dateField,
+	serviceIds: z.array(z.uuid()).min(1).max(20),
+	excludeId: z.uuid().optional()
+});
+
 export const moveSchema = z.object({
 	id: z.uuid(),
 	staffId: z.uuid(),

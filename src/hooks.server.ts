@@ -69,6 +69,7 @@ const MANAGER_ROUTES = new Set([
 	'/(app)/calendar/new',
 	'/(app)/calendar/day-sheet',
 	'/(app)/calendar/client-search',
+	'/(app)/calendar/free-times',
 	'/(app)/clients',
 	'/(app)/clients/new',
 	'/(app)/clients/due-back',

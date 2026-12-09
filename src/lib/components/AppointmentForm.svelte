@@ -30,7 +30,13 @@
 		errors?: Record<string, string>;
 		message?: string;
 		warnings?: string[];
+		/** Where to look up the stylist's free times; the appointment being changed is left out. */
+		freeTimes?: { locationId: string; excludeId?: string };
 	};
+
+	type FreeTimeSlot = { time: string; label: string };
+	type FreeTimeState =
+		{ status: 'idle' | 'loading' | 'error' } | { status: 'ready'; times: FreeTimeSlot[] };
 
 	let {
 		action,
@@ -43,7 +49,8 @@
 		initial,
 		errors,
 		message,
-		warnings
+		warnings,
+		freeTimes
 	}: Props = $props();
 
 	let clientMode = $state<'existing' | 'new'>('existing');
@@ -52,6 +59,66 @@
 	let results = $state<ClientChoice[] | null>(null);
 	let chosenServices = $state(untrack(() => [...initial.serviceIds]));
 	let date = $state(untrack(() => initial.date));
+	let staffId = $state(untrack(() => initial.staffId));
+	let time = $state(untrack(() => initial.time));
+
+	/** A day can have dozens of free quarter hours, so the rest wait behind "Show all". */
+	const FREE_TIMES_SHOWN = 12;
+	let freeState = $state<FreeTimeState>({ status: 'idle' });
+	let showAllTimes = $state(false);
+
+	// Look up the stylist's free times whenever the stylist, day or services change. A newer
+	// lookup cancels an older one, so a slow answer can't replace a newer one.
+	$effect(() => {
+		if (!freeTimes) return;
+		const day = date;
+		const serviceIds = [...chosenServices];
+		const search = new URLSearchParams([
+			['location', freeTimes.locationId],
+			['staff', staffId],
+			['date', day],
+			...serviceIds.map((id) => ['service', id]),
+			...(freeTimes.excludeId ? [['exclude', freeTimes.excludeId]] : [])
+		]).toString();
+		showAllTimes = false;
+		if (!staffId || !/^\d{4}-\d{2}-\d{2}$/.test(day) || serviceIds.length === 0) {
+			freeState = { status: 'idle' };
+			return;
+		}
+
+		freeState = { status: 'loading' };
+		const controller = new AbortController();
+		const timer = setTimeout(async () => {
+			try {
+				const response = await fetch(`${resolve('/(app)/calendar/free-times')}?${search}`, {
+					signal: controller.signal
+				});
+				if (!response.ok) throw new Error(`Free times: ${response.status}`);
+				freeState = { status: 'ready', times: await response.json() };
+			} catch {
+				if (!controller.signal.aborted) freeState = { status: 'error' };
+			}
+		}, 150);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	});
+
+	const freeTimeStatus = $derived.by(() => {
+		switch (freeState.status) {
+			case 'idle':
+				return m.appointment_free_times_hint();
+			case 'loading':
+				return m.appointment_free_times_loading();
+			case 'error':
+				return m.appointment_free_times_error();
+			case 'ready':
+				return freeState.times.length === 0
+					? m.appointment_free_times_none()
+					: m.appointment_free_times_choose();
+		}
+	});
 
 	// The browser shows a date field in the device's own format, which may differ from the
 	// company's. Spelling the date out underneath removes any doubt about day and month.
@@ -264,7 +331,7 @@
 			name="staffId"
 			required
 			options={stylistOptions}
-			value={initial.staffId}
+			bind:value={staffId}
 			error={errors?.staffId}
 		/>
 		<Field
@@ -282,10 +349,47 @@
 			type="time"
 			step={300}
 			required
-			value={initial.time}
+			bind:value={time}
 			error={errors?.time}
 		/>
 	</div>
+
+	{#if freeTimes}
+		<div
+			class="rounded-lg border border-border bg-canvas px-4 py-3"
+			role="group"
+			aria-labelledby="free-times-heading"
+		>
+			<p id="free-times-heading" class="text-sm font-medium text-fg">
+				{m.appointment_free_times()}
+			</p>
+			<p class="mt-0.5 text-xs text-fg-muted" aria-live="polite">{freeTimeStatus}</p>
+			{#if freeState.status === 'ready' && freeState.times.length > 0}
+				{@const all = freeState.times}
+				<div class="mt-2.5 flex flex-wrap gap-1.5">
+					{#each showAllTimes ? all : all.slice(0, FREE_TIMES_SHOWN) as slot (slot.time)}
+						<button
+							type="button"
+							class={['btn btn-sm', time === slot.time ? 'btn-primary' : 'btn-secondary']}
+							aria-pressed={time === slot.time}
+							onclick={() => (time = slot.time)}
+						>
+							{slot.label}
+						</button>
+					{/each}
+					{#if !showAllTimes && all.length > FREE_TIMES_SHOWN}
+						<button
+							type="button"
+							class="btn btn-ghost btn-sm"
+							onclick={() => (showAllTimes = true)}
+						>
+							{m.appointment_free_times_more({ count: String(all.length) })}
+						</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	{/if}
 
 	<TextAreaField
 		label={m.appointment_notes()}

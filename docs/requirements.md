@@ -61,6 +61,7 @@ a company with one location, and the location controls stay out of its way.
 
 **Recording payments**
 
+- When booking or changing an appointment, staff see the stylist's free times for the chosen services and day, and pick one to fill in the start time (added 2026-12-09). They follow the online booking rules, without its notice period or booking window.
 - Completing an appointment records the amount paid by each method used (cash, card, other),
   so a bill can be split, and an optional tip with the method it was paid by
 - Tips are kept apart from revenue, and reports show them per stylist
