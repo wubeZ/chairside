@@ -58,10 +58,13 @@ a company with one location, and the location controls stay out of its way.
 - Status flow: booked → completed, cancelled or no-show
 - Double-booking is blocked for a stylist across all locations; bookings outside working hours
   or during time off are warned about
+- When booking or changing an appointment, staff see the stylist's free times for the chosen services and day, and pick one to fill in the start time (added 2026-12-09). They follow the online booking rules, without its notice period or booking window.
+- A move made by dragging on the day view can be undone from the "Appointment moved" message for 10 seconds (added 2026-12-09).
+- The calendar has keyboard shortcuts: N for a new appointment, T for today, the arrow keys for the previous or next day or week, D and W for the day and week views, and ? for the list. The list has a setting to turn them off, kept per browser, as WCAG 2.1.4 requires for single-key shortcuts (added 2026-12-09).
+- An appointment's page is titled with the client's name, with the services, location and time below it (added 2026-12-09).
 
 **Recording payments**
 
-- When booking or changing an appointment, staff see the stylist's free times for the chosen services and day, and pick one to fill in the start time (added 2026-12-09). They follow the online booking rules, without its notice period or booking window.
 - Completing an appointment records the amount paid by each method used (cash, card, other),
   so a bill can be split, and an optional tip with the method it was paid by
 - Tips are kept apart from revenue, and reports show them per stylist
@@ -218,7 +221,7 @@ Each phase ends with a review from you and its own git commit.
 - Formula notes can be added and deleted, but not edited.
 - Search is case-insensitive, but accents must match: searching "Jose" won't find "José". Sorting does ignore accents.
 - An appointment's length is the total of its services' durations, with no manual override.
-- Rescheduling uses the appointment form rather than drag and drop. An appointment's location can't change: cancel it and book at the other location.
+- Rescheduling uses the appointment form, or dragging on the day view, which runs the same checks. An appointment's location can't change: cancel it and book at the other location.
 - Cancelled appointments and no-shows free the stylist's time. They're listed below the day view rather than on the grid.
 - Appointments can't be completed or marked a no-show before they start, but past dates can be booked, for entering history from paper.
 - A cancelled appointment or no-show can be reopened. A paid appointment can't: its payment must be removed first, so reports always match the appointments.

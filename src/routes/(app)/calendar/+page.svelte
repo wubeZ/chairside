@@ -12,8 +12,11 @@
 		TriangleAlert
 	} from '@lucide/svelte';
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { snapMinute, toTime } from '#lib/calendar-drag.ts';
+	import type { ShortcutAction } from '#lib/calendar-shortcuts.ts';
+	import CalendarShortcuts from '#lib/components/CalendarShortcuts.svelte';
 	import ChooseLocation from '#lib/components/ChooseLocation.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import { ask } from '#lib/confirm.svelte.ts';
@@ -21,12 +24,12 @@
 	import NowMarker from '#lib/components/ui/NowMarker.svelte';
 	import { nowIndexIn } from '#lib/now-marker.ts';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
-	import Toast from '#lib/components/ui/Toast.svelte';
 	import { stylistClass } from '#lib/stylist-colors.ts';
+	import { dismissToast, showToast } from '#lib/toast.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	const calendar = $derived(data.calendar);
 
@@ -60,8 +63,54 @@
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	let suppressClick = false;
 	let moveForm = $state<HTMLFormElement>();
-	let move = $state({ id: '', staffId: '', time: '', confirmed: '' });
+	type Move = { id: string; staffId: string; date: string; time: string; confirmed: string };
+	let move = $state<Move>({ id: '', staffId: '', date: '', time: '', confirmed: '' });
 	let moveError = $state<string | undefined>();
+	/** Where the appointment being moved came from, so the toast can offer to put it back. */
+	let origin: Move | null = null;
+	let undoing = false;
+	/** Only the latest move can be undone, so a new move closes the older "Undo" toast. */
+	let undoToast: number | undefined;
+
+	async function sendMove(next: Move, from: Move | null) {
+		move = next;
+		origin = from;
+		undoing = from === null;
+		await tick();
+		moveForm?.requestSubmit();
+	}
+
+	function onMoved() {
+		if (undoToast !== undefined) dismissToast(undoToast);
+		undoToast = undefined;
+		if (undoing) {
+			showToast(m.calendar_move_undone());
+		} else if (origin) {
+			// The original place was already accepted, so putting it back skips the warnings again.
+			const back = { ...origin, confirmed: '1' };
+			undoToast = showToast(m.calendar_moved(), {
+				label: m.calendar_undo(),
+				run: () => sendMove(back, null)
+			});
+		}
+		origin = null;
+		undoing = false;
+	}
+
+	/* eslint-disable svelte/no-navigation-without-resolve -- all built from resolve */
+	function onShortcut(action: Exclude<ShortcutAction, 'help'>) {
+		if (!calendar) return;
+		const targets = {
+			new: `${newBase}?date=${calendar.date}`,
+			today: hrefFor(calendar.today, calendar.view),
+			previous: hrefFor(calendar.previous, calendar.view),
+			next: hrefFor(calendar.next, calendar.view),
+			day: hrefFor(calendar.date, 'day'),
+			week: hrefFor(calendar.date, 'week')
+		};
+		goto(targets[action]);
+	}
+	/* eslint-enable svelte/no-navigation-without-resolve */
 
 	function startDrag(
 		event: PointerEvent,
@@ -122,17 +171,29 @@
 		// The click that ends a drag shouldn't also open the appointment.
 		suppressClick = true;
 		setTimeout(() => (suppressClick = false));
-		if (dropped.minute === dropped.originMinute && dropped.columnId === dropped.originColumn) {
+		if (
+			!calendar ||
+			(dropped.minute === dropped.originMinute && dropped.columnId === dropped.originColumn)
+		) {
 			return;
 		}
-		move = {
-			id: dropped.id,
-			staffId: dropped.columnId,
-			time: toTime(dropped.minute),
-			confirmed: ''
-		};
-		await tick();
-		moveForm?.requestSubmit();
+		const date = calendar.date;
+		await sendMove(
+			{
+				id: dropped.id,
+				staffId: dropped.columnId,
+				date,
+				time: toTime(dropped.minute),
+				confirmed: ''
+			},
+			{
+				id: dropped.id,
+				staffId: dropped.originColumn,
+				date,
+				time: toTime(dropped.originMinute),
+				confirmed: ''
+			}
+		);
 	}
 
 	function endDrag() {
@@ -291,6 +352,7 @@
 			</a>
 		</nav>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		<CalendarShortcuts canEdit={data.canEdit} onaction={onShortcut} />
 	</div>
 
 	<p class="mb-3 text-xs text-fg-muted">
@@ -301,7 +363,6 @@
 		{#if calendar.view === 'day' && data.canEdit}{m.calendar_drag_hint()}{/if}
 	</p>
 
-	<Toast message={form?.moved ? m.calendar_moved() : undefined} source={form} />
 	<div class="mb-3 empty:mb-0">
 		<FormMessage kind="error" message={moveError} />
 	</div>
@@ -339,11 +400,12 @@
 				moveError = undefined;
 				move.confirmed = '';
 				await update();
+				onMoved();
 			}}
 	>
 		<input type="hidden" name="id" value={move.id} />
 		<input type="hidden" name="staffId" value={move.staffId} />
-		<input type="hidden" name="date" value={calendar.date} />
+		<input type="hidden" name="date" value={move.date} />
 		<input type="hidden" name="time" value={move.time} />
 		<input type="hidden" name="confirmed" value={move.confirmed} />
 	</form>

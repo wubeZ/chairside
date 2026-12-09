@@ -45,15 +45,21 @@
 
 	const price = (minor: number) => formatMoney(minor, data.company.currency, data.company.locale);
 	const backHref = $derived(`${resolve('/(app)/calendar')}?date=${appointment.date}&view=day`);
+	// Who and what, so a front desk with several appointments open can tell the tabs apart.
+	const title = $derived(appointment.clientName || m.client_deleted_name());
 </script>
 
 <svelte:head>
-	<title>{m.appointment_title({ location: appointment.locationName })} - {m.app_name()}</title>
+	<title>{title} - {m.app_name()}</title>
 </svelte:head>
 
 <PageHeader
-	title={m.appointment_title({ location: appointment.locationName })}
-	description={appointment.whenLabel}
+	{title}
+	description={m.appointment_subtitle({
+		services: appointment.services.map((line) => line.name).join(', '),
+		location: appointment.locationName,
+		when: appointment.whenLabel
+	})}
 	back={{ href: backHref, label: m.appointment_back() }}
 />
 

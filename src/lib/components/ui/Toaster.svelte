@@ -16,6 +16,19 @@
 		>
 			<CircleCheck class="size-5 shrink-0 text-success" aria-hidden="true" />
 			<p class="flex-1">{toast.text}</p>
+			{#if toast.action}
+				{@const action = toast.action}
+				<button
+					type="button"
+					class="btn btn-secondary btn-sm min-h-8"
+					onclick={() => {
+						dismissToast(toast.id);
+						action.run();
+					}}
+				>
+					{action.label}
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="btn btn-ghost btn-sm -mr-2 min-h-8 px-2"
