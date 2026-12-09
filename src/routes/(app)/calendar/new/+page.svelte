@@ -33,6 +33,7 @@
 			errors={form?.errors}
 			message={form?.message}
 			warnings={form?.warnings}
+			freeTimes={{ locationId: data.booking.locationId }}
 		/>
 	</div>
 {/if}

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, asc, eq, gt, inArray, isNull, lt, not, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, not, sql } from 'drizzle-orm';
 import { createAppointment, setAppointmentStatus } from '#lib/server/appointments.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
@@ -11,12 +11,11 @@ import {
 	service,
 	staff,
 	staffLocationHours,
-	staffService,
-	staffTimeOff
+	staffService
 } from '#lib/server/db/schema.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
-import { freeTimes, type Candidate, type FreeTime } from '#lib/server/free-times.ts';
-import { dayBounds } from '#lib/server/time.ts';
+import { loadCandidates } from '#lib/server/booking-free-times.ts';
+import { freeTimes, type FreeTime } from '#lib/server/free-times.ts';
 
 export type BookingSettingsInput = {
 	enabled: boolean;
@@ -201,32 +200,10 @@ export async function getFreeTimes(
 		);
 		if (able.length === 0) return { ...empty, durationMinutes, bufferMinutes };
 
-		const ids = able.map((person) => person.id);
-		const timeOff = await tx.select().from(staffTimeOff).where(inArray(staffTimeOff.staffId, ids));
-		// The day, widened by a day each side, since buffers and other locations' zones can reach in.
-		const { start, end } = dayBounds(query.date, place.timeZone);
-		const busy = await tx
-			.select({
-				staffId: appointment.staffId,
-				start: appointment.startsAt,
-				end: appointment.blockedUntil
-			})
-			.from(appointment)
-			.where(
-				and(
-					inArray(appointment.staffId, ids),
-					inArray(appointment.status, ['booked', 'completed']),
-					lt(appointment.startsAt, new Date(end.getTime() + 86_400_000)),
-					gt(appointment.blockedUntil, new Date(start.getTime() - 86_400_000))
-				)
-			);
-
-		const candidates: Candidate[] = able.map((person) => ({
-			id: person.id,
-			hours: person.hours,
-			timeOff: timeOff.filter((entry) => entry.staffId === person.id),
-			busy: busy.filter((slot) => slot.staffId === person.id)
-		}));
+		const candidates = await loadCandidates(tx, able, {
+			date: query.date,
+			zone: place.timeZone
+		});
 
 		return {
 			times: freeTimes({

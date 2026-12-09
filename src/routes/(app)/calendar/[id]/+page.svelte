@@ -324,6 +324,7 @@
 						errors={form?.errors}
 						message={form?.message}
 						warnings={form?.warnings}
+						freeTimes={{ locationId: appointment.locationId, excludeId: appointment.id }}
 					/>
 				{/key}
 			</div>

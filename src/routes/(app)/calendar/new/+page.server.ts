@@ -33,6 +33,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 
 	return {
 		booking: {
+			locationId: location.id,
 			locationName: location.name,
 			services: services.filter((service) => service.isActive),
 			stylists: staff
