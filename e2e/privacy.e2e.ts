@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
 	acceptConfirmations,
+	confirmEmail,
 	createOwner,
 	emailedLink,
 	PASSWORD,
@@ -69,6 +70,7 @@ async function createAdmin(page: Page, browser: Browser) {
 	await admin.getByLabel('Your name').fill('New Admin');
 	await admin.getByLabel('Password').fill(PASSWORD);
 	await admin.getByRole('button', { name: 'Create account and join' }).click();
+	await confirmEmail(admin, email);
 	await expect(admin).toHaveURL('/dashboard');
 	return admin;
 }

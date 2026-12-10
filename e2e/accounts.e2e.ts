@@ -90,12 +90,42 @@ test('wrong passwords and duplicate emails show clear errors', async ({ page }) 
 		page.getByRole('alert').filter({ hasText: 'Incorrect email or password.' })
 	).toBeVisible();
 
+	// Signing up with a taken email looks the same as a new account, so nobody can use the form to
+	// find out who has one. The owner of the address gets an email saying so instead.
 	await page.goto('/signup');
 	await page.getByLabel('Your name').fill('Someone');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password').fill(PASSWORD);
 	await page.getByRole('button', { name: 'Create account' }).click();
-	await expect(page.getByRole('alert').filter({ hasText: 'already exists' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	expect(await emailedLink(email, 'You already have a Chairside account')).toMatch(/\/login$/);
+});
+
+test('a new account confirms its email address before signing in', async ({ page }) => {
+	const email = uniqueEmail('confirm');
+	await page.goto('/signup');
+	await page.getByLabel('Your name').fill('New Owner');
+	await page.getByLabel('Email').fill(email);
+	await page.getByLabel('Password').fill(PASSWORD);
+	await page.getByRole('button', { name: 'Create account' }).click();
+	await expect(page.getByRole('status').filter({ hasText: email })).toBeVisible();
+	const first = await emailedLink(email, 'Confirm your email');
+
+	// Signing in first is refused, and sends a fresh link.
+	await signIn(page, email);
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Confirm your email address first.' })
+	).toBeVisible();
+	await expect.poll(() => emailedLink(email, 'Confirm your email')).not.toBe(first);
+
+	// The link signs them in and carries on to setting up the salon.
+	await page.goto(await emailedLink(email, 'Confirm your email'));
+	await expect(page).toHaveURL('/setup');
+
+	// A link can't be used to sign in a second time after signing out.
+	await page.context().clearCookies();
+	await page.goto(first);
+	await expect(page).toHaveURL(/\/login/);
 });
 
 test('a forgotten password can be reset through the emailed link', async ({ page }) => {

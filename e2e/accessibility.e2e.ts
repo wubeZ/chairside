@@ -37,9 +37,13 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await page.goto('/signup');
 	await page.waitForLoadState('networkidle');
 	await page.getByLabel('Your name').fill('Test Owner');
-	await page.getByLabel('Email').fill(uniqueEmail('a11y'));
+	const email = uniqueEmail('a11y');
+	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password').fill('a-long-test-password');
 	await page.getByRole('button', { name: 'Create account' }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await expectNoViolations(page, 'check your email');
+	await page.goto(await emailedLink(email, 'Confirm your email'));
 	await expect(page).toHaveURL('/setup');
 	await expectNoViolations(page, 'setup');
 

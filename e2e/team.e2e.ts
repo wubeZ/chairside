@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
 	acceptConfirmations,
+	confirmEmail,
 	createOwner,
 	emailedLink,
 	PASSWORD,
@@ -22,11 +23,12 @@ async function newSession(browser: Browser, url: string) {
 	return page;
 }
 
-async function acceptAsNewUser(browser: Browser, link: string, name = 'New Admin') {
+async function acceptAsNewUser(browser: Browser, email: string, link: string, name = 'New Admin') {
 	const page = await newSession(browser, link);
 	await page.getByLabel('Your name').fill(name);
 	await page.getByLabel('Password').fill(PASSWORD);
 	await page.getByRole('button', { name: 'Create account and join' }).click();
+	await confirmEmail(page, email);
 	await expect(page).toHaveURL('/dashboard');
 	return page;
 }
@@ -42,7 +44,7 @@ test('an invited admin joins, gets access, and is removed by the owner', async (
 	await invite(page, email);
 	await expect(page.getByRole('row', { name: new RegExp(email) })).toBeVisible();
 
-	const admin = await acceptAsNewUser(browser, await emailedLink(email));
+	const admin = await acceptAsNewUser(browser, email, await emailedLink(email));
 	await expect(admin.getByText('Team Salon')).toBeVisible();
 
 	// Admins can manage settings, but not the team.
@@ -89,7 +91,7 @@ test('invitation links cannot be reused or used by the wrong account', async ({
 	await expect(strangerPage.getByText(/this invitation is for/)).toBeVisible();
 	await expect(strangerPage.getByRole('button', { name: 'Accept invitation' })).toHaveCount(0);
 
-	await acceptAsNewUser(browser, link);
+	await acceptAsNewUser(browser, email, link);
 
 	const reused = await newSession(browser, link);
 	await expect(reused.getByRole('heading', { name: 'Invitation unavailable' })).toBeVisible();

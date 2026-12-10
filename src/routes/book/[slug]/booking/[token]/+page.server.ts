@@ -5,6 +5,7 @@ import {
 	getOnlineBooking,
 	getPublicSalon
 } from '#lib/server/online-booking.ts';
+import { canSendEmail } from '#lib/server/email.ts';
 import { createRateLimit } from '#lib/server/rate-limit.ts';
 import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -33,7 +34,9 @@ export const load: PageServerLoad = async ({ params, getClientAddress }) => {
 			services: booking.serviceNames,
 			canCancel: booking.canCancel
 		},
-		cutoffHours: salon.cancelCutoffHours
+		cutoffHours: salon.cancelCutoffHours,
+		// The booking form emails this page's link when email is set up.
+		emailed: canSendEmail()
 	};
 };
 

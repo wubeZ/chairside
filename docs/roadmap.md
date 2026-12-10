@@ -9,7 +9,7 @@ with a review and its own commit, as in v1.
 
 ## Decisions
 
-- Email will go through Resend once there's a domain. Until then, invitation and password reset links are shared by hand. Development and tests keep using the console and the test outbox.
+- Email goes through any provider with SMTP, set with `SMTP_URL` (changed 2026-12-10 from Resend only, so each install can choose). Resend is still a good default. Without a provider, invitation and password reset links are shared by hand. Development and tests keep using the console and the test outbox.
 - The code is on GitHub, and GitHub Actions runs every check on each push and pull request
   (added 2026-11-11). `npm run verify` runs the same checks locally before each commit.
 - A public demo runs with `DEMO_MODE=true` (decided 2026-12-03), so people can try Chairside

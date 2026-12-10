@@ -102,8 +102,9 @@ make dev
 Without `make`, run the same steps by hand: `nvm use`, `npm install`, `cp .env.example .env`,
 `npx playwright install chromium`, `npm run db:setup` and `npm run dev`.
 
-The app runs at http://localhost:5173. No email provider is connected yet, so in development
-password reset and invitation links are printed in the dev server's terminal.
+The app runs at http://localhost:5173. In development, emails are printed in the dev server's
+terminal, including the link that confirms a new account's email address. To send real email,
+set `SMTP_URL` and `EMAIL_FROM`, as in [Sending email](docs/deploying.md#sending-email).
 
 `npm run db:setup` starts Postgres, creates the `salon_test` database, applies migrations to
 both databases and gives the `salon_app` role its development password. It is safe to re-run,

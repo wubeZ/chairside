@@ -57,8 +57,12 @@
 
 		{#if !cancelled}
 			<div class="mt-6 rounded-xl border border-border bg-surface p-5">
-				<p class="font-semibold text-fg">{m.booking_keep_link()}</p>
-				<p class="mt-1 text-sm text-fg-muted">{m.booking_keep_link_detail()}</p>
+				<p class="font-semibold text-fg">
+					{data.emailed ? m.booking_link_emailed() : m.booking_keep_link()}
+				</p>
+				<p class="mt-1 text-sm text-fg-muted">
+					{data.emailed ? m.booking_link_emailed_detail() : m.booking_keep_link_detail()}
+				</p>
 			</div>
 
 			<div class="mt-6">
