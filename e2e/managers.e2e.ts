@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	acceptConfirmations,
+	confirmEmail,
 	chooseLocation,
 	createOwner,
 	emailedLink,
@@ -96,6 +97,7 @@ test('a manager runs only the locations they were given', async ({ page, browser
 	await manager.getByLabel('Your name').fill('Morgan Lee');
 	await manager.getByLabel('Password').fill(PASSWORD);
 	await manager.getByRole('button', { name: 'Create account and join' }).click();
+	await confirmEmail(manager, email);
 	await expect(manager).toHaveURL('/dashboard');
 
 	// No services or settings, and only their own location to choose.

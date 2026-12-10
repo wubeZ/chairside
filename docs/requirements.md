@@ -83,7 +83,7 @@ a company with one location, and the location controls stay out of its way.
 - Clients choose a location, services, a stylist or anyone, and a free time, then enter their name, email and phone. Free times keep to opening hours, stylists' hours, time off, existing bookings and buffers; the database's double-booking rule decides the final booking.
 - The booking page shows the chosen location's phone number and opening hours. On a phone, a bar at the bottom shows the number of services chosen, their total time and price (added 2026-12-09).
 - A matching email at that salon links the booking to the existing client; otherwise a new client is created. The public page shows nothing stored about a client.
-- Decision, 2026-11-11: there is no email service yet, so the confirmation is a private page whose address is the only key to the booking. The client is asked to bookmark it, and can cancel there until the cutoff. A confirmation email with the same link comes with the email service.
+- Decision, 2026-11-11: the confirmation is a private page whose address is the only key to the booking. The client can cancel there until the cutoff. With an email provider set up, the client also gets a confirmation email with the same link (added 2026-12-10); without one, they're asked to bookmark the page.
 - Online bookings are marked on the calendar and on the appointment page.
 
 **Public home page**
@@ -144,16 +144,16 @@ Later candidates, in no fixed order:
 
 ## 4. Technical stack
 
-| Area              | Choice                                                         |
-| ----------------- | -------------------------------------------------------------- |
-| Framework         | SvelteKit 3, Svelte 5, TypeScript strict                       |
-| Styling           | Tailwind CSS 4                                                 |
-| Database          | PostgreSQL with Drizzle ORM                                    |
-| Local development | Postgres in Docker                                             |
-| Deployment        | Node adapter; host to be decided later                         |
-| Email             | Dev-only logging at first; provider to be chosen before launch |
-| Testing           | Vitest (logic, tenant isolation) and Playwright (key flows)    |
-| Quality           | ESLint, Prettier                                               |
+| Area              | Choice                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| Framework         | SvelteKit 3, Svelte 5, TypeScript strict                                                                |
+| Styling           | Tailwind CSS 4                                                                                          |
+| Database          | PostgreSQL with Drizzle ORM                                                                             |
+| Local development | Postgres in Docker                                                                                      |
+| Deployment        | Node adapter; host to be decided later                                                                  |
+| Email             | Any provider with SMTP, set with `SMTP_URL` (decided 2026-12-10); printed to the console in development |
+| Testing           | Vitest (logic, tenant isolation) and Playwright (key flows)                                             |
+| Quality           | ESLint, Prettier                                                                                        |
 
 Authentication uses Better Auth, with Argon2id password hashing and its database-backed rate limiter.
 
@@ -209,7 +209,7 @@ Each phase ends with a review from you and its own git commit.
 - The server enforces stylist access. The route guard sends a stylist to the calendar from any page not on a short allowlist, owner and admin checks refuse stylists, and another stylist's appointment returns 404. Row-level security still enforces only the company boundary.
 - Deactivating a staff member removes their login and signs them out. Reactivating them doesn't restore it: the owner invites them again.
 - In v1 an account belongs to exactly one company. Someone invited with an email already tied to a company must use a different email.
-- Email addresses are not verified at sign-up until an email provider is chosen. Invitations prove ownership through the emailed link.
+- With an email provider set up, new accounts confirm their email address before they can sign in, including people joining from an invitation (added 2026-12-10). Without one, addresses aren't confirmed. Accounts made before the change count as confirmed. Signing up with an address that has an account shows the same page as a new account, and emails the owner of the address instead.
 - Sign-in, sign-up and password reset pages require JavaScript, so Better Auth's rate limiter applies to them.
 - Currency locks once a company has a service, because prices are stored in minor units of that currency.
 - Services and staff are deactivated rather than deleted, so history stays intact.
@@ -243,6 +243,6 @@ Each phase ends with a review from you and its own git commit.
 - Client search ignores accents, using the Postgres `unaccent` extension.
 - Accessibility target is WCAG 2.2 AA, checked automatically on every page with axe, plus keyboard and tablet-width tests. Automated checks can't catch everything, so a manual screen reader review is still worth doing before launch.
 - A location can have an optional map pin, set on its edit page by searching the address or clicking the map. The map loads from OpenStreetMap only when the owner opens it, and the page links to Google Maps for directions. In dark mode the map tiles are darkened with a colour filter.
-- Without an email provider, owners share invitation links by hand from the Team page, and password resets use the `npm run reset-link` support command. Email verification at sign-up waits for email.
+- Without an email provider, owners share invitation links by hand from the Team page, and password resets use the `npm run reset-link` support command.
 - People can change their name and password, and sign out other devices, from Account settings. Changing their email waits for email verification.
 - Chairside can be added to a tablet or phone home screen. It has no offline mode, because bookings must always be current.

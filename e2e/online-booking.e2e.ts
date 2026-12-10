@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner } from './helpers';
+import { createOwner, emailedLink, uniqueEmail } from './helpers';
 
 test('an owner turns online booking on at a suggested address', async ({ page }) => {
 	// Addresses are unique across salons, and the test database outlives each run.
@@ -130,14 +130,18 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	await expectNoViolations(visitor, 'booking details');
 
 	await visitor.getByLabel('First name').fill('Jane');
-	await visitor.getByLabel('Email').fill('jane@example.com');
+	const clientEmail = uniqueEmail('client');
+	await visitor.getByLabel('Email').fill(clientEmail);
 	await visitor.getByLabel('Phone').fill('555 0100');
 	await visitor.getByRole('button', { name: 'Book appointment' }).click();
 
 	await expect(visitor).toHaveURL(new RegExp(`/book/${slug}/booking/[0-9a-f-]{36}\\.`));
 	await expect(visitor.getByRole('heading', { name: "You're booked" })).toBeVisible();
 	await expect(visitor.getByText('Sam Rivera')).toBeVisible();
-	await expect(visitor.getByText('Bookmark this page')).toBeVisible();
+
+	// The client gets the same private link by email.
+	await expect(visitor.getByText("We've emailed you a link to this page.")).toBeVisible();
+	expect(await emailedLink(clientEmail, 'Your booking at')).toBe(visitor.url());
 	await expectNoViolations(visitor, 'booking confirmation');
 
 	// The salon sees it on the calendar, with the client created from the details.

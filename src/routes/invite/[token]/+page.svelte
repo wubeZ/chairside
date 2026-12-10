@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { authClient, authErrorMessage } from '#lib/auth-client.ts';
 	import AuthSubmit from '#lib/components/AuthSubmit.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -16,6 +17,8 @@
 	let password = $state('');
 	let pending = $state(false);
 	let errorMessage = $state<string>();
+	/** Set when the new account waits for its email address to be confirmed. */
+	let checkEmail = $state(false);
 	let acceptForm = $state<HTMLFormElement>();
 
 	const signInHref = $derived(
@@ -28,10 +31,22 @@
 		pending = true;
 		errorMessage = undefined;
 
-		const { error } = await authClient.signUp.email({ name, email: data.email, password });
+		const { data: created, error } = await authClient.signUp.email({
+			name,
+			email: data.email,
+			password,
+			// The emailed link signs them in and brings them back here, which then accepts.
+			callbackURL: `${page.url.pathname}?joined`
+		});
 
 		if (error) {
 			errorMessage = authErrorMessage(error);
+			pending = false;
+			return;
+		}
+
+		if (!created.token) {
+			checkEmail = true;
 			pending = false;
 			return;
 		}
@@ -41,6 +56,15 @@
 		await tick();
 		acceptForm?.requestSubmit();
 	}
+
+	// Back from confirming their email: they already chose to join when they signed up.
+	let autoAccepted = false;
+	$effect(() => {
+		if (data.state === 'accept' && page.url.searchParams.has('joined') && !autoAccepted) {
+			autoAccepted = true;
+			acceptForm?.requestSubmit();
+		}
+	});
 
 	async function signOut() {
 		await authClient.signOut();
@@ -77,6 +101,12 @@
 				<form method="POST" action="?/accept" bind:this={acceptForm}>
 					<button type="submit" class="btn btn-primary w-full">{m.invite_accept()}</button>
 				</form>
+			{:else if data.state === 'sign_up' && checkEmail}
+				<div role="status" class="space-y-3 text-sm text-fg-muted">
+					<h2 class="text-base font-semibold text-fg">{m.signup_check_title()}</h2>
+					<p>{m.signup_check_body({ email: data.email })}</p>
+					<p>{m.signup_check_spam()}</p>
+				</div>
 			{:else if data.state === 'sign_up'}
 				<p class="text-sm text-fg-muted">{m.invite_create_account()}</p>
 				<form method="POST" onsubmit={signUp} class="space-y-4">

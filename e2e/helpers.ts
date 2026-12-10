@@ -15,7 +15,17 @@ export async function signUp(page: Page, email: string, name = 'Test Owner') {
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password').fill(PASSWORD);
 	await page.getByRole('button', { name: 'Create account' }).click();
+	await confirmEmail(page, email);
 	await expect(page).toHaveURL('/setup');
+}
+
+/**
+ * Tests send emails to the outbox, so new accounts confirm their address as they would with an
+ * email provider: the page asks them to check their email, and the emailed link signs them in.
+ */
+export async function confirmEmail(page: Page, email: string) {
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await page.goto(await emailedLink(email, 'Confirm your email'));
 }
 
 export async function setUpCompany(page: Page, companyName: string, locationName = 'Downtown') {
@@ -44,8 +54,11 @@ export async function signOut(page: Page) {
 	await expect(page).toHaveURL('/login');
 }
 
-/** Waits for the newest email sent to an address and returns the link inside it. */
-export async function emailedLink(email: string): Promise<string> {
+/**
+ * Waits for the newest email sent to an address, optionally with a subject starting with some
+ * text, and returns the link inside it.
+ */
+export async function emailedLink(email: string, subject = ''): Promise<string> {
 	const link = { value: '' };
 
 	await expect
@@ -54,8 +67,8 @@ export async function emailedLink(email: string): Promise<string> {
 			const messages = content
 				.split('\n')
 				.filter(Boolean)
-				.map((line) => JSON.parse(line) as { to: string; text: string })
-				.filter((message) => message.to === email);
+				.map((line) => JSON.parse(line) as { to: string; subject: string; text: string })
+				.filter((message) => message.to === email && message.subject.startsWith(subject));
 			link.value = messages.at(-1)?.text.match(/https?:\/\/\S+/)?.[0] ?? '';
 			return link.value;
 		})

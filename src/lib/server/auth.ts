@@ -5,7 +5,7 @@ import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { BETTER_AUTH_SECRET, DEMO_MODE, ORIGIN, RATE_LIMIT_DISABLED } from '$app/env/private';
 import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
-import { sendEmail } from '#lib/server/email.ts';
+import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /**
@@ -13,6 +13,17 @@ import { m } from '#lib/paraglide/messages.js';
  * client sent. Rate limiting keys on it, so it must not be spoofable.
  */
 export const CLIENT_IP_HEADER = 'x-salon-client-ip';
+
+/**
+ * New accounts confirm their email address once emails can reach them. Without an email
+ * provider, nobody could, so sign-up stays as it was. The demo has no sign-up.
+ */
+export const VERIFY_EMAILS = canSendEmail() && !DEMO_MODE;
+
+/** Sends without waiting, so response time does not reveal whether an account exists. */
+function sendInBackground(email: Parameters<typeof sendEmail>[0], what: string) {
+	sendEmail(email).catch(() => console.error(`Failed to send ${what} email`));
+}
 
 /**
  * Better Auth's rate limiter only runs for requests through its HTTP handler, not for
@@ -28,6 +39,18 @@ export const auth = betterAuth({
 		disableSignUp: DEMO_MODE,
 		minPasswordLength: 10,
 		maxPasswordLength: 128,
+		// Also means signing up with an address that has an account looks the same as a new one.
+		requireEmailVerification: VERIFY_EMAILS,
+		onExistingUserSignUp: async ({ user }) => {
+			sendInBackground(
+				{
+					to: user.email,
+					subject: m.email_existing_subject(),
+					text: m.email_existing_body({ url: `${ORIGIN}/login` })
+				},
+				'existing account'
+			);
+		},
 		revokeSessionsOnPasswordReset: true,
 		resetPasswordTokenExpiresIn: 60 * 60,
 		password: {
@@ -36,12 +59,23 @@ export const auth = betterAuth({
 			verify: ({ hash: stored, password }) => verify(stored, password)
 		},
 		sendResetPassword: async ({ user, url }) => {
-			// Not awaited, so response time does not reveal whether an account exists.
-			sendEmail({
-				to: user.email,
-				subject: m.email_reset_subject(),
-				text: m.email_reset_body({ url })
-			}).catch(() => console.error('Failed to send password reset email'));
+			sendInBackground(
+				{ to: user.email, subject: m.email_reset_subject(), text: m.email_reset_body({ url }) },
+				'password reset'
+			);
+		}
+	},
+	emailVerification: {
+		sendOnSignUp: VERIFY_EMAILS,
+		// Signing in before confirming sends a fresh link, in case the first one was lost.
+		sendOnSignIn: VERIFY_EMAILS,
+		autoSignInAfterVerification: true,
+		expiresIn: 24 * 60 * 60,
+		sendVerificationEmail: async ({ user, url }) => {
+			sendInBackground(
+				{ to: user.email, subject: m.email_verify_subject(), text: m.email_verify_body({ url }) },
+				'verification'
+			);
 		}
 	},
 	advanced: {
@@ -55,6 +89,7 @@ export const auth = betterAuth({
 		customRules: {
 			'/sign-in/email': { window: 60, max: 10 },
 			'/sign-up/email': { window: 60, max: 5 },
+			'/send-verification-email': { window: 300, max: 3 },
 			'/request-password-reset': { window: 300, max: 3 },
 			'/reset-password': { window: 60, max: 5 },
 			'/change-password': { window: 60, max: 5 }

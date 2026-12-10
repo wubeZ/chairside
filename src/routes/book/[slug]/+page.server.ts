@@ -2,14 +2,17 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
 import { formatMoney } from '#lib/money.ts';
 import { weekHours } from '#lib/opening-hours.ts';
+import { ORIGIN } from '$app/env/private';
+import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import {
 	bookOnline,
 	findBookingCompany,
 	getFreeTimes,
+	getOnlineBooking,
 	getPublicSalon
 } from '#lib/server/online-booking.ts';
 import { createRateLimit } from '#lib/server/rate-limit.ts';
-import { addDays, formatLongDate, formatTime, todayIn } from '#lib/server/time.ts';
+import { addDays, formatLongDate, formatTime, toLocal, todayIn } from '#lib/server/time.ts';
 import {
 	fieldErrors,
 	formValues,
@@ -50,6 +53,40 @@ function readChoices(url: URL, salon: NonNullable<Awaited<ReturnType<typeof getP
 		today && isValidDate(requestedDate) && requestedDate >= today ? requestedDate : today;
 
 	return { place, serviceIds, staffId, date, time: url.searchParams.get('time') };
+}
+
+/**
+ * Emails the client their booking, with the private link for seeing or cancelling it. The
+ * booking stands even if the email fails, because the confirmation page shows the same link.
+ */
+async function emailConfirmation(
+	companyId: string,
+	salon: { name: string; locale: string },
+	to: string,
+	slug: string,
+	token: string
+) {
+	if (!canSendEmail()) return;
+	try {
+		const booking = await getOnlineBooking(companyId, token);
+		if (!booking) return;
+		const where = [booking.locationName, booking.address].filter(Boolean).join(', ');
+		await sendEmail({
+			to,
+			subject: m.email_booking_subject({ salon: salon.name }),
+			text: m.email_booking_body({
+				salon: salon.name,
+				services: booking.serviceNames.join(', '),
+				date: formatLongDate(toLocal(booking.startsAt, booking.timeZone).date, salon.locale),
+				time: formatTime(booking.startsAt, salon.locale, booking.timeZone),
+				stylist: booking.staffName,
+				where,
+				url: `${ORIGIN}/book/${slug}/booking/${token}`
+			})
+		});
+	} catch {
+		console.error('Failed to send booking confirmation email');
+	}
 }
 
 async function salonFor(slug: string) {
@@ -168,7 +205,10 @@ export const actions: Actions = {
 			time: choices.time,
 			...parsed.data
 		});
-		if (result.status === 'saved') redirect(303, `/book/${params.slug}/booking/${result.token}`);
+		if (result.status === 'saved') {
+			await emailConfirmation(companyId, salon, parsed.data.email, params.slug, result.token);
+			redirect(303, `/book/${params.slug}/booking/${result.token}`);
+		}
 		if (result.status === 'taken') {
 			return fail(409, { message: m.booking_taken(), values: formValues(data) });
 		}

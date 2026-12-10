@@ -21,6 +21,23 @@ export const variables = defineEnvVars({
 			return value;
 		}
 	},
+	SMTP_URL: {
+		description:
+			'Optional: the SMTP server that sends email, as `smtps://user:password@host:465`. Any email provider with SMTP works, such as Resend, Postmark, Amazon SES, Brevo or Mailgun. Without it, invitation and password reset links are shared by hand.',
+		schema: (value) => {
+			if (!value) return undefined;
+			const url = URL.parse(value);
+			if (!url || (url.protocol !== 'smtp:' && url.protocol !== 'smtps:')) {
+				throw new Error('SMTP_URL must start with smtp:// or smtps://');
+			}
+			return value;
+		}
+	},
+	EMAIL_FROM: {
+		description:
+			'The sender for every email, such as `Chairside <hello@example.com>`. Required with SMTP_URL. Use an address on a domain you have verified with the email provider.',
+		schema: (value) => value || undefined
+	},
 	EMAIL_DEV_OUTBOX: {
 		description:
 			'Development and tests only: append outgoing emails to this file instead of sending them.',

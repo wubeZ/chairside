@@ -12,6 +12,8 @@ export function authErrorMessage(error: AuthError): string {
 	switch (error.code) {
 		case 'INVALID_EMAIL_OR_PASSWORD':
 			return m.error_invalid_login();
+		case 'EMAIL_NOT_VERIFIED':
+			return m.error_email_not_verified();
 		case 'USER_ALREADY_EXISTS':
 		case 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL':
 			return m.error_email_taken();

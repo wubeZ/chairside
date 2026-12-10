@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	acceptConfirmations,
+	confirmEmail,
 	createOwner,
 	emailedLink,
 	expectNoViolations,
@@ -76,6 +77,7 @@ test('a stylist signs in to their own schedule and nothing else', async ({ page,
 	await stylist.getByLabel('Your name').fill('Sam Rivera');
 	await stylist.getByLabel('Password').fill(PASSWORD);
 	await stylist.getByRole('button', { name: 'Create account and join' }).click();
+	await confirmEmail(stylist, email);
 	await expect(stylist).toHaveURL('/calendar');
 
 	// Only the calendar, with only Sam's column and appointments, and no booking or dragging.

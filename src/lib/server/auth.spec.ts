@@ -53,15 +53,17 @@ describe('passwords', () => {
 		const email = `${randomUUID()}@example.test`;
 		await signUp(email, 'a-long-test-password');
 
-		const wrong = await post('/sign-in/email', { email, password: 'not-the-password' }, randomIp());
-		const right = await post(
-			'/sign-in/email',
-			{ email, password: 'a-long-test-password' },
-			randomIp()
-		);
+		const signIn = (password: string) => post('/sign-in/email', { email, password }, randomIp());
 
-		expect(wrong.status).toBe(401);
-		expect(right.status).toBe(200);
+		expect((await signIn('not-the-password')).status).toBe(401);
+		// Tests have an outbox, so new accounts confirm their email address first.
+		const unconfirmed = await signIn('a-long-test-password');
+		expect(unconfirmed.status).toBe(403);
+		expect(await unconfirmed.json()).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+
+		await db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+		expect((await signIn('not-the-password')).status).toBe(401);
+		expect((await signIn('a-long-test-password')).status).toBe(200);
 	});
 
 	it('rejects passwords shorter than 10 characters', async () => {

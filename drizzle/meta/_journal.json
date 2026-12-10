@@ -141,6 +141,13 @@
       "when": 1796723889451,
       "tag": "0019_manager_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796909625069,
+      "tag": "0020_confirm_existing_emails",
+      "breakpoints": true
     }
   ]
 }
