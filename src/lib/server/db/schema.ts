@@ -74,6 +74,8 @@ export const company = pgTable(
 		bookingMaxDaysAhead: integer('booking_max_days_ahead').notNull().default(60),
 		/** Clients can cancel online until this long before the appointment. */
 		bookingCancelCutoffHours: integer('booking_cancel_cutoff_hours').notNull().default(24),
+		/** How long before an appointment its reminder email goes out. Null means no reminders. */
+		reminderEmailHours: smallint('reminder_email_hours'),
 		...timestamps
 	},
 	(t) => [
@@ -84,6 +86,7 @@ export const company = pgTable(
 			'company_booking_limits',
 			sql`booking_min_notice_minutes between 0 and 10080 and booking_max_days_ahead between 1 and 365 and booking_cancel_cutoff_hours between 0 and 168`
 		),
+		check('company_reminder_email_hours', sql`reminder_email_hours between 1 and 72`),
 		pgPolicy('company_tenant', {
 			for: 'all',
 			to: appRole,
@@ -408,6 +411,8 @@ export const client = pgTable(
 		phone: text('phone').notNull().default(''),
 		preferences: text('preferences').notNull().default(''),
 		allergies: text('allergies').notNull().default(''),
+		/** Whether the client gets reminder emails, when the salon sends them. */
+		emailReminders: boolean('email_reminders').notNull().default(true),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		// Set when personal details were erased. The row stays so past revenue stays correct.
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -492,6 +497,8 @@ export const appointment = pgTable(
 		notes: text('notes').notNull().default(''),
 		// When someone marked the reminder as sent. Cleared when the appointment moves.
 		reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
+		// When the reminder email went out. Cleared when the appointment moves, so it goes again.
+		reminderEmailedAt: timestamp('reminder_emailed_at', { withTimezone: true }),
 		...timestamps
 	},
 	(t) => [

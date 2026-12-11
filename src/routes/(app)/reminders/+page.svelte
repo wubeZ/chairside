@@ -11,7 +11,10 @@
 
 	let { data }: PageProps = $props();
 
-	const sentCount = $derived(data.reminders.filter((reminder) => reminder.sent).length);
+	// An emailed reminder counts as sent: staff only need to send the rest by hand.
+	const sentCount = $derived(
+		data.reminders.filter((reminder) => reminder.sent || reminder.emailed).length
+	);
 
 	const messageFor = (reminder: (typeof data.reminders)[number]) =>
 		m.reminders_message({
@@ -27,7 +30,10 @@
 	<title>{m.reminders_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<PageHeader title={m.reminders_title()} description={m.reminders_intro()} />
+<PageHeader
+	title={m.reminders_title()}
+	description={data.emailsReminders ? m.reminders_intro_emailed() : m.reminders_intro()}
+/>
 
 <div class="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5">
 	<form method="GET" class="flex items-end gap-2">
@@ -59,7 +65,12 @@
 				{@const message = messageFor(reminder)}
 				{@const whatsApp = reminder.phone ? whatsAppLink(reminder.phone, message) : null}
 				{@const text = reminder.phone ? textMessageLink(reminder.phone, message) : null}
-				<li class={['flex flex-wrap items-center gap-4 px-5 py-4', reminder.sent && 'bg-muted/40']}>
+				<li
+					class={[
+						'flex flex-wrap items-center gap-4 px-5 py-4',
+						(reminder.sent || reminder.emailed) && 'bg-muted/40'
+					]}
+				>
 					<div class="w-20 shrink-0 font-semibold">{reminder.time}</div>
 					<div class="min-w-48 flex-1">
 						<p class="font-medium">
@@ -125,37 +136,41 @@
 						{/if}
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
-						<!-- The date stays in the address, so the page shows the same day after saving. -->
-						<form
-							method="POST"
-							action="?date={data.date}&/markSent"
-							use:enhance
-							class="flex items-center gap-2"
-						>
-							<input type="hidden" name="id" value={reminder.id} />
-							{#if reminder.sent}
-								<Badge tone="success">{m.reminders_sent()}</Badge>
-								<input type="hidden" name="sent" value="false" />
-								<button
-									type="submit"
-									class="btn btn-ghost btn-sm"
-									aria-label={m.reminders_undo_named({ name: reminder.clientName })}
-								>
-									<Undo2 class="size-4" aria-hidden="true" />
-									{m.reminders_undo()}
-								</button>
-							{:else}
-								<input type="hidden" name="sent" value="true" />
-								<button
-									type="submit"
-									class="btn btn-primary btn-sm"
-									aria-label={m.reminders_mark_sent_named({ name: reminder.clientName })}
-								>
-									<Check class="size-4" aria-hidden="true" />
-									{m.reminders_mark_sent()}
-								</button>
-							{/if}
-						</form>
+						{#if reminder.emailed && !reminder.sent}
+							<Badge tone="info">{m.reminders_emailed()}</Badge>
+						{:else}
+							<!-- The date stays in the address, so the page shows the same day after saving. -->
+							<form
+								method="POST"
+								action="?date={data.date}&/markSent"
+								use:enhance
+								class="flex items-center gap-2"
+							>
+								<input type="hidden" name="id" value={reminder.id} />
+								{#if reminder.sent}
+									<Badge tone="success">{m.reminders_sent()}</Badge>
+									<input type="hidden" name="sent" value="false" />
+									<button
+										type="submit"
+										class="btn btn-ghost btn-sm"
+										aria-label={m.reminders_undo_named({ name: reminder.clientName })}
+									>
+										<Undo2 class="size-4" aria-hidden="true" />
+										{m.reminders_undo()}
+									</button>
+								{:else}
+									<input type="hidden" name="sent" value="true" />
+									<button
+										type="submit"
+										class="btn btn-primary btn-sm"
+										aria-label={m.reminders_mark_sent_named({ name: reminder.clientName })}
+									>
+										<Check class="size-4" aria-hidden="true" />
+										{m.reminders_mark_sent()}
+									</button>
+								{/if}
+							</form>
+						{/if}
 					</div>
 				</li>
 			{/each}

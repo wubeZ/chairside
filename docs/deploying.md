@@ -74,6 +74,9 @@ With email set up, Chairside:
   up count as confirmed
 - tells the owner of an address when someone tries to sign up with it, rather than showing that
   the address has an account
+- sends reminder emails before appointments, for salons that turn them on in company settings.
+  The app checks for due reminders every 5 minutes by itself, so the host needs no cron job.
+  Running more than one server is safe, because each reminder is claimed before it's sent
 
 If the provider rejects a message, the log shows `Email provider error:` with the error codes,
 such as `EAUTH 535` for a wrong password. It never logs addresses or message text.

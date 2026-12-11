@@ -81,3 +81,37 @@ test('a day with nothing booked says so', async ({ page }) => {
 
 	await expect(page.getByText('No booked appointments on this day.')).toBeVisible();
 });
+
+test('a salon turns on reminder emails, and a client can opt out', async ({ page }) => {
+	await createOwner(page, 'Email Reminder Salon');
+
+	await page.goto('/reminders');
+	await expect(page.getByText('Nothing is sent automatically.')).toBeVisible();
+
+	await page.goto('/settings/company');
+	await expect(page.getByLabel('Reminder emails')).toHaveValue('');
+	await page.getByLabel('Reminder emails').selectOption({ label: 'The day before' });
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel('Reminder emails')).toHaveValue('24');
+
+	await page.goto('/reminders');
+	await expect(page.getByText(/get a reminder email automatically/)).toBeVisible();
+
+	// Clients get them unless someone unticks the box.
+	await page.goto('/clients/new');
+	await page.getByLabel('First name').fill('Ada');
+	await page.getByLabel('Email', { exact: true }).fill('ada@example.test');
+	await expect(page.getByLabel('Email appointment reminders')).toBeChecked();
+	await page.getByLabel('Email appointment reminders').uncheck();
+	await page.getByRole('button', { name: 'Create client' }).click();
+	await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+	await page.goto(`${page.url()}/edit`);
+	await expect(page.getByLabel('Email appointment reminders')).not.toBeChecked();
+	await page.getByLabel('Email appointment reminders').check();
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+	await page.goto(`${page.url()}/edit`);
+	await expect(page.getByLabel('Email appointment reminders')).toBeChecked();
+});

@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { isValidDate } from '#lib/dates.ts';
-import { listLocations } from '#lib/server/company.ts';
+import { getCompany, listLocations } from '#lib/server/company.ts';
+import { canSendEmail } from '#lib/server/email.ts';
 import { activeScope, canSeeAppointment } from '#lib/server/access.ts';
 import { getAppointmentPlace } from '#lib/server/appointments.ts';
 import { requireManager } from '#lib/server/guards.ts';
@@ -23,11 +24,15 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	const requested = url.searchParams.get('date') ?? '';
 	const date = isValidDate(requested) ? requested : addDays(today, 1);
 
-	const rows = await listReminders(companyId, date, active ? active.id : null);
+	const [rows, settings] = await Promise.all([
+		listReminders(companyId, date, active ? active.id : null),
+		getCompany(companyId)
+	]);
 	const dateLabel = formatLongDate(date, company.locale);
 
 	return {
 		date,
+		emailsReminders: settings.reminderEmailHours !== null && canSendEmail(),
 		showLocation: !active && locations.length > 1,
 		reminders: rows.map((row) => {
 			const time = formatTime(row.startsAt, company.locale, row.timeZone);
@@ -35,6 +40,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 				id: row.id,
 				time,
 				sent: row.reminderSentAt !== null,
+				emailed: row.reminderEmailedAt !== null,
 				clientId: row.clientId,
 				clientName: `${row.clientFirstName} ${row.clientLastName}`.trim(),
 				firstName: row.clientFirstName,
