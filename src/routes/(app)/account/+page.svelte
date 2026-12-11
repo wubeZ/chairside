@@ -125,7 +125,11 @@
 		</section>
 
 		<div class="lg:col-span-2">
-			<TwoFactorSettings enabled={data.twoFactorEnabled} />
+			<TwoFactorSettings
+				enabled={data.twoFactorEnabled}
+				codesLeft={data.codesLeft}
+				email={data.user.email}
+			/>
 		</div>
 
 		<section aria-labelledby="sessions-heading" class="card overflow-hidden lg:col-span-2">

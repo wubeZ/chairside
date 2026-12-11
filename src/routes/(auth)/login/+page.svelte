@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { KeyRound, Smartphone } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -87,6 +88,12 @@
 		code = '';
 	}
 
+	function signInAsSomeoneElse() {
+		email = '';
+		errorMessage = undefined;
+		startAgain();
+	}
+
 	async function enterApp() {
 		await goto(invite ? resolve('/invite/[token]', { token: invite }) : resolve('/'), {
 			invalidateAll: true
@@ -98,18 +105,23 @@
 	<title>{m.login_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<h1 class="page-title">{m.login_title()}</h1>
-<p class="mt-1 mb-6 text-sm text-fg-muted">
-	{#if step === 'password'}
-		{m.login_intro()}
-	{:else if useBackupCode}
-		{m.two_factor_login_backup_intro()}
-	{:else}
-		{m.two_factor_login_intro()}
-	{/if}
-</p>
-
 {#if step === 'code'}
+	<span
+		class="mb-4 flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent-text"
+	>
+		{#if useBackupCode}
+			<KeyRound class="size-5" aria-hidden="true" />
+		{:else}
+			<Smartphone class="size-5" aria-hidden="true" />
+		{/if}
+	</span>
+	<h1 class="page-title">
+		{useBackupCode ? m.two_factor_login_backup_title() : m.two_factor_login_title()}
+	</h1>
+	<p class="mt-1 mb-6 text-sm text-fg-muted">
+		{useBackupCode ? m.two_factor_login_backup_intro() : m.two_factor_login_intro()}
+	</p>
+
 	{#key useBackupCode}
 		<form method="POST" onsubmit={verify} class="space-y-4" {@attach focusInput}>
 			<FormMessage kind="error" message={errorMessage} />
@@ -121,6 +133,7 @@
 					autocapitalize="off"
 					spellcheck="false"
 					required
+					inputClass="h-12 font-mono text-lg tracking-wider"
 					bind:value={code}
 				/>
 			{:else}
@@ -130,25 +143,38 @@
 					inputmode="numeric"
 					autocomplete="one-time-code"
 					required
+					inputClass="h-12 font-mono text-xl tracking-[0.4em]"
 					bind:value={code}
 				/>
 			{/if}
-			<AuthSubmit label={m.two_factor_verify()} {pending} />
+			<AuthSubmit label={m.two_factor_continue()} {pending} />
 		</form>
 	{/key}
 
 	<div class="mt-6 space-y-2 text-sm text-fg-muted">
+		{#if useBackupCode}
+			<p>
+				<button type="button" class="link" onclick={switchMethod}>{m.two_factor_use_app()}</button>
+			</p>
+			<p>{m.two_factor_lost_access()}</p>
+		{:else}
+			<p>
+				{m.two_factor_lost_phone()}
+				<button type="button" class="link" onclick={switchMethod}>
+					{m.two_factor_use_backup()}
+				</button>
+			</p>
+		{/if}
 		<p>
-			<button type="button" class="link" onclick={switchMethod}>
-				{useBackupCode ? m.two_factor_use_app() : m.two_factor_use_backup()}
+			<button type="button" class="link" onclick={signInAsSomeoneElse}>
+				{m.two_factor_other_account()}
 			</button>
 		</p>
-		<p>
-			<button type="button" class="link" onclick={startAgain}>{m.two_factor_start_again()}</button>
-		</p>
-		<p>{m.two_factor_lost_access()}</p>
 	</div>
 {:else}
+	<h1 class="page-title">{m.login_title()}</h1>
+	<p class="mt-1 mb-6 text-sm text-fg-muted">{m.login_intro()}</p>
+
 	{#if demo}
 		<DemoNotice class="mb-6">
 			<p class="font-semibold">{m.demo_login_title()}</p>
