@@ -582,7 +582,8 @@ export const auditAction = pgEnum('audit_action', [
 	'payment_removed',
 	'client_exported',
 	'client_deleted',
-	'clients_exported'
+	'clients_exported',
+	'two_factor_reset'
 ]);
 
 export type AuditDetails = {
@@ -592,6 +593,8 @@ export type AuditDetails = {
 	/** One method, in events recorded before payments could be split. */
 	method?: string;
 	methods?: string[];
+	/** The team member an account change was made for. Never a client. */
+	memberName?: string;
 };
 
 /**

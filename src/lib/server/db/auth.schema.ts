@@ -1,7 +1,16 @@
 // Tables required by Better Auth. Written by hand because its schema CLI cannot read
 // SvelteKit 3's generated tsconfig. These are global, not tenant-owned: login happens
 // before a company is known.
-import { bigint, boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+	bigint,
+	boolean,
+	index,
+	integer,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex
+} from 'drizzle-orm/pg-core';
 
 const timestamps = {
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -17,6 +26,7 @@ export const user = pgTable('user', {
 	email: text('email').notNull().unique(),
 	emailVerified: boolean('email_verified').notNull().default(false),
 	image: text('image'),
+	twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
 	...timestamps
 });
 
@@ -67,6 +77,27 @@ export const verification = pgTable(
 		...timestamps
 	},
 	(t) => [index('verification_identifier_idx').on(t.identifier)]
+);
+
+/**
+ * Someone's authenticator app secret and backup codes, from Better Auth's two-factor plugin.
+ * Better Auth encrypts both with BETTER_AUTH_SECRET before storing them.
+ */
+export const twoFactor = pgTable(
+	'two_factor',
+	{
+		id: text('id').primaryKey(),
+		secret: text('secret').notNull(),
+		backupCodes: text('backup_codes').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		// False between asking for a code and the person entering their first one.
+		verified: boolean('verified').notNull().default(true),
+		failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+		lockedUntil: timestamp('locked_until', { withTimezone: true })
+	},
+	(t) => [uniqueIndex('two_factor_user_idx').on(t.userId)]
 );
 
 export const rateLimit = pgTable('rate_limit', {

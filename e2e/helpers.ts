@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 export const PASSWORD = 'a-long-test-password';
 
@@ -75,6 +75,37 @@ export async function emailedLink(email: string, subject = ''): Promise<string> 
 		.not.toBe('');
 
 	return link.value;
+}
+
+/** Invites someone as an admin from the Team page, which emails them the link. */
+export async function invite(page: Page, email: string) {
+	await page.goto('/settings/team');
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Send invitation' }).click();
+	await expect(page.getByRole('status').filter({ hasText: `Invitation sent` })).toBeVisible();
+}
+
+/** A second person, in a browser of their own. */
+export async function newSession(browser: Browser, url: string) {
+	const page = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
+	await page.goto(url);
+	return page;
+}
+
+/** Accepts an invitation by creating an account, and confirms its email. */
+export async function acceptAsNewUser(
+	browser: Browser,
+	email: string,
+	link: string,
+	name = 'New Admin'
+) {
+	const page = await newSession(browser, link);
+	await page.getByLabel('Your name').fill(name);
+	await page.getByLabel('Password').fill(PASSWORD);
+	await page.getByRole('button', { name: 'Create account and join' }).click();
+	await confirmEmail(page, email);
+	await expect(page).toHaveURL('/dashboard');
+	return page;
 }
 
 /** For tests about something else: confirms every "Are you sure?" dialog as it appears. */

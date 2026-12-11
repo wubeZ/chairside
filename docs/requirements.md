@@ -28,6 +28,7 @@ a company with one location, and the location controls stay out of its way.
 
 - Self-service signup: an owner registers and creates their company and first location
 - Email and password login, logout and password reset
+- Optional two-factor authentication with an authenticator app, which anyone can turn on from Account settings (added 2026-12-11)
 - Owners can invite more admins by email and remove them
 - Owners can give a stylist a login linked to their staff record, and remove it
 - Owners can invite managers for chosen locations, change those locations, and remove them
@@ -105,6 +106,7 @@ Later candidates, in no fixed order:
 - Inventory and product sales
 - Commission and payroll
 - Native mobile apps
+- An owner setting that requires two-factor authentication for the team, and passkeys
 
 ## 3. Non-functional requirements
 
@@ -131,6 +133,7 @@ Later candidates, in no fixed order:
 
 - Passwords hashed with Argon2id; secure, HTTP-only session cookies
 - Rate limiting on login and password reset
+- Optional two-factor authentication: a 6-digit code from an authenticator app after the password, with 10 single-use backup codes
 - All input validated on the server
 
 **Devices and accessibility**
@@ -162,6 +165,7 @@ Authentication uses Better Auth, with Argon2id password hashing and its database
 - `company`: name, currency, locale, first day of the week
 - `location`: company, name, address, phone, time zone, opening hours, active status
 - `user`, `session`, `membership`: login and link to a company, with a role: owner, admin, manager or stylist. A stylist's membership names their staff record
+- `two_factor`: a person's authenticator app key and backup codes, both encrypted, once they turn on two-factor authentication
 - `membership_location`, `invitation_location`: the locations a manager runs, or will run once they accept
 - `client`: contact details, preferences, archived status (company-wide)
 - `service`: name, category, price, duration, active status (company-wide)
@@ -239,10 +243,11 @@ Each phase ends with a review from you and its own git commit.
 - A client counts as new in a period if they had no completed visit, at any location, before it began.
 - "Permanently delete client" irreversibly erases the client's personal details, formula notes and appointment notes, but keeps their past appointments and payments anonymously as "Deleted client", so past revenue doesn't change. Deletion waits until upcoming appointments are cancelled.
 - Only owners can export or delete a client, and only owners see the Activity page.
-- An append-only audit log records payments recorded and removed, and client exports and deletions, with who did it and when. The app's database role can't edit or delete it. It never stores client details.
+- An append-only audit log records payments recorded and removed, client exports and deletions, and two-factor resets, with who did it and when. The app's database role can't edit or delete it. It never stores client details.
 - Client search ignores accents, using the Postgres `unaccent` extension.
 - Accessibility target is WCAG 2.2 AA, checked automatically on every page with axe, plus keyboard and tablet-width tests. Automated checks can't catch everything, so a manual screen reader review is still worth doing before launch.
 - A location can have an optional map pin, set on its edit page by searching the address or clicking the map. The map loads from OpenStreetMap only when the owner opens it, and the page links to Google Maps for directions. In dark mode the map tiles are darkened with a colour filter.
 - Without an email provider, owners share invitation links by hand from the Team page, and password resets use the `npm run reset-link` support command.
 - People can change their name and password, and sign out other devices, from Account settings. Changing their email waits for email verification.
+- Two-factor authentication is optional, and uses authenticator apps only (decided 2026-12-11). Codes by email would depend on an email provider, and codes by text message cost money and are easier to intercept. Turning it on, getting new backup codes and turning it off all need the password. There is no "trust this device" option, because salons often share one tablet at the desk. After 10 wrong codes in a row, the account is locked for 15 minutes. An owner can reset it for a team member who lost their phone and their backup codes. That signs the person out everywhere, emails them if email is set up, and goes in the audit log. Nobody can reset the owner's, so owners keep their backup codes safe. The demo account can't turn it on.
 - Chairside can be added to a tablet or phone home screen. It has no offline mode, because bookings must always be current.

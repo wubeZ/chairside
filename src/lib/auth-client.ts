@@ -1,7 +1,9 @@
+import { twoFactorClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/svelte';
 import { m } from '#lib/paraglide/messages.js';
 
-export const authClient = createAuthClient();
+// Sign-in returns `twoFactorRedirect` when a code is needed, and the login page asks for it.
+export const authClient = createAuthClient({ plugins: [twoFactorClient()] });
 
 type AuthError = { status: number; code?: string };
 
@@ -25,6 +27,14 @@ export function authErrorMessage(error: AuthError): string {
 			return m.account_wrong_password();
 		case 'INVALID_TOKEN':
 			return m.reset_invalid();
+		case 'INVALID_CODE':
+		case 'INVALID_BACKUP_CODE':
+			return m.two_factor_wrong_code();
+		case 'ACCOUNT_TEMPORARILY_LOCKED':
+		case 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE':
+			return m.two_factor_locked();
+		case 'INVALID_TWO_FACTOR_COOKIE':
+			return m.two_factor_expired();
 		default:
 			return m.error_generic();
 	}

@@ -11,8 +11,10 @@ import {
 	membershipLocation,
 	session,
 	staff,
+	twoFactor,
 	user
 } from '#lib/server/db/schema.ts';
+import { recordEvent, type Actor } from '#lib/server/audit.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
 import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import { getMembership } from '#lib/server/company.ts';
@@ -65,6 +67,7 @@ export async function listMembers(companyId: string) {
 				role: membership.role,
 				name: user.name,
 				email: user.email,
+				twoFactorEnabled: user.twoFactorEnabled,
 				staffName: staff.name
 			})
 			.from(membership)
@@ -260,6 +263,46 @@ export async function removeMember(companyId: string, membershipId: string) {
 
 		if (removed) await tx.delete(session).where(eq(session.userId, removed.userId));
 	});
+}
+
+/**
+ * Turns off two-factor authentication for a team member who lost their authenticator app and
+ * backup codes, and signs them out everywhere. The owner's own can't be reset this way.
+ * Returns the member's name and email, or null if there was nothing to reset.
+ */
+export async function resetTwoFactor(companyId: string, actor: Actor, membershipId: string) {
+	const reset = await withTenant(companyId, async (tx) => {
+		const [member] = await tx
+			.select({ userId: user.id, name: user.name, email: user.email })
+			.from(membership)
+			.innerJoin(user, eq(user.id, membership.userId))
+			.where(
+				and(
+					eq(membership.id, membershipId),
+					ne(membership.role, 'owner'),
+					eq(user.twoFactorEnabled, true)
+				)
+			)
+			.for('update', { of: membership });
+		if (!member) return null;
+
+		await tx.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, member.userId));
+		await tx.delete(twoFactor).where(eq(twoFactor.userId, member.userId));
+		await tx.delete(session).where(eq(session.userId, member.userId));
+		await recordEvent(tx, companyId, actor, 'two_factor_reset', membershipId, {
+			memberName: member.name
+		});
+		return member;
+	});
+
+	if (reset && canSendEmail()) {
+		sendEmail({
+			to: reset.email,
+			subject: m.email_two_factor_reset_subject(),
+			text: m.email_two_factor_reset_body({ actor: actor.name, url: `${ORIGIN}/account` })
+		}).catch(() => console.error('Failed to send two-factor reset email'));
+	}
+	return reset && { name: reset.name };
 }
 
 function findUsable(tx: Tx, tokenHash: string) {

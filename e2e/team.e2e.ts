@@ -1,37 +1,16 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
+	acceptAsNewUser,
 	acceptConfirmations,
-	confirmEmail,
 	createOwner,
 	emailedLink,
+	invite,
+	newSession,
 	PASSWORD,
 	signOut,
 	signUp,
 	uniqueEmail
 } from './helpers';
-
-async function invite(page: Page, email: string) {
-	await page.goto('/settings/team');
-	await page.getByLabel('Email').fill(email);
-	await page.getByRole('button', { name: 'Send invitation' }).click();
-	await expect(page.getByRole('status').filter({ hasText: `Invitation sent` })).toBeVisible();
-}
-
-async function newSession(browser: Browser, url: string) {
-	const page = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
-	await page.goto(url);
-	return page;
-}
-
-async function acceptAsNewUser(browser: Browser, email: string, link: string, name = 'New Admin') {
-	const page = await newSession(browser, link);
-	await page.getByLabel('Your name').fill(name);
-	await page.getByLabel('Password').fill(PASSWORD);
-	await page.getByRole('button', { name: 'Create account and join' }).click();
-	await confirmEmail(page, email);
-	await expect(page).toHaveURL('/dashboard');
-	return page;
-}
 
 test('an invited admin joins, gets access, and is removed by the owner', async ({
 	page,

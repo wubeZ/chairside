@@ -113,6 +113,7 @@ email provider and a map tile plan.
 
 These came up during v1 and remain open: automatic appointment reminders, billing for salons,
 and a manual screen reader review. Part-day time off was added on 2026-12-07, and split
-payments, tips, stylist logins and managers limited to chosen locations on 2026-12-08.
+payments, tips, stylist logins and managers limited to chosen locations on 2026-12-08, and
+optional two-factor authentication on 2026-12-11.
 Each one, and each Phase 10 task, is tracked as a
 [GitHub issue](https://github.com/wubeZ/chairside/issues).

@@ -32,15 +32,16 @@ test('the password changes only with the current one, and signs out other device
 	await expect(page.getByRole('listitem').filter({ hasText: 'This device' })).toHaveCount(1);
 	await expect(page.getByRole('listitem').filter({ hasText: 'Last active' })).toHaveCount(2);
 
-	await page.getByLabel('Current password').fill('not-my-password');
-	await page.getByLabel('New password').fill('a-brand-new-password');
-	await page.getByRole('button', { name: 'Change password' }).click();
+	const passwordSection = page.getByRole('region', { name: 'Password', exact: true });
+	await passwordSection.getByLabel('Current password').fill('not-my-password');
+	await passwordSection.getByLabel('New password').fill('a-brand-new-password');
+	await passwordSection.getByRole('button', { name: 'Change password' }).click();
 	await expect(
 		page.getByRole('alert').filter({ hasText: 'current password is incorrect' })
 	).toBeVisible();
 
-	await page.getByLabel('Current password').fill(PASSWORD);
-	await page.getByRole('button', { name: 'Change password' }).click();
+	await passwordSection.getByLabel('Current password').fill(PASSWORD);
+	await passwordSection.getByRole('button', { name: 'Change password' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'Password changed.' })).toBeVisible();
 
 	// The other browser was signed out, and this one stays signed in.
