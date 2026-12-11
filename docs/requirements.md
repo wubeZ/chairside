@@ -64,6 +64,7 @@ a company with one location, and the location controls stay out of its way.
 - A move made by dragging on the day view can be undone from the "Appointment moved" message for 10 seconds (added 2026-12-09).
 - The calendar has keyboard shortcuts: N for a new appointment, T for today, the arrow keys for the previous or next day or week, D and W for the day and week views, and ? for the list. The list has a setting to turn them off, kept per browser, as WCAG 2.1.4 requires for single-key shortcuts (added 2026-12-09).
 - An appointment's page is titled with the client's name, with the services, location and time below it (added 2026-12-09).
+- Reminder emails (added 2026-12-11). Owners and admins choose in company settings whether clients get one 2 hours, a day or two days before each booked appointment. They're off until chosen. Clients without an email address, or whose record has "Email appointment reminders" unticked, don't get them. The Reminders page marks the ones emailed, so staff only send the rest by WhatsApp or text message.
 
 **Recording payments**
 
@@ -99,7 +100,7 @@ Later candidates, in no fixed order:
 - Different service prices per location
 - Multiple currencies within one company
 - Client portal: client accounts and history online (online booking itself is in v1)
-- Email/SMS reminders and marketing
+- Text message reminders, and marketing emails
 - Real card payments and POS
 - SaaS subscription billing (free during the pilot; Stripe later)
 - Platform super-admin console
@@ -167,7 +168,7 @@ Authentication uses Better Auth, with Argon2id password hashing and its database
 - `user`, `session`, `membership`: login and link to a company, with a role: owner, admin, manager or stylist. A stylist's membership names their staff record
 - `two_factor`: a person's authenticator app key and backup codes, both encrypted, once they turn on two-factor authentication
 - `membership_location`, `invitation_location`: the locations a manager runs, or will run once they accept
-- `client`: contact details, preferences, archived status (company-wide)
+- `client`: contact details, preferences, whether they get reminder emails, archived status (company-wide)
 - `service`: name, category, price, duration, active status (company-wide)
 - `staff`, `staff_time_off`, `staff_service`
 - `staff_location_hours`: which locations a stylist works at, and their weekly hours at each
@@ -249,5 +250,6 @@ Each phase ends with a review from you and its own git commit.
 - A location can have an optional map pin, set on its edit page by searching the address or clicking the map. The map loads from OpenStreetMap only when the owner opens it, and the page links to Google Maps for directions. In dark mode the map tiles are darkened with a colour filter.
 - Without an email provider, owners share invitation links by hand from the Team page, and password resets use the `npm run reset-link` support command.
 - People can change their name and password, and sign out other devices, from Account settings. Changing their email waits for email verification.
+- Reminder emails are sent by a job inside the app every 5 minutes (decided 2026-12-11), so a host needs no separate scheduler. Each reminder is claimed in the database before it's sent, so it goes out once even with several servers, and a failed send is tried again on the next run. An appointment booked inside the reminder window gets none, because the client has only just booked. Moving an appointment sends a new reminder for the new time. A reminder that's due after its appointment has started is skipped. Reminders contain the salon, services, stylist, time and place, and the location's phone number for changes, never notes or allergies. Online bookings' cancel links aren't in them, because only a hash of each link is stored. Without an email provider, and in the demo, nothing is sent.
 - Two-factor authentication is optional, and uses authenticator apps only (decided 2026-12-11). Codes by email would depend on an email provider, and codes by text message cost money and are easier to intercept. Turning it on, getting new backup codes and turning it off all need the password, and happen in one dialog. Backup codes can be copied, downloaded or printed, and setup only finishes once the person ticks that they've saved them. Account settings shows how many are left. There is no "trust this device" option, because salons often share one tablet at the desk. After 10 wrong codes in a row, the account is locked for 15 minutes. An owner can reset it for a team member who lost their phone and their backup codes. That signs the person out everywhere, emails them if email is set up, and goes in the audit log. Nobody can reset the owner's, so owners keep their backup codes safe. The demo account can't turn it on.
 - Chairside can be added to a tablet or phone home screen. It has no offline mode, because bookings must always be current.

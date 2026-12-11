@@ -1,7 +1,12 @@
 import { building, dev } from '$app/env';
 import { DEMO_MODE } from '$app/env/private';
 import { json, redirect } from '@sveltejs/kit';
-import { type Handle, type HandleServerError, sequence } from '@sveltejs/kit/hooks';
+import {
+	type Handle,
+	type HandleServerError,
+	type ServerInit,
+	sequence
+} from '@sveltejs/kit/hooks';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { isAuthPathAllowedInDemo, isRouteClosedInDemo } from '#lib/demo.ts';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
@@ -9,9 +14,14 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { auth, CLIENT_IP_HEADER } from '#lib/server/auth.ts';
 import { getMembership } from '#lib/server/company.ts';
 import { describeError } from '#lib/server/errors.ts';
+import { startReminderSchedule } from '#lib/server/reminder-schedule.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 const AUTH_PATH = '/api/auth';
+
+export const init: ServerInit = () => {
+	if (!building) startReminderSchedule();
+};
 
 /** Must match the cookie ThemeToggle sets. Anything unrecognised means "follow the device". */
 const THEME_COOKIE = 'theme';

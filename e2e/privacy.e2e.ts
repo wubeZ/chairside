@@ -13,7 +13,7 @@ async function addClient(page: Page, allergies = 'Peroxide') {
 	await page.goto('/clients/new');
 	await page.getByLabel('First name').fill('Jane');
 	await page.getByLabel('Last name').fill('Doe');
-	await page.getByLabel('Email').fill('jane@example.com');
+	await page.getByLabel('Email', { exact: true }).fill('jane@example.com');
 	await page.getByLabel('Allergies and sensitivities').fill(allergies);
 	await page.getByRole('button', { name: 'Create client' }).click();
 	await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);

@@ -61,7 +61,8 @@
 				email: '',
 				phone: '',
 				preferences: '',
-				allergies: ''
+				allergies: '',
+				emailReminders: true
 			}}
 			values={form?.values}
 			errors={form?.errors}

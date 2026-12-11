@@ -14,6 +14,7 @@
 			phone: string;
 			preferences: string;
 			allergies: string;
+			emailReminders: boolean;
 		};
 		values?: Record<string, string>;
 		errors?: Record<string, string>;
@@ -22,6 +23,10 @@
 	};
 
 	let { submitLabel, initial, values, errors, addAnyway = false }: Props = $props();
+
+	const remindersChecked = $derived(
+		values?.emailReminders ? values.emailReminders === 'true' : initial.emailReminders
+	);
 </script>
 
 <form method="POST" use:enhance={keepValues} class="max-w-lg space-y-4">
@@ -58,6 +63,21 @@
 		value={values?.phone ?? initial.phone}
 		error={errors?.phone}
 	/>
+	<div>
+		<!-- Unchecked boxes send nothing, so this hidden "false" is what an unticked box saves. -->
+		<input type="hidden" name="emailReminders" value="false" />
+		<label class="flex min-h-9 items-center gap-2 text-sm">
+			<input
+				type="checkbox"
+				name="emailReminders"
+				value="true"
+				checked={remindersChecked}
+				aria-describedby="email-reminders-hint"
+			/>
+			{m.client_email_reminders()}
+		</label>
+		<p id="email-reminders-hint" class="text-xs text-fg-muted">{m.client_email_reminders_hint()}</p>
+	</div>
 	<TextAreaField
 		label={m.client_allergies()}
 		name="allergies"

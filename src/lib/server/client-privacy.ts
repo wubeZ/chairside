@@ -75,6 +75,7 @@ export async function buildClientExport(companyId: string, clientId: string, act
 				phone: person.phone,
 				preferences: person.preferences,
 				allergies: person.allergies,
+				emailReminders: person.emailReminders,
 				archivedAt: person.archivedAt,
 				createdAt: person.createdAt
 			},

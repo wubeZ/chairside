@@ -9,6 +9,7 @@ import {
 	BOOKING_WINDOW_DAYS
 } from '#lib/booking-options.ts';
 import { BOOKING_SLUG } from '#lib/booking-slug.ts';
+import { isReminderHours } from '#lib/reminder-hours.ts';
 import { isWeekStart } from '#lib/week-start.ts';
 import type { PaymentMethod, PaymentPart } from '#lib/server/payments.ts';
 
@@ -40,11 +41,19 @@ export const companySchema = z.object({
 	name: required(),
 	currency,
 	locale,
-	weekStart: z.coerce.number().refine(isWeekStart, { error: () => m.error_week_start() })
+	weekStart: z.coerce.number().refine(isWeekStart, { error: () => m.error_week_start() }),
+	/** Empty means no reminder emails. */
+	reminderEmailHours: z.preprocess(
+		(value) => (value === '' || value === undefined ? null : value),
+		z.coerce
+			.number()
+			.refine(isReminderHours, { error: () => m.error_generic() })
+			.nullable()
+	)
 });
 
 export const setupSchema = companySchema
-	.omit({ weekStart: true })
+	.omit({ weekStart: true, reminderEmailHours: true })
 	.extend({ locationName: required(), timeZone });
 
 /** An empty field means no pin. */
@@ -226,7 +235,12 @@ export const clientSchema = z.object({
 		.default(''),
 	phone: text(50).default(''),
 	preferences: text(5000).default(''),
-	allergies: text(2000).default('')
+	allergies: text(2000).default(''),
+	/** The form always sends "true" or "false". Imports leave it out, which means yes. */
+	emailReminders: z
+		.enum(['true', 'false'])
+		.default('true')
+		.transform((value) => value === 'true')
 });
 
 export const formulaNoteSchema = z

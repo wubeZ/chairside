@@ -50,6 +50,8 @@ version, and GitHub shows the one that matches your theme.
   appointments, at any location.
 - **Clients.** Profiles, search, CSV import, colour formula notes and visit history across
   locations. Owners can export a client's data or erase it on request.
+- **Reminders.** Clients get a reminder email before each appointment, when the salon turns
+  them on. Staff send the rest from a ready-written list by WhatsApp or text message.
 - **Online booking.** Each salon gets a public page where clients pick a location, services,
   stylist and free time, with no account needed.
 - **Payments and reports.** Record what was paid by card, cash or both, plus any tip, then see

@@ -13,6 +13,7 @@ export async function listReminders(companyId: string, date: string, locationId:
 				id: appointment.id,
 				startsAt: appointment.startsAt,
 				reminderSentAt: appointment.reminderSentAt,
+				reminderEmailedAt: appointment.reminderEmailedAt,
 				timeZone: location.timeZone,
 				locationName: location.name,
 				staffName: staff.name,

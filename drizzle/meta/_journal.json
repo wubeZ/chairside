@@ -155,6 +155,13 @@
       "when": 1797017355130,
       "tag": "0021_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797021363599,
+      "tag": "0022_reminder_emails",
+      "breakpoints": true
     }
   ]
 }

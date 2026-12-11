@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
-import { isCurrencyLocked, updateCompany } from '#lib/server/company.ts';
+import { getCompany, isCurrencyLocked, updateCompany } from '#lib/server/company.ts';
+import { canSendEmail } from '#lib/server/email.ts';
 import { requireAdmin } from '#lib/server/guards.ts';
 import { companySchema, fieldErrors, formValues } from '#lib/server/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -7,7 +8,15 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const { companyId } = requireAdmin(locals);
-	return { currencyLocked: await isCurrencyLocked(companyId) };
+	const [currencyLocked, company] = await Promise.all([
+		isCurrencyLocked(companyId),
+		getCompany(companyId)
+	]);
+	return {
+		currencyLocked,
+		reminderEmailHours: company.reminderEmailHours,
+		canSendEmail: canSendEmail()
+	};
 };
 
 export const actions: Actions = {

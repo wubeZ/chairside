@@ -90,7 +90,9 @@ describe('parseClientCsv', () => {
 				email: 'jane@example.com',
 				phone: '555 0100',
 				preferences: '',
-				allergies: ''
+				allergies: '',
+				// Imported clients get reminder emails, as new clients do.
+				emailReminders: true
 			}
 		]);
 	});

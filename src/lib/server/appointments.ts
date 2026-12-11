@@ -280,8 +280,10 @@ export async function updateAppointment(
 					bufferMinutes: plan.bufferMinutes,
 					notes: input.notes,
 					// A reminder sent for the old time is now wrong, so it needs sending again.
-					reminderSentAt:
-						plan.startsAt.getTime() === current.startsAt.getTime() ? current.reminderSentAt : null
+					...(plan.startsAt.getTime() !== current.startsAt.getTime() && {
+						reminderSentAt: null,
+						reminderEmailedAt: null
+					})
 				})
 				.where(eq(appointment.id, appointmentId));
 
