@@ -5,6 +5,8 @@ import {
 	getOnlineBooking,
 	getPublicSalon
 } from '#lib/server/online-booking.ts';
+import { googleCalendarLink } from '#lib/server/calendar-file.ts';
+import { downloadableEntry } from '#lib/server/calendar-entries.ts';
 import { canSendEmail } from '#lib/server/email.ts';
 import { createRateLimit } from '#lib/server/rate-limit.ts';
 import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
@@ -14,12 +16,13 @@ import type { Actions, PageServerLoad } from './$types';
 // Guessing links is hopeless with a 192-bit secret, but there's no reason to allow it fast.
 const attempts = createRateLimit({ max: 30, windowMs: 10 * 60_000 });
 
-export const load: PageServerLoad = async ({ params, getClientAddress }) => {
+export const load: PageServerLoad = async ({ params, url, getClientAddress }) => {
 	if (!attempts.take(getClientAddress())) error(429, m.booking_too_many());
 	const companyId = await findBookingCompany(params.slug);
 	const booking = companyId ? await getOnlineBooking(companyId, params.token) : null;
 	const salon = companyId ? await getPublicSalon(companyId) : null;
-	if (!booking || !salon) error(404, m.booking_not_found());
+	if (!companyId || !booking || !salon) error(404, m.booking_not_found());
+	const entry = booking.status === 'booked' ? await downloadableEntry(companyId, booking.id) : null;
 
 	return {
 		salonName: salon.name,
@@ -35,6 +38,10 @@ export const load: PageServerLoad = async ({ params, getClientAddress }) => {
 			canCancel: booking.canCancel
 		},
 		cutoffHours: salon.cancelCutoffHours,
+		calendar: entry && {
+			google: googleCalendarLink(entry.event),
+			file: `${url.pathname}/calendar.ics`
+		},
 		// The booking form emails this page's link when email is set up.
 		emailed: canSendEmail()
 	};

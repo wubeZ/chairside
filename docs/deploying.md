@@ -77,6 +77,8 @@ With email set up, Chairside:
 - sends reminder emails before appointments, for salons that turn them on in company settings.
   The app checks for due reminders every 5 minutes by itself, so the host needs no cron job.
   Running more than one server is safe, because each reminder is claimed before it's sent
+- emails clients an updated calendar invitation when the salon moves or cancels an online
+  booking, from the same 5-minute check
 
 If the provider rejects a message, the log shows `Email provider error:` with the error codes,
 such as `EAUTH 535` for a wrong password. It never logs addresses or message text.

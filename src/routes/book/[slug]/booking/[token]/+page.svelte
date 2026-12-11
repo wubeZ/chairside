@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CircleCheck } from '@lucide/svelte';
+	import { CalendarPlus, CircleCheck, Download } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import Logo from '#lib/components/ui/Logo.svelte';
@@ -56,6 +56,31 @@
 		</dl>
 
 		{#if !cancelled}
+			{#if data.calendar}
+				<section aria-labelledby="calendar-heading" class="mt-6">
+					<h2 id="calendar-heading" class="text-sm font-semibold text-fg">
+						{m.booking_add_calendar()}
+					</h2>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- Google Calendar, and a file download -->
+					<div class="mt-2 flex flex-wrap gap-2">
+						<a
+							class="btn btn-secondary"
+							href={data.calendar.google}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<CalendarPlus class="size-4" aria-hidden="true" />
+							{m.booking_google_calendar()}
+						</a>
+						<a class="btn btn-secondary" href={data.calendar.file} download="appointment.ics">
+							<Download class="size-4" aria-hidden="true" />
+							{m.booking_calendar_file()}
+						</a>
+					</div>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				</section>
+			{/if}
+
 			<div class="mt-6 rounded-xl border border-border bg-surface p-5">
 				<p class="font-semibold text-fg">
 					{data.emailed ? m.booking_link_emailed() : m.booking_keep_link()}

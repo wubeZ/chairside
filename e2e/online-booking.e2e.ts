@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, emailedLink, uniqueEmail } from './helpers';
+import { createOwner, emailedLink, lastEmail, uniqueEmail } from './helpers';
 
 test('an owner turns online booking on at a suggested address', async ({ page }) => {
 	// Addresses are unique across salons, and the test database outlives each run.
@@ -144,6 +144,19 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	expect(await emailedLink(clientEmail, 'Your booking at')).toBe(visitor.url());
 	await expectNoViolations(visitor, 'booking confirmation');
 
+	// The email's invitation and the page's links add it to the client's calendar.
+	const invite = (await lastEmail(clientEmail, 'Your booking at')).calendar;
+	expect(invite?.method).toBe('REQUEST');
+	expect(invite?.content).toContain(`SUMMARY:Dry cut at Book Salon ${suffix}`);
+	await expect(visitor.getByRole('link', { name: /Google Calendar/ })).toHaveAttribute(
+		'href',
+		/^https:\/\/calendar\.google\.com\//
+	);
+	const fileLink = visitor.getByRole('link', { name: /Apple Calendar or Outlook/ });
+	const file = await visitor.request.get((await fileLink.getAttribute('href'))!);
+	expect(file.headers()['content-type']).toContain('text/calendar');
+	expect(await file.text()).toContain('DTSTART:');
+
 	// The salon sees it on the calendar, with the client created from the details.
 	await page.goto(`/calendar?date=${date}&view=day`);
 	const card = page.getByRole('link', { name: /9:00 AM, Jane, Dry cut/ });
@@ -167,6 +180,7 @@ test('a client books online, gets a private link, and cancels with it', async ({
 		.getByRole('button', { name: 'Cancel booking' })
 		.click();
 	await expect(visitor.getByRole('heading', { name: 'This booking is cancelled' })).toBeVisible();
+	await expect(visitor.getByRole('link', { name: /Google Calendar/ })).toHaveCount(0);
 	await next.reload();
 	await expect(next.getByRole('link', { name: '9:00 AM' })).toBeVisible();
 });

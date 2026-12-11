@@ -3,6 +3,7 @@ import { isValidDate } from '#lib/dates.ts';
 import { formatMoney } from '#lib/money.ts';
 import { weekHours } from '#lib/opening-hours.ts';
 import { ORIGIN } from '$app/env/private';
+import { bookingInvite, markEntryAdded } from '#lib/server/calendar-entries.ts';
 import { canSendEmail, sendEmail } from '#lib/server/email.ts';
 import {
 	bookOnline,
@@ -71,6 +72,7 @@ async function emailConfirmation(
 		const booking = await getOnlineBooking(companyId, token);
 		if (!booking) return;
 		const where = [booking.locationName, booking.address].filter(Boolean).join(', ');
+		const invite = await bookingInvite(companyId, booking.id);
 		await sendEmail({
 			to,
 			subject: m.email_booking_subject({ salon: salon.name }),
@@ -82,8 +84,11 @@ async function emailConfirmation(
 				stylist: booking.staffName,
 				where,
 				url: `${ORIGIN}/book/${slug}/booking/${token}`
-			})
+			}),
+			calendar: invite?.calendar
 		});
+		// From here the client has a calendar entry, so the salon's changes update it.
+		if (invite) await markEntryAdded(companyId, booking.id, invite.version);
 	} catch {
 		console.error('Failed to send booking confirmation email');
 	}

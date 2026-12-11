@@ -4,7 +4,13 @@ import { dev } from '$app/env';
 import { EMAIL_DEV_OUTBOX, EMAIL_FROM, SMTP_URL } from '$app/env/private';
 import { describeSmtpError, smtpOptions } from '#lib/server/smtp.ts';
 
-export type Email = { to: string; subject: string; text: string };
+export type Email = {
+	to: string;
+	subject: string;
+	text: string;
+	/** A calendar invitation, which mail apps show with a button to add it to the calendar. */
+	calendar?: { method: 'REQUEST' | 'CANCEL'; content: string };
+};
 
 /**
  * Sends through any email provider's SMTP server. Created on first use, so the app starts, and
@@ -32,6 +38,12 @@ export function canSendEmail(): boolean {
  * development prints to the console. Anywhere else this throws rather than logging, because
  * emails contain sign-in tokens.
  */
+/** The bare address in EMAIL_FROM, which calendar invitations name as the organizer. */
+export function senderAddress(): string | null {
+	if (!EMAIL_FROM) return null;
+	return EMAIL_FROM.match(/<([^>]+)>/)?.[1] ?? EMAIL_FROM.trim();
+}
+
 export async function sendEmail(email: Email): Promise<void> {
 	if (EMAIL_DEV_OUTBOX) {
 		await appendFile(EMAIL_DEV_OUTBOX, JSON.stringify(email) + '\n');
@@ -41,7 +53,14 @@ export async function sendEmail(email: Email): Promise<void> {
 	const transport = smtpTransport();
 	if (transport) {
 		try {
-			await transport.sendMail({ from: EMAIL_FROM, ...email });
+			const { calendar, ...message } = email;
+			await transport.sendMail({
+				from: EMAIL_FROM,
+				...message,
+				...(calendar && {
+					icalEvent: { method: calendar.method, content: calendar.content, filename: 'invite.ics' }
+				})
+			});
 		} catch (error) {
 			console.error(`Email provider error: ${describeSmtpError(error)}`);
 			throw error;
@@ -50,7 +69,8 @@ export async function sendEmail(email: Email): Promise<void> {
 	}
 
 	if (dev) {
-		console.info(`[email] To: ${email.to}\nSubject: ${email.subject}\n\n${email.text}`);
+		const invite = email.calendar ? `\n\n[calendar ${email.calendar.method} attached]` : '';
+		console.info(`[email] To: ${email.to}\nSubject: ${email.subject}\n\n${email.text}${invite}`);
 		return;
 	}
 
