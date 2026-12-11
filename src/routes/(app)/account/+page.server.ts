@@ -7,6 +7,16 @@ import { fieldErrors, formValues, profileSchema } from '#lib/server/validation.t
 import { describeDevice } from '#lib/user-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
 
+/** Only the count leaves the server. The codes themselves are shown once, when they're made. */
+async function countBackupCodes(userId: string): Promise<number | null> {
+	try {
+		const { backupCodes } = await auth.api.viewBackupCodes({ body: { userId } });
+		return backupCodes.length;
+	} catch {
+		return null;
+	}
+}
+
 export const load: PageServerLoad = async ({ locals, request, parent }) => {
 	const { user } = requireMember(locals);
 	const { company } = await parent();
@@ -19,8 +29,11 @@ export const load: PageServerLoad = async ({ locals, request, parent }) => {
 	});
 
 	// Session tokens never leave the server. The page only needs to know which one is this one.
+	const twoFactorEnabled = user.twoFactorEnabled ?? false;
+
 	return {
-		twoFactorEnabled: user.twoFactorEnabled ?? false,
+		twoFactorEnabled,
+		codesLeft: twoFactorEnabled ? await countBackupCodes(user.id) : null,
 		sessions: sessions
 			.toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
 			.map((session) => ({

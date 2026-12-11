@@ -342,3 +342,18 @@
 		animation: loading-appear 0s 150ms both;
 	}
 }
+
+/* Printing backup codes prints only them, not the page behind the dialog. */
+@media print {
+	:root.printing-codes body * {
+		visibility: hidden;
+	}
+	:root.printing-codes .print-codes,
+	:root.printing-codes .print-codes * {
+		visibility: visible;
+	}
+	:root.printing-codes .print-codes {
+		position: fixed;
+		inset: 0 auto auto 0;
+	}
+}

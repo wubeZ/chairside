@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	acceptAsNewUser,
@@ -29,42 +30,79 @@ function totpCode(key: string) {
 }
 
 const twoFactorSection = (page: Page) =>
-	page.getByRole('region', { name: 'Two-factor authentication' });
+	page.getByRole('region', { name: /^Two-factor authentication/ });
+
+const dialog = (page: Page) => page.getByRole('dialog');
+
+/** Saves the backup codes shown in the dialog, and returns them. */
+async function saveBackupCodes(page: Page, scan = false) {
+	const box = dialog(page);
+	await expect(box.getByRole('heading', { name: 'Save your backup codes' })).toBeFocused();
+	const codes = (
+		await box.getByRole('list', { name: 'Backup codes' }).getByRole('listitem').allTextContents()
+	).map((item) => item.replace(/^\d+/, '').trim());
+	expect(codes).toHaveLength(10);
+	if (scan) await expectNoViolations(page, 'backup codes');
+
+	// The codes are shown once, so the dialog stays open until they're saved.
+	await expect(box.getByRole('button', { name: 'Done' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(box).toBeVisible();
+
+	const download = page.waitForEvent('download');
+	await box.getByRole('button', { name: 'Download' }).click();
+	const file = await download;
+	expect(file.suggestedFilename()).toBe('chairside-backup-codes.txt');
+	const text = await readFile((await file.path())!, 'utf8');
+	for (const code of codes) expect(text).toContain(code);
+
+	await box.getByLabel("I've saved my backup codes somewhere safe").check();
+	await box.getByRole('button', { name: 'Done' }).click();
+	await expect(box).toBeHidden();
+	return codes;
+}
 
 /** Turns it on from Account settings, and returns the key and the backup codes. */
 async function turnOnTwoFactor(page: Page, scan = false) {
 	await page.goto('/account');
-	const section = twoFactorSection(page);
-	await section.getByLabel('Current password').fill(PASSWORD);
-	await section.getByRole('button', { name: 'Set up' }).click();
+	await twoFactorSection(page).getByRole('button', { name: 'Set up' }).click();
+	const box = dialog(page);
+	await expect(box.getByLabel('Current password')).toBeFocused();
+	if (scan) await expectNoViolations(page, 'two-factor password step');
+	await box.getByLabel('Current password').fill(PASSWORD);
+	await box.getByRole('button', { name: 'Continue' }).click();
 
-	await expect(
-		section.getByRole('img', { name: 'QR code for your authenticator app' })
-	).toBeVisible();
-	await expect(section.getByRole('heading', { name: /Scan this QR code/ })).toBeFocused();
+	await expect(box.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
+	await expect(box.locator('[aria-current="step"]')).toHaveText('Scan the QR code');
 	if (scan) await expectNoViolations(page, 'two-factor setup');
-	const key = (await section.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/).textContent()) ?? '';
+	const key = (await box.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/).textContent())?.trim() ?? '';
 
-	await section.getByLabel('6-digit code').fill(totpCode(key) === '000000' ? '111111' : '000000');
-	await section.getByRole('button', { name: 'Turn on' }).click();
-	await expect(section.getByRole('alert')).toHaveText(
-		"That code isn't right. Check it and try again."
-	);
+	await box.getByLabel('Code from the app').fill(totpCode(key) === '000000' ? '111111' : '000000');
+	await box.getByRole('button', { name: 'Continue' }).click();
+	await expect(box.getByRole('alert')).toHaveText("That code isn't right. Check it and try again.");
 
-	await section.getByLabel('6-digit code').fill(totpCode(key));
-	await section.getByRole('button', { name: 'Turn on' }).click();
-	await expect(section.getByRole('heading', { name: 'Save your backup codes' })).toBeFocused();
-	const codes = await section
-		.getByRole('list', { name: 'Backup codes' })
-		.getByRole('listitem')
-		.allTextContents();
-	expect(codes).toHaveLength(10);
-	if (scan) await expectNoViolations(page, 'backup codes');
+	await box.getByLabel('Code from the app').fill(totpCode(key));
+	await box.getByRole('button', { name: 'Continue' }).click();
+	const codes = await saveBackupCodes(page, scan);
 
-	await section.getByRole('button', { name: "I've saved them" }).click();
-	await expect(section.getByText('On', { exact: true })).toBeVisible();
+	await expect(twoFactorSection(page).getByText('On', { exact: true })).toBeVisible();
+	await expect(twoFactorSection(page)).toContainText('10 of 10 backup codes left.');
 	return { key, codes };
 }
+
+async function enterCode(page: Page, code: string) {
+	await page.getByLabel('Code from the app').fill(code);
+	await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+async function enterBackupCode(page: Page, code: string) {
+	await page.getByRole('button', { name: 'Use a backup code' }).click();
+	await expect(page.getByRole('heading', { name: 'Enter a backup code' })).toBeVisible();
+	await page.getByLabel('Backup code').fill(code);
+	await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+const WRONG_CODE = "That code isn't right. Check it and try again.";
 
 test('two-factor sign-in asks for a code, and each backup code works once', async ({ page }) => {
 	const email = await createOwner(page, 'Secure Salon');
@@ -73,50 +111,60 @@ test('two-factor sign-in asks for a code, and each backup code works once', asyn
 
 	// The password alone is no longer enough.
 	await signIn(page, email);
-	await expect(page.getByLabel('6-digit code')).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'Check your authenticator app' })).toBeVisible();
+	await expect(page.getByLabel('Code from the app')).toBeFocused();
 	await expectNoViolations(page, 'sign in code');
 	await page.goto('/dashboard');
 	await expect(page).toHaveURL('/login');
 
 	await signIn(page, email);
-	await page.getByLabel('6-digit code').fill(totpCode(key));
-	await page.getByRole('button', { name: 'Continue' }).click();
+	await enterCode(page, totpCode(key));
 	await expect(page).toHaveURL('/dashboard');
 	await signOut(page);
 
 	await signIn(page, email);
-	await page.getByRole('button', { name: 'Use a backup code instead' }).click();
-	await page.getByLabel('Backup code').fill(codes[0]!);
-	await page.getByRole('button', { name: 'Continue' }).click();
-	await expect(page).toHaveURL('/dashboard');
-	await signOut(page);
-
-	await signIn(page, email);
-	await page.getByRole('button', { name: 'Use a backup code instead' }).click();
-	await page.getByLabel('Backup code').fill(codes[0]!);
-	await page.getByRole('button', { name: 'Continue' }).click();
-	await expect(page.getByRole('alert')).toHaveText(
-		"That code isn't right. Check it and try again."
-	);
-	await page.getByRole('button', { name: 'Start again' }).click();
-	await expect(page.getByLabel('Password')).toBeVisible();
-
-	// Turning it off needs the password, and sign-in goes back to the password alone.
-	await signIn(page, email);
-	await page.getByLabel('6-digit code').fill(totpCode(key));
-	await page.getByRole('button', { name: 'Continue' }).click();
+	await enterBackupCode(page, codes[0]!);
 	await expect(page).toHaveURL('/dashboard');
 	await page.goto('/account');
-	const section = twoFactorSection(page);
-	await section.getByLabel('Current password').fill('not-the-password');
-	await section.getByRole('button', { name: 'Turn off' }).click();
-	await expect(section.getByRole('alert')).toHaveText('Your current password is incorrect.');
-	await section.getByLabel('Current password').fill(PASSWORD);
-	await section.getByRole('button', { name: 'Turn off' }).click();
+	await expect(twoFactorSection(page)).toContainText('9 of 10 backup codes left.');
+	await signOut(page);
+
+	await signIn(page, email);
+	await enterBackupCode(page, codes[0]!);
+	await expect(page.getByRole('alert')).toHaveText(WRONG_CODE);
+	await page.getByRole('button', { name: 'Sign in as someone else' }).click();
+	await expect(page.getByLabel('Email')).toHaveValue('');
+
+	// New backup codes replace the old ones.
+	await signIn(page, email);
+	await enterCode(page, totpCode(key));
+	await expect(page).toHaveURL('/dashboard');
+	await page.goto('/account');
+	await twoFactorSection(page).getByRole('button', { name: 'Get new backup codes' }).click();
+	await dialog(page).getByLabel('Current password').fill(PASSWORD);
+	await dialog(page).getByRole('button', { name: 'Continue' }).click();
+	const fresh = await saveBackupCodes(page);
+	await expect(twoFactorSection(page)).toContainText('10 of 10 backup codes left.');
+	await signOut(page);
+	await signIn(page, email);
+	await enterBackupCode(page, codes[1]!);
+	await expect(page.getByRole('alert')).toHaveText(WRONG_CODE);
+	await page.getByLabel('Backup code').fill(fresh[0]!);
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await expect(page).toHaveURL('/dashboard');
+
+	// Turning it off needs the password, and sign-in goes back to the password alone.
+	await page.goto('/account');
+	await twoFactorSection(page).getByRole('button', { name: 'Turn off' }).click();
+	await dialog(page).getByLabel('Current password').fill('not-the-password');
+	await dialog(page).getByRole('button', { name: 'Turn off' }).click();
+	await expect(dialog(page).getByRole('alert')).toHaveText('Your current password is incorrect.');
+	await dialog(page).getByLabel('Current password').fill(PASSWORD);
+	await dialog(page).getByRole('button', { name: 'Turn off' }).click();
 	await expect(
 		page.getByRole('status').filter({ hasText: 'Two-factor authentication is off.' })
 	).toBeVisible();
-	await expect(section.getByRole('button', { name: 'Set up' })).toBeVisible();
+	await expect(twoFactorSection(page).getByRole('button', { name: 'Set up' })).toBeVisible();
 
 	await signOut(page);
 	await signIn(page, email);

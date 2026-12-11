@@ -7,9 +7,11 @@
 		value?: string;
 		error?: string;
 		hint?: string;
+		/** Extra classes for the input, such as a larger size for one-time codes. */
+		inputClass?: string;
 	};
 
-	let { label, name, value = $bindable(''), error, hint, ...rest }: Props = $props();
+	let { label, name, value = $bindable(''), error, hint, inputClass, ...rest }: Props = $props();
 
 	const id = $props.id();
 	const describedBy = $derived(
@@ -26,7 +28,7 @@
 		bind:value
 		aria-invalid={error ? 'true' : undefined}
 		aria-describedby={describedBy}
-		class={['input mt-1.5', error && 'input-invalid']}
+		class={['input mt-1.5', inputClass, error && 'input-invalid']}
 	/>
 	{#if hint}
 		<p id="{id}-hint" class="mt-1.5 text-xs text-fg-muted">{hint}</p>
