@@ -162,6 +162,13 @@
       "when": 1797021363599,
       "tag": "0022_reminder_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797023763431,
+      "tag": "0023_calendar_entries",
+      "breakpoints": true
     }
   ]
 }

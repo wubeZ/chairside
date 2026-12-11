@@ -20,6 +20,9 @@ import { dayOfWeek, localToUtc, toLocal } from '#lib/server/time.ts';
 
 export type AppointmentStatus = 'booked' | 'completed' | 'cancelled' | 'no_show';
 
+/** True when the client has a calendar entry from Chairside to keep current. */
+const hasCalendarEntry = sql<boolean>`${appointment.calendarSequence} is not null`;
+
 export type BookingInput = {
 	client: { id: string } | { firstName: string; lastName: string; phone: string; email?: string };
 	staffId: string;
@@ -283,7 +286,9 @@ export async function updateAppointment(
 					...(plan.startsAt.getTime() !== current.startsAt.getTime() && {
 						reminderSentAt: null,
 						reminderEmailedAt: null
-					})
+					}),
+					// The calendar job decides whether the client's entry actually changed.
+					calendarPending: hasCalendarEntry
 				})
 				.where(eq(appointment.id, appointmentId));
 
@@ -339,7 +344,14 @@ export async function setAppointmentStatus(
 				if (paid) return 'has_payment';
 			}
 
-			await tx.update(appointment).set({ status }).where(eq(appointment.id, appointmentId));
+			await tx
+				.update(appointment)
+				.set({
+					status,
+					// Cancelling removes the client's calendar entry, and reopening adds it back.
+					...(status !== 'no_show' && { calendarPending: hasCalendarEntry })
+				})
+				.where(eq(appointment.id, appointmentId));
 			return 'ok';
 		});
 	} catch (error) {

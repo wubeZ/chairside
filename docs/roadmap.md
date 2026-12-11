@@ -111,9 +111,10 @@ email provider and a map tile plan.
 
 ## Later candidates
 
-These came up during v1 and remain open: billing for salons, adding appointments to clients'
-calendars, and a manual screen reader review. Part-day time off was added on 2026-12-07, split
+These came up during v1 and remain open: billing for salons and a manual screen reader
+review. Part-day time off was added on 2026-12-07, split
 payments, tips, stylist logins and managers limited to chosen locations on 2026-12-08, and
-optional two-factor authentication and reminder emails on 2026-12-11.
+optional two-factor authentication and reminder emails on 2026-12-11, and adding online
+bookings to clients' calendars on 2026-12-12.
 Each one, and each Phase 10 task, is tracked as a
 [GitHub issue](https://github.com/wubeZ/chairside/issues).

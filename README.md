@@ -53,7 +53,7 @@ version, and GitHub shows the one that matches your theme.
 - **Reminders.** Clients get a reminder email before each appointment, when the salon turns
   them on. Staff send the rest from a ready-written list by WhatsApp or text message.
 - **Online booking.** Each salon gets a public page where clients pick a location, services,
-  stylist and free time, with no account needed.
+  stylist and free time, with no account needed, then add the booking to their own calendar.
 - **Payments and reports.** Record what was paid by card, cash or both, plus any tip, then see
   revenue, visits, no-shows and tips per stylist, per location or for the whole company, with
   CSV export.

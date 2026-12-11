@@ -499,6 +499,15 @@ export const appointment = pgTable(
 		reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
 		// When the reminder email went out. Cleared when the appointment moves, so it goes again.
 		reminderEmailedAt: timestamp('reminder_emailed_at', { withTimezone: true }),
+		/**
+		 * The client's calendar entry, for online bookings whose confirmation email went out.
+		 * Null means the client has no entry to keep current. Each update raises the sequence,
+		 * as calendar apps expect, and the version is what the client was last sent.
+		 */
+		calendarSequence: integer('calendar_sequence'),
+		calendarVersion: text('calendar_version'),
+		/** Changed since the client's calendar entry was last updated. */
+		calendarPending: boolean('calendar_pending').notNull().default(false),
 		...timestamps
 	},
 	(t) => [
@@ -520,6 +529,9 @@ export const appointment = pgTable(
 		}).onDelete('cascade'),
 		index('appointment_location_start_idx').on(t.locationId, t.startsAt),
 		index('appointment_client_start_idx').on(t.clientId, t.startsAt),
+		index('appointment_calendar_pending_idx')
+			.on(t.companyId)
+			.where(sql`calendar_pending`),
 		check('appointment_ends_after_start', sql`ends_at > starts_at`),
 		check('appointment_buffer_range', sql`buffer_minutes between 0 and 120`),
 		tenantPolicy('appointment')

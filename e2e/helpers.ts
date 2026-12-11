@@ -54,27 +54,41 @@ export async function signOut(page: Page) {
 	await expect(page).toHaveURL('/login');
 }
 
+type SentEmail = {
+	to: string;
+	subject: string;
+	text: string;
+	calendar?: { method: string; content: string };
+};
+
 /**
  * Waits for the newest email sent to an address, optionally with a subject starting with some
- * text, and returns the link inside it.
+ * text, and returns it.
  */
-export async function emailedLink(email: string, subject = ''): Promise<string> {
-	const link = { value: '' };
+export async function lastEmail(email: string, subject = ''): Promise<SentEmail> {
+	const found: { value?: SentEmail } = {};
 
 	await expect
 		.poll(async () => {
 			const content = await readFile(OUTBOX, 'utf8').catch(() => '');
-			const messages = content
+			found.value = content
 				.split('\n')
 				.filter(Boolean)
-				.map((line) => JSON.parse(line) as { to: string; subject: string; text: string })
-				.filter((message) => message.to === email && message.subject.startsWith(subject));
-			link.value = messages.at(-1)?.text.match(/https?:\/\/\S+/)?.[0] ?? '';
-			return link.value;
+				.map((line) => JSON.parse(line) as SentEmail)
+				.filter((message) => message.to === email && message.subject.startsWith(subject))
+				.at(-1);
+			return found.value;
 		})
-		.not.toBe('');
+		.toBeDefined();
 
-	return link.value;
+	return found.value!;
+}
+
+/** Waits for the newest email sent to an address, and returns the link inside it. */
+export async function emailedLink(email: string, subject = ''): Promise<string> {
+	const link = (await lastEmail(email, subject)).text.match(/https?:\/\/\S+/)?.[0];
+	expect(link).toBeDefined();
+	return link!;
 }
 
 /** Invites someone as an admin from the Team page, which emails them the link. */

@@ -14,13 +14,13 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { auth, CLIENT_IP_HEADER } from '#lib/server/auth.ts';
 import { getMembership } from '#lib/server/company.ts';
 import { describeError } from '#lib/server/errors.ts';
-import { startReminderSchedule } from '#lib/server/reminder-schedule.ts';
+import { startEmailJobs } from '#lib/server/email-jobs.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 const AUTH_PATH = '/api/auth';
 
 export const init: ServerInit = () => {
-	if (!building) startReminderSchedule();
+	if (!building) startEmailJobs();
 };
 
 /** Must match the cookie ThemeToggle sets. Anything unrecognised means "follow the device". */
