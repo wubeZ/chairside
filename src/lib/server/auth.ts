@@ -1,6 +1,7 @@
 import { hash, verify } from '@node-rs/argon2';
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { twoFactor } from 'better-auth/plugins/two-factor';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { BETTER_AUTH_SECRET, DEMO_MODE, ORIGIN, RATE_LIMIT_DISABLED } from '$app/env/private';
 import { getRequestEvent } from '$app/server';
@@ -96,6 +97,14 @@ export const auth = betterAuth({
 		}
 	},
 	plugins: [
+		// Authenticator apps only. Codes by email would depend on an email provider, and there is
+		// no "trust this device" option, because salons often share one tablet at the desk.
+		twoFactor({
+			issuer: m.app_name(),
+			// Better Auth's default is 3 tries in 10 seconds. After 10 wrong codes in a row, the
+			// account is locked for 15 minutes.
+			accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 }
+		}),
 		sveltekitCookies(getRequestEvent) // must stay last
 	]
 });

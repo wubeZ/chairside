@@ -9,6 +9,7 @@ import {
 	listStaffWithoutLogin,
 	setManagerLocations,
 	removeMember,
+	resetTwoFactor,
 	revokeInvitation
 } from '#lib/server/team.ts';
 import {
@@ -114,5 +115,16 @@ export const actions: Actions = {
 		if (refused) return refused;
 		const data = await request.formData();
 		await removeMember(companyId, parseId(data.get('id')));
+	},
+
+	/** For a team member who lost their authenticator app and their backup codes. */
+	resetTwoFactor: async ({ request, locals }) => {
+		const { companyId, user } = requireOwner(locals);
+		const refused = refuseInDemo();
+		if (refused) return refused;
+		const data = await request.formData();
+		const reset = await resetTwoFactor(companyId, user, parseId(data.get('id')));
+		if (!reset) error(400);
+		return { twoFactorResetFor: reset.name };
 	}
 };

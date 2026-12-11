@@ -10,7 +10,8 @@ import {
 import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { createStaff, setStaffActive } from '#lib/server/staff.ts';
 import { db } from '#lib/server/db/index.ts';
-import { company, invitation, session, user } from '#lib/server/db/schema.ts';
+import { listAuditEvents } from '#lib/server/audit.ts';
+import { company, invitation, session, twoFactor, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import {
 	acceptInvitation,
@@ -19,6 +20,7 @@ import {
 	setManagerLocations,
 	listPendingInvitations,
 	removeMember,
+	resetTwoFactor,
 	revokeInvitation,
 	listMembers
 } from './team';
@@ -250,6 +252,73 @@ describe('removing team members', () => {
 		await removeMember(companyId, members.find((row) => row.role === 'admin')!.id);
 		expect(await getMembership(admin.id)).toBeNull();
 		expect(await db.select().from(session).where(eq(session.userId, admin.id))).toEqual([]);
+	});
+});
+
+describe('resetting two-factor authentication', () => {
+	async function turnOnTwoFactor(userId: string) {
+		await db.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, userId));
+		await db
+			.insert(twoFactor)
+			.values({ id: randomUUID(), userId, secret: 'encrypted', backupCodes: 'encrypted' });
+		await db.insert(session).values({
+			id: randomUUID(),
+			token: randomUUID(),
+			userId,
+			expiresAt: new Date(Date.now() + 60_000)
+		});
+	}
+
+	it('turns it off for a team member, signs them out, records it and tells them', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const admin = await createUser();
+		await acceptInvitation(await inviteAndGetToken(companyId, owner.id, admin.email), admin);
+		await turnOnTwoFactor(admin.id);
+		const member = (await listMembers(companyId)).find((row) => row.userId === admin.id)!;
+		expect(member.twoFactorEnabled).toBe(true);
+
+		const result = await resetTwoFactor(companyId, { id: owner.id, name: 'Olive' }, member.id);
+
+		expect(result).toEqual({ name: 'Test' });
+		const [row] = await db.select().from(user).where(eq(user.id, admin.id));
+		expect(row?.twoFactorEnabled).toBe(false);
+		expect(await db.select().from(twoFactor).where(eq(twoFactor.userId, admin.id))).toEqual([]);
+		expect(await db.select().from(session).where(eq(session.userId, admin.id))).toEqual([]);
+
+		const [event] = await listAuditEvents(companyId, { targetId: member.id });
+		expect(event).toMatchObject({
+			action: 'two_factor_reset',
+			actorName: 'Olive',
+			details: { memberName: 'Test' }
+		});
+		expect(sent.findLast((email) => email.to === admin.email)?.text).toContain('Olive reset');
+	});
+
+	it('refuses the owner, people without it, and other companies’ members', async () => {
+		const { owner, companyId } = await createOwnerCompany();
+		const other = await createOwnerCompany();
+		const actor = { id: owner.id, name: 'Olive' };
+		const withIt = await createUser();
+		const without = await createUser();
+		for (const person of [withIt, without]) {
+			await acceptInvitation(await inviteAndGetToken(companyId, owner.id, person.email), person);
+		}
+		await turnOnTwoFactor(owner.id);
+		await turnOnTwoFactor(withIt.id);
+		const members = await listMembers(companyId);
+		const rowFor = (id: string) => members.find((row) => row.userId === id)!.id;
+
+		expect(await resetTwoFactor(companyId, actor, rowFor(owner.id))).toBeNull();
+		expect(await resetTwoFactor(companyId, actor, rowFor(without.id))).toBeNull();
+		expect(await resetTwoFactor(other.companyId, actor, rowFor(withIt.id))).toBeNull();
+
+		const rows = await db
+			.select()
+			.from(user)
+			.where(inArray(user.id, [owner.id, withIt.id]));
+		expect(rows.map((row) => row.twoFactorEnabled)).toEqual([true, true]);
+		expect(await listAuditEvents(companyId)).toEqual([]);
+		expect(await listAuditEvents(other.companyId)).toEqual([]);
 	});
 });
 

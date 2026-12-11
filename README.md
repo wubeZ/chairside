@@ -56,7 +56,8 @@ version, and GitHub shows the one that matches your theme.
   revenue, visits, no-shows and tips per stylist, per location or for the whole company, with
   CSV export.
 - **Teams.** Owners invite admins, managers who run only the locations they're given, and
-  stylists who sign in to see only their own appointments and add formula notes. Every company's data is isolated from every other company's by
+  stylists who sign in to see only their own appointments and add formula notes. Anyone can
+  turn on two-factor authentication with an authenticator app. Every company's data is isolated from every other company's by
   PostgreSQL row-level security.
 
 ## How it's built

@@ -48,6 +48,12 @@
 </svelte:head>
 
 <Toast message={form?.locationsSaved ? m.team_locations_saved() : undefined} source={form} />
+<Toast
+	message={form?.twoFactorResetFor
+		? m.team_two_factor_reset_done({ name: form.twoFactorResetFor })
+		: undefined}
+	source={form}
+/>
 
 <Toast
 	message={form?.invitedEmail
@@ -83,6 +89,9 @@
 									{member.name}
 									{#if member.userId === data.user.id}
 										<span class="font-normal text-fg-muted">{m.team_you()}</span>
+									{/if}
+									{#if member.twoFactorEnabled}
+										<span class="ml-1"><Badge tone="success">{m.team_two_factor_on()}</Badge></span>
 									{/if}
 								</td>
 								<td class="text-fg-muted">{member.email}</td>
@@ -135,6 +144,30 @@
 													</button>
 												</form>
 											</details>
+										{/if}
+										{#if member.role !== 'owner' && member.twoFactorEnabled}
+											<form
+												method="POST"
+												action="?/resetTwoFactor"
+												use:enhance={async ({ cancel }) => {
+													const confirmed = await ask({
+														title: m.team_reset_two_factor_confirm({ name: member.name }),
+														message: m.team_reset_two_factor_detail(),
+														confirmLabel: m.team_reset_two_factor(),
+														danger: true
+													});
+													if (!confirmed) cancel();
+												}}
+											>
+												<input type="hidden" name="id" value={member.id} />
+												<button
+													type="submit"
+													class="btn btn-ghost btn-sm"
+													aria-label={m.team_reset_two_factor_named({ name: member.name })}
+												>
+													{m.team_reset_two_factor()}
+												</button>
+											</form>
 										{/if}
 										{#if member.role !== 'owner'}
 											<form

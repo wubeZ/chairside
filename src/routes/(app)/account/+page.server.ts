@@ -8,7 +8,7 @@ import { describeDevice } from '#lib/user-agent.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, request, parent }) => {
-	requireMember(locals);
+	const { user } = requireMember(locals);
 	const { company } = await parent();
 
 	// Demo visitors share one account, so its sessions would show other visitors' devices.
@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ locals, request, parent }) => {
 
 	// Session tokens never leave the server. The page only needs to know which one is this one.
 	return {
+		twoFactorEnabled: user.twoFactorEnabled ?? false,
 		sessions: sessions
 			.toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
 			.map((session) => ({

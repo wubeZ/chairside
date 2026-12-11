@@ -27,6 +27,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 			actorName: event.actorName,
 			amountMinor: event.details.amountMinor ?? 0,
 			tipMinor: event.details.tipMinor ?? 0,
+			memberName: event.details.memberName ?? '',
 			targetId: event.targetId,
 			when: format.format(event.createdAt)
 		}))

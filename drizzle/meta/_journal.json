@@ -148,6 +148,13 @@
       "when": 1796909625069,
       "tag": "0020_confirm_existing_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797017355130,
+      "tag": "0021_two_factor",
+      "breakpoints": true
     }
   ]
 }

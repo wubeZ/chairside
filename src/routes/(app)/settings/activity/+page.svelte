@@ -27,6 +27,8 @@
 				return m.audit_client_deleted({ actor });
 			case 'clients_exported':
 				return m.audit_clients_exported({ actor });
+			case 'two_factor_reset':
+				return m.audit_two_factor_reset({ actor, name: event.memberName });
 		}
 	}
 </script>

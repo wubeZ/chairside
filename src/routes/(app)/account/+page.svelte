@@ -6,6 +6,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import AuthSubmit from '#lib/components/AuthSubmit.svelte';
+	import TwoFactorSettings from '#lib/components/TwoFactorSettings.svelte';
 	import Badge from '#lib/components/ui/Badge.svelte';
 	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
@@ -122,6 +123,10 @@
 				</div>
 			</form>
 		</section>
+
+		<div class="lg:col-span-2">
+			<TwoFactorSettings enabled={data.twoFactorEnabled} />
+		</div>
 
 		<section aria-labelledby="sessions-heading" class="card overflow-hidden lg:col-span-2">
 			<div class="card-header">
