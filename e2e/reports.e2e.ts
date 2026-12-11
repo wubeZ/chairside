@@ -237,11 +237,15 @@ test('the dashboard shows today, and the client’s history shows what was paid'
 	await expect(page.getByText('Nothing is booked today.')).toBeVisible();
 
 	const now = new Date();
-	const today = [
-		now.getFullYear(),
-		String(now.getMonth() + 1).padStart(2, '0'),
-		String(now.getDate()).padStart(2, '0')
-	].join('-');
+	const pad = (value: number) => String(value).padStart(2, '0');
+	const today = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
+
+	// The second visit has to still be ahead when the dashboard loads, so it starts at least
+	// 10 minutes from now, on the start time field's 5-minute steps. Near midnight there's no
+	// such time left today.
+	const fiveMinutes = 5 * 60_000;
+	const later = new Date(Math.ceil((now.getTime() + 2 * fiveMinutes) / fiveMinutes) * fiveMinutes);
+	test.skip(later.getDate() !== now.getDate(), 'Too close to midnight to book a later visit today');
 
 	// Midnight today has always already started, so this can always be completed.
 	await visit(page, {
@@ -257,7 +261,7 @@ test('the dashboard shows today, and the client’s history shows what was paid'
 		stylist: 'Sam Rivera',
 		service: 'Dry cut',
 		date: today,
-		time: '23:00'
+		time: `${pad(later.getHours())}:${pad(later.getMinutes())}`
 	});
 
 	await page.goto('/dashboard');
