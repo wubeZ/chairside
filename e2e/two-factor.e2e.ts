@@ -40,7 +40,9 @@ async function saveBackupCodes(page: Page, scan = false) {
 	await expect(box.getByRole('heading', { name: 'Save your backup codes' })).toBeFocused();
 	const codes = (
 		await box.getByRole('list', { name: 'Backup codes' }).getByRole('listitem').allTextContents()
-	).map((item) => item.replace(/^\d+/, '').trim());
+	)
+		// Each item starts with its number. Only that is cut, because a code can start with a digit.
+		.map((item, index) => item.slice(String(index + 1).length).trim());
 	expect(codes).toHaveLength(10);
 	if (scan) await expectNoViolations(page, 'backup codes');
 
