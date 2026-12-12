@@ -48,7 +48,7 @@ async function fillBooking(page: Page, booking: Booking = {}) {
 	await page.getByLabel('Search clients').fill(name.split(' ')[0] as string);
 	await page.getByRole('button', { name: `Choose ${name}` }).click();
 	await page.getByLabel(new RegExp(booking.service ?? 'Dry cut')).check();
-	await page.getByLabel('Stylist').selectOption({ label: booking.stylist ?? 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: booking.stylist ?? 'Sam Rivera' });
 	await page.getByLabel('Date').fill(booking.date ?? MONDAY);
 	await page.getByLabel('Start time').fill(booking.time ?? '10:00');
 }
@@ -96,7 +96,7 @@ test('clicking an empty slot starts a booking for that stylist and time', async 
 	await expect(page).toHaveURL(/\/calendar\/new/);
 	await expect(page.getByLabel('Date')).toHaveValue(MONDAY);
 	await expect(page.getByLabel('Start time')).toHaveValue('14:30');
-	await expect(page.getByLabel('Stylist')).toHaveValue(/[0-9a-f-]{36}/);
+	await expect(page.getByLabel('Staff member')).toHaveValue(/[0-9a-f-]{36}/);
 });
 
 test('the booking form suggests the stylist’s free times', async ({ page }) => {
@@ -106,10 +106,10 @@ test('the booking form suggests the stylist’s free times', async ({ page }) =>
 	await page.goto('/calendar/new');
 	await page.waitForLoadState('networkidle');
 	const free = page.getByRole('group', { name: 'Free times' });
-	await expect(free).toContainText('Choose services, a stylist and a date');
+	await expect(free).toContainText('Choose services, a staff member and a date');
 
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByLabel('Date').fill(MONDAY);
 
 	// Sam has Jane at 10:00, so 9:45 would run into her and 10:00 is taken.
@@ -176,7 +176,7 @@ test('out-of-hours bookings and time off warn, but can go ahead', async ({ page 
 
 	const warning = page.getByRole('alert').filter({ hasText: 'Please check before booking' });
 	await expect(warning).toContainText('time off');
-	await expect(warning).toContainText("outside the stylist's working hours");
+	await expect(warning).toContainText("outside the staff member's working hours");
 	await expect(warning).toContainText("outside the location's opening hours");
 	await expect(page).toHaveURL(/\/calendar\/new/);
 
@@ -236,7 +236,7 @@ test('a walk-in client can be created while booking', async ({ page }) => {
 	await page.getByLabel('First name').fill('Walk');
 	await page.getByLabel('Last name').fill('In');
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByLabel('Date').fill(MONDAY);
 	await page.getByLabel('Start time').fill('11:00');
 	await page.getByRole('button', { name: 'Book appointment' }).click();
@@ -418,7 +418,7 @@ test('a chain chooses a location, and each location has its own calendar', async
 
 	await chooseLocation(page, { label: 'Uptown' });
 	await expect(page.getByRole('heading', { name: 'Uptown' })).toBeVisible();
-	await expect(page.getByText('No stylists work at Uptown yet.')).toBeVisible();
+	await expect(page.getByText('No staff work at Uptown yet.')).toBeVisible();
 	await expect(page.getByRole('link', { name: /Jane Doe/ })).toHaveCount(0);
 });
 
@@ -445,7 +445,7 @@ test('stylists are matched by location, even when two locations share a name', a
 		await chooseLocation(page, value as string);
 		await page.waitForLoadState('networkidle');
 		await page.goto('/calendar/new');
-		stylistCounts.push(await page.getByLabel('Stylist').getByRole('option').count());
+		stylistCounts.push(await page.getByLabel('Staff member').getByRole('option').count());
 	}
 
 	// The placeholder option, plus the stylist at only one of the two locations.

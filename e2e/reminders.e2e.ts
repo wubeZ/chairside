@@ -18,7 +18,7 @@ async function book(page: Page, firstName: string, time: string) {
 	await page.getByLabel('Search clients').fill(firstName);
 	await page.getByRole('button', { name: `Choose ${firstName} Doe` }).click();
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByRole('button', { name: 'Book appointment' }).click();
 	const anyway = page.getByRole('button', { name: 'Book anyway' });
 	await expect(anyway.or(page.getByRole('link', { name: 'Week', exact: true }))).toBeVisible();

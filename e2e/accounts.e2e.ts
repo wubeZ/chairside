@@ -202,7 +202,7 @@ test('a new salon gets a setup checklist that ticks off as it goes', async ({ pa
 	await page.goto('/dashboard');
 	await expect(checklist).toContainText('1 of 5 done');
 	await expect(checklist.getByRole('link', { name: /Add your services/ })).toContainText('Done');
-	await expect(checklist.getByRole('link', { name: /Add your stylists/ })).toContainText(
+	await expect(checklist.getByRole('link', { name: /Add your staff/ })).toContainText(
 		'Not done yet'
 	);
 });

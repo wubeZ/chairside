@@ -37,7 +37,7 @@ async function addPaidVisit(page: Page) {
 	await page.getByLabel('Search clients').fill('Jane');
 	await page.getByRole('button', { name: 'Choose Jane Doe' }).click();
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByRole('button', { name: 'Book appointment' }).click();
 	await expect(page).toHaveURL(/\/calendar\?date=/);
 
@@ -145,7 +145,7 @@ test('a client with upcoming appointments can’t be deleted', async ({ page }) 
 	await page.getByLabel('Search clients').fill('Jane');
 	await page.getByRole('button', { name: 'Choose Jane Doe' }).click();
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByRole('button', { name: 'Book appointment' }).click();
 	await expect(page).toHaveURL(/\/calendar\?date=/);
 

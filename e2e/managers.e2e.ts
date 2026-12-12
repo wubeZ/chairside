@@ -48,7 +48,7 @@ async function book(page: Page, client: string, stylist: string, time: string) {
 	await page.getByLabel('First name').fill(firstName);
 	await page.getByLabel('Last name').fill(lastName);
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: stylist });
+	await page.getByLabel('Staff member').selectOption({ label: stylist });
 	await page.getByLabel('Date').fill(DAY);
 	await page.getByLabel('Start time').fill(time);
 	await page.getByRole('button', { name: 'Book appointment' }).click();
