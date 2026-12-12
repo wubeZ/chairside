@@ -19,6 +19,11 @@
 			hint: () => m.setup_step_team_hint(),
 			href: resolve('/(app)/staff')
 		},
+		online: {
+			title: () => m.setup_step_online(),
+			hint: () => m.setup_step_online_hint(),
+			href: resolve('/(app)/settings/online-booking')
+		},
 		clients: {
 			title: () => m.setup_step_clients(),
 			hint: () => m.setup_step_clients_hint(),

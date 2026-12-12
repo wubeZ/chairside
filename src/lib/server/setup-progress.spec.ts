@@ -7,6 +7,7 @@ import { createCompany, listLocations } from '#lib/server/company.ts';
 import { db } from '#lib/server/db/index.ts';
 import { company, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { updateBookingSettings } from '#lib/server/online-booking.ts';
 import { createService, listServices } from '#lib/server/services.ts';
 import { addStaffToLocation, createStaff, setStaffServices } from '#lib/server/staff.ts';
 import { getSetupProgress } from './setup-progress';
@@ -37,12 +38,16 @@ afterAll(async () => {
 });
 
 const doneSteps = async (companyId: string) =>
-	(await getSetupProgress(companyId)).steps.filter((s) => s.done).map((s) => s.step);
+	(await getSetupProgress(companyId, { online: true })).steps
+		.filter((s) => s.done)
+		.map((s) => s.step);
 
 describe('getSetupProgress', () => {
 	it('ticks off each step as the company does it', async () => {
 		const companyId = await createTestCompany();
-		expect(await getSetupProgress(companyId)).toMatchObject({ complete: false });
+		expect(await getSetupProgress(companyId, { online: true })).toMatchObject({
+			complete: false
+		});
 		expect(await doneSteps(companyId)).toEqual([]);
 
 		await createService(companyId, {
@@ -62,6 +67,17 @@ describe('getSetupProgress', () => {
 		await setStaffServices(companyId, staffId, [cut!.id]);
 		expect(await doneSteps(companyId)).toEqual(['services', 'team']);
 
+		await updateBookingSettings(companyId, {
+			enabled: true,
+			slug: `salon-${randomUUID().slice(0, 8)}`,
+			minNoticeMinutes: 120,
+			maxDaysAhead: 60,
+			cancelCutoffHours: 24,
+			serviceIds: [cut!.id],
+			staffIds: [staffId]
+		});
+		expect(await doneSteps(companyId)).toEqual(['services', 'team', 'online']);
+
 		const clientId = await createClient(companyId, {
 			firstName: 'Jane',
 			lastName: '',
@@ -70,7 +86,7 @@ describe('getSetupProgress', () => {
 			preferences: '',
 			allergies: ''
 		});
-		expect(await doneSteps(companyId)).toEqual(['services', 'team', 'clients']);
+		expect(await doneSteps(companyId)).toEqual(['services', 'team', 'online', 'clients']);
 
 		await createAppointment(companyId, place!.id, {
 			client: { id: clientId },
@@ -81,7 +97,7 @@ describe('getSetupProgress', () => {
 			notes: '',
 			confirmed: true
 		});
-		expect(await getSetupProgress(companyId)).toMatchObject({ complete: true });
+		expect(await getSetupProgress(companyId, { online: true })).toMatchObject({ complete: true });
 	});
 
 	it('does not count another company’s data', async () => {
@@ -90,5 +106,11 @@ describe('getSetupProgress', () => {
 		const fresh = await createTestCompany();
 
 		expect(await doneSteps(fresh)).toEqual([]);
+	});
+
+	it('leaves out the online booking step for people who can’t change it', async () => {
+		const companyId = await createTestCompany();
+		const { steps } = await getSetupProgress(companyId, { online: false });
+		expect(steps.map((entry) => entry.step)).toEqual(['services', 'team', 'clients', 'booking']);
 	});
 });

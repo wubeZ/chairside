@@ -18,7 +18,9 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 		getDashboard(companyId, scope, instant),
 		listLocations(companyId),
 		// Setting up services, staff and locations is for owners and admins.
-		member.role === 'manager' ? null : getSetupProgress(companyId)
+		member.role === 'manager'
+			? null
+			: getSetupProgress(companyId, { online: member.role === 'owner' })
 	]);
 
 	// The greeting follows the location's clock. With all locations, the first one's is close enough.

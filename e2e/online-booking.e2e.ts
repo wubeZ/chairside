@@ -8,35 +8,60 @@ test('an owner turns online booking on at a suggested address', async ({ page })
 	const suffix = randomUUID().slice(0, 8);
 	const slug = `booking-salon-${suffix}`;
 	await createOwner(page, `Booking Salon ${suffix}`);
-	await page.getByRole('link', { name: 'Online booking' }).click();
+	await page.getByRole('link', { name: 'Online booking', exact: true }).click();
 	await expect(page).toHaveURL('/settings/online-booking');
 
 	// The address is suggested from the salon's name.
-	await expect(page.getByLabel('Address')).toHaveValue(slug);
+	await expect(page.getByLabel('Web address')).toHaveValue(slug);
 	await expect(page.getByText(`/book/${slug}`)).toBeVisible();
 
 	// It can't be switched on without an address.
-	await page.getByLabel('Address').fill('');
+	await page.getByLabel('Web address').fill('');
 	await page.getByLabel('Take bookings online').check();
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	await expect(page.getByText('Choose an address before turning online booking on.')).toBeVisible();
 
-	await page.getByLabel('Address').fill('Bad Address!');
+	await page.getByLabel('Web address').fill('Bad Address!');
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	await expect(page.getByText('Use 3 to 40 lowercase letters')).toBeVisible();
 
-	await page.getByLabel('Address').fill(slug);
-	await page.getByLabel('Earliest booking').selectOption({ label: '1 hour' });
+	// Saved with booking still off, the owner can preview the page. Nobody else can see it.
+	await page.getByLabel('Take bookings online').uncheck();
+	await page.getByLabel('Web address').fill(slug);
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	const preview = page.getByRole('link', { name: 'Preview your booking page' });
+	await expect(preview).toHaveAttribute('href', `/book/${slug}`);
+	const previewPage = await page.context().newPage();
+	await previewPage.goto(`/book/${slug}`);
+	await expect(
+		previewPage.getByText('Preview. Only you can see this page until you turn on online booking.')
+	).toBeVisible();
+	await previewPage.close();
+
+	await page.getByLabel('Take bookings online').check();
+	await page.getByLabel('Earliest booking').selectOption({ label: '1 hour' });
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Your booking page is live.' })
+	).toBeVisible();
 
 	await page.reload();
 	await expect(page.getByLabel('Take bookings online')).toBeChecked();
 	await expect(page.getByLabel('Earliest booking')).toHaveValue('60');
+	await expect(page.getByRole('heading', { name: 'Your booking page is live' })).toBeVisible();
+	await expect(page.getByLabel('Booking page link')).toHaveValue(new RegExp(`/book/${slug}$`));
+	await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'QR code for your booking page' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Open your booking page' })).toHaveAttribute(
 		'href',
 		`/book/${slug}`
 	);
+	await expectNoViolations(page, 'online booking settings, live');
+
+	// Saving again is an ordinary save.
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
 });
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -93,7 +118,9 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	await page.goto('/settings/online-booking');
 	await page.getByLabel('Take bookings online').check();
 	await page.getByRole('button', { name: 'Save changes' }).click();
-	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Your booking page is live.' })
+	).toBeVisible();
 
 	// The client isn't signed in: a separate browser context, with no cookies.
 	const fresh = async () =>

@@ -1,11 +1,20 @@
 import { isNull } from 'drizzle-orm';
-import { appointment, client, service, staffLocationHours } from '#lib/server/db/schema.ts';
+import {
+	appointment,
+	client,
+	company,
+	service,
+	staffLocationHours
+} from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 
-export type SetupStep = 'services' | 'team' | 'clients' | 'booking';
+export type SetupStep = 'services' | 'team' | 'online' | 'clients' | 'booking';
 
-/** Which first-run steps a company has done, in the order the checklist shows them. */
-export async function getSetupProgress(companyId: string) {
+/**
+ * Which first-run steps a company has done, in the order the checklist shows them. Only owners
+ * can change online booking, so the step for it is left out for everyone else.
+ */
+export async function getSetupProgress(companyId: string, options: { online: boolean }) {
 	return withTenant(companyId, async (tx) => {
 		const exists = async (rows: Promise<unknown[]>) => (await rows).length > 0;
 
@@ -18,10 +27,12 @@ export async function getSetupProgress(companyId: string) {
 			tx.select({ id: client.id }).from(client).where(isNull(client.deletedAt)).limit(1)
 		);
 		const booking = await exists(tx.select({ id: appointment.id }).from(appointment).limit(1));
+		const [settings] = await tx.select({ online: company.bookingEnabled }).from(company);
 
 		const steps: { step: SetupStep; done: boolean }[] = [
 			{ step: 'services', done: services },
 			{ step: 'team', done: team },
+			...(options.online ? [{ step: 'online' as const, done: settings?.online ?? false }] : []),
 			{ step: 'clients', done: clients },
 			{ step: 'booking', done: booking }
 		];
