@@ -95,6 +95,10 @@
 		{#if page.data.demo}
 			<DemoNotice class="mt-4">{m.demo_booking_notice()}</DemoNotice>
 		{/if}
+		{#if data.preview}
+			<!-- The same quiet notice as the demo's: this page behaves differently from the real one. -->
+			<DemoNotice class="mt-4">{m.booking_preview_notice()}</DemoNotice>
+		{/if}
 	</header>
 
 	<main>

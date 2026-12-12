@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ExternalLink } from '@lucide/svelte';
+	import { CircleCheck, Copy, ExternalLink, Eye } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import {
 		BOOKING_CUTOFF_HOURS,
@@ -7,10 +7,12 @@
 		BOOKING_WINDOW_DAYS
 	} from '#lib/booking-options.ts';
 	import Field from '#lib/components/Field.svelte';
+	import QrCode from '#lib/components/QrCode.svelte';
 	import SelectField from '#lib/components/SelectField.svelte';
 	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Toast from '#lib/components/ui/Toast.svelte';
 	import { keepValues } from '#lib/forms.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -48,6 +50,20 @@
 				: m.booking_settings_cancel_before({ time: hours(count) })
 	}));
 
+	const liveUrl = $derived(settings.slug ? `${data.bookingBase}${settings.slug}` : '');
+	let linkInput = $state<HTMLInputElement>();
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(liveUrl);
+			showToast(m.booking_settings_copied());
+		} catch {
+			// Some browsers refuse without a secure page; selecting it lets the owner copy by hand.
+			linkInput?.select();
+			showToast(m.booking_settings_copy_failed());
+		}
+	}
+
 	// The saved address, or a suggestion from the company name; editable, and reset after saving.
 	let slug = $derived(
 		form && 'values' in form && form.values ? (form.values.slug ?? '') : data.suggestedSlug
@@ -58,7 +74,14 @@
 	<title>{m.booking_settings_title()} - {m.app_name()}</title>
 </svelte:head>
 
-<Toast message={form && 'saved' in form ? m.common_saved() : undefined} source={form} />
+<Toast
+	message={form && 'saved' in form
+		? form.wentLive
+			? m.booking_settings_went_live()
+			: m.common_saved()
+		: undefined}
+	source={form}
+/>
 
 <PageHeader title={m.booking_settings_title()} description={m.booking_settings_intro()} />
 
@@ -89,16 +112,63 @@
 			error={errors?.slug}
 		/>
 		{#if settings.enabled && settings.slug}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- the public page, by its full address -->
-			<a
-				class="link inline-flex items-center gap-1.5 text-sm"
-				href="/book/{settings.slug}"
-				target="_blank"
+			<div
+				class="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:items-start"
 			>
-				{m.booking_settings_open()}
-				<ExternalLink class="size-3.5" aria-hidden="true" />
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<div class="min-w-0 flex-1 space-y-3">
+					<h3 class="flex items-center gap-2 font-medium text-fg">
+						<CircleCheck class="size-5 text-success" aria-hidden="true" />
+						{m.booking_settings_live()}
+					</h3>
+					<p class="text-sm text-fg-muted">{m.booking_settings_live_hint()}</p>
+					<div class="flex flex-wrap gap-2">
+						<label class="min-w-0 flex-1 basis-64">
+							<span class="sr-only">{m.booking_settings_link_label()}</span>
+							<input
+								bind:this={linkInput}
+								class="input w-full"
+								readonly
+								value={liveUrl}
+								onfocus={(event) => event.currentTarget.select()}
+							/>
+						</label>
+						<button type="button" class="btn btn-primary" onclick={copyLink}>
+							<Copy class="size-4" aria-hidden="true" />
+							{m.booking_settings_copy()}
+						</button>
+					</div>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- the public page, by its full address -->
+					<a
+						class="link inline-flex items-center gap-1.5 text-sm"
+						href="/book/{settings.slug}"
+						target="_blank"
+					>
+						{m.booking_settings_open()}
+						<ExternalLink class="size-3.5" aria-hidden="true" />
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				</div>
+				<figure class="flex shrink-0 flex-col items-center gap-2 sm:w-44">
+					<QrCode value={liveUrl} label={m.booking_settings_qr_label()} />
+					<figcaption class="text-center text-xs text-fg-muted">
+						{m.booking_settings_qr_hint()}
+					</figcaption>
+				</figure>
+			</div>
+		{:else if settings.slug}
+			<div class="text-sm">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- the public page, by its full address -->
+				<a
+					class="link inline-flex items-center gap-1.5"
+					href="/book/{settings.slug}"
+					target="_blank"
+				>
+					<Eye class="size-4" aria-hidden="true" />
+					{m.booking_settings_preview()}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<p class="mt-1 text-fg-muted">{m.booking_settings_preview_hint()}</p>
+			</div>
 		{/if}
 	</section>
 

@@ -31,6 +31,7 @@ export const actions: Actions = {
 		}
 
 		const { slug, ...rest } = parsed.data;
+		const before = await getBookingSettings(companyId);
 		const result = await updateBookingSettings(companyId, { ...rest, slug: slug || null });
 		if (result === 'slug_taken') {
 			return fail(400, {
@@ -38,6 +39,7 @@ export const actions: Actions = {
 				values: formValues(data)
 			});
 		}
-		return { saved: true };
+		// Going live gets its own message, rather than the usual "Changes saved."
+		return { saved: true, wentLive: rest.enabled && !before.enabled };
 	}
 };

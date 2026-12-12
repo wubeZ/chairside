@@ -188,7 +188,7 @@ test('blank company settings show a field error', async ({ page }) => {
 test('a new salon gets a setup checklist that ticks off as it goes', async ({ page }) => {
 	await createOwner(page, 'Checklist Salon');
 	const checklist = page.getByRole('region', { name: 'Get your salon ready' });
-	await expect(checklist).toContainText('0 of 4 done');
+	await expect(checklist).toContainText('0 of 5 done');
 
 	await checklist.getByRole('link', { name: /Add your services/ }).click();
 	await expect(page).toHaveURL('/services/new');
@@ -200,7 +200,7 @@ test('a new salon gets a setup checklist that ticks off as it goes', async ({ pa
 	await expect(page).toHaveURL('/services');
 
 	await page.goto('/dashboard');
-	await expect(checklist).toContainText('1 of 4 done');
+	await expect(checklist).toContainText('1 of 5 done');
 	await expect(checklist.getByRole('link', { name: /Add your services/ })).toContainText('Done');
 	await expect(checklist.getByRole('link', { name: /Add your stylists/ })).toContainText(
 		'Not done yet'

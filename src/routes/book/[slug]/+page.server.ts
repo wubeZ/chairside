@@ -10,6 +10,7 @@ import { logHeldBack, releaseEmail, takeEmail } from '#lib/server/email-limits.t
 import {
 	bookOnline,
 	findBookingCompany,
+	getBookingSettings,
 	getFreeTimes,
 	getOnlineBooking,
 	getPublicSalon
@@ -104,16 +105,29 @@ async function emailConfirmation(
 	}
 }
 
-async function salonFor(slug: string) {
-	const companyId = await findBookingCompany(slug);
+/**
+ * The salon at this address while it takes bookings. Its owner also sees it before that, as a
+ * preview that can't take bookings, once the address is saved.
+ */
+async function salonFor(slug: string, locals: App.Locals) {
+	let companyId = await findBookingCompany(slug);
+	let preview = false;
+	const member = locals.membership;
+	if (!companyId && member?.role === 'owner') {
+		const settings = await getBookingSettings(member.companyId);
+		if (settings.slug === slug) {
+			companyId = member.companyId;
+			preview = true;
+		}
+	}
 	const salon = companyId ? await getPublicSalon(companyId) : null;
-	return companyId && salon ? { companyId, salon } : null;
+	return companyId && salon ? { companyId, salon, preview } : null;
 }
 
-export const load: PageServerLoad = async ({ params, url, getClientAddress }) => {
-	const found = await salonFor(params.slug);
+export const load: PageServerLoad = async ({ params, url, getClientAddress, locals }) => {
+	const found = await salonFor(params.slug, locals);
 	if (!found) error(404, m.booking_closed());
-	const { companyId, salon } = found;
+	const { companyId, salon, preview } = found;
 
 	const choices = readChoices(url, salon);
 	const money = (minor: number) => formatMoney(minor, salon.currency, salon.locale);
@@ -142,6 +156,7 @@ export const load: PageServerLoad = async ({ params, url, getClientAddress }) =>
 	const chosenTime = times?.find((row) => row.time === choices.time) ?? null;
 
 	return {
+		preview,
 		salonName: salon.name,
 		currency: salon.currency,
 		locale: salon.locale,
@@ -192,10 +207,11 @@ export const load: PageServerLoad = async ({ params, url, getClientAddress }) =>
 };
 
 export const actions: Actions = {
-	book: async ({ params, url, request, getClientAddress }) => {
-		const found = await salonFor(params.slug);
+	book: async ({ params, url, request, getClientAddress, locals }) => {
+		const found = await salonFor(params.slug, locals);
 		if (!found) error(404, m.booking_closed());
 		const { companyId, salon } = found;
+		if (found.preview) return fail(400, { message: m.booking_preview_no_booking() });
 
 		if (!bookings.take(clientKey(getClientAddress()))) {
 			return fail(429, { message: m.booking_too_many() });
