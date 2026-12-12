@@ -59,7 +59,7 @@ test('reports download every completed visit in the period', async ({ page }) =>
 	await page.getByLabel('First name').fill('Jane');
 	await page.getByLabel('Last name').fill('Doe');
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByRole('button', { name: 'Book appointment' }).click();
 	const anyway = page.getByRole('button', { name: 'Book anyway' });
 	await expect(anyway.or(page.getByRole('link', { name: 'Week', exact: true }))).toBeVisible();

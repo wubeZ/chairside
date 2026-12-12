@@ -156,7 +156,7 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await page.getByLabel('Search clients').fill('Jane');
 	await page.getByRole('button', { name: 'Choose Jane Doe' }).click();
 	await page.getByLabel(/Dry cut/).check();
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByRole('button', { name: 'Book appointment' }).click();
 	await expect(page.getByRole('button', { name: 'Book anyway' })).toBeVisible();
 	await expectNoViolations(page, 'booking warnings');

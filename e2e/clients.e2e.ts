@@ -117,7 +117,7 @@ test('formula notes are kept per visit, newest first', async ({ page }) => {
 	await expect(page.getByText('Add a formula or visit notes.')).toBeVisible();
 
 	await page.getByLabel('Visit date').fill('2026-03-01');
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByLabel('Formula', { exact: true }).fill('7N + 20 vol, 35 min');
 	await page.getByRole('button', { name: 'Add note' }).click();
 	await expect(page.getByRole('listitem').filter({ hasText: '7N + 20 vol' })).toContainText(
@@ -154,7 +154,7 @@ test('a formula note can be corrected', async ({ page }) => {
 
 	await addClient(page, 'Jane', 'Doe');
 	await page.getByLabel('Visit date').fill('2026-03-01');
-	await page.getByLabel('Stylist').selectOption({ label: 'Sam Rivera' });
+	await page.getByLabel('Staff member').selectOption({ label: 'Sam Rivera' });
 	await page.getByLabel('Formula', { exact: true }).fill('7N + 20 vol');
 	await page.getByRole('button', { name: 'Add note' }).click();
 	const history = page.getByRole('region', { name: 'Visit history' });
@@ -163,7 +163,7 @@ test('a formula note can be corrected', async ({ page }) => {
 	await history.getByRole('link', { name: 'Edit note from Mar 1, 2026' }).click();
 	const form = page.getByRole('form', { name: 'Edit note from Mar 1, 2026' });
 	await expect(form.getByLabel('Formula', { exact: true })).toHaveValue('7N + 20 vol');
-	await expect(form.getByLabel('Stylist')).toHaveValue(/[0-9a-f-]{36}/);
+	await expect(form.getByLabel('Staff member')).toHaveValue(/[0-9a-f-]{36}/);
 
 	// Clearing both fields is refused, and the form stays open with the error.
 	await form.getByLabel('Formula', { exact: true }).fill('');
@@ -172,7 +172,7 @@ test('a formula note can be corrected', async ({ page }) => {
 
 	await form.getByLabel('Visit date').fill('2026-03-02');
 	await form.getByLabel('Formula', { exact: true }).fill('6N + 20 vol');
-	await form.getByLabel('Stylist').selectOption({ label: 'Not recorded' });
+	await form.getByLabel('Staff member').selectOption({ label: 'Not recorded' });
 	await form.getByRole('button', { name: 'Save note' }).click();
 
 	await expect(form).toHaveCount(0);

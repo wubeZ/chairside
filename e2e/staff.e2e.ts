@@ -23,7 +23,7 @@ async function addLocation(page: Page, name: string) {
 
 test('a staff member is created and their profile edited', async ({ page }) => {
 	await createOwner(page, 'Staff Salon');
-	await page.getByRole('link', { name: 'Staff' }).click();
+	await page.getByRole('link', { name: 'Staff', exact: true }).click();
 	await expect(page.getByText('No staff yet.')).toBeVisible();
 
 	await addStaff(page, 'Sam Rivera', 'Senior stylist');

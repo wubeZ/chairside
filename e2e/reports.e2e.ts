@@ -41,7 +41,7 @@ async function visit(
 	await page.getByLabel('First name').fill(firstName);
 	await page.getByLabel('Last name').fill(lastName);
 	await page.getByLabel(new RegExp(options.service)).check();
-	await page.getByLabel('Stylist').selectOption({ label: options.stylist });
+	await page.getByLabel('Staff member').selectOption({ label: options.stylist });
 	await page.getByLabel('Date').fill(options.date);
 	await page.getByLabel('Start time').fill(options.time ?? '10:00');
 	await page.getByRole('button', { name: 'Book appointment' }).click();
@@ -118,7 +118,7 @@ test('reports show revenue, stylists, services and clients for a period', async 
 	await expect(statValue(page, 'Average per visit')).toHaveText('$37.75');
 	await expect(statValue(page, 'New clients')).toHaveText('2');
 
-	const stylists = page.getByRole('region', { name: 'By stylist' });
+	const stylists = page.getByRole('region', { name: 'By staff member' });
 	await expect(stylists.getByRole('row').nth(1)).toContainText('Alex Kim');
 	await expect(stylists.getByRole('row').nth(1)).toContainText('$40.00');
 	await expect(stylists.getByRole('row').nth(2)).toContainText('$35.50');
