@@ -150,9 +150,19 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	const date = nextWeekday();
 	await visitor.getByLabel('Day').fill(date);
 	await visitor.getByRole('button', { name: 'Show free times' }).click();
-	await visitor.getByRole('link', { name: '9:00 AM' }).click();
+	// Times are grouped by part of the day.
+	await expect(visitor.getByRole('heading', { name: 'Morning' })).toBeVisible();
 	await expect(
-		visitor.getByText(/Dry cut on .* at 9:00 AM, with the first stylist free\./)
+		visitor
+			.getByRole('list', { name: 'Afternoon' })
+			.getByRole('link', { name: '2:00 PM', exact: true })
+	).toBeVisible();
+	await visitor
+		.getByRole('list', { name: 'Morning' })
+		.getByRole('link', { name: '9:00 AM' })
+		.click();
+	await expect(
+		visitor.getByText(/Dry cut on .* at 9:00 AM, with any available stylist\./)
 	).toBeVisible();
 	await expectNoViolations(visitor, 'booking details');
 
