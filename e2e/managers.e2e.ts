@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
+	PASSWORD,
 	acceptConfirmations,
-	confirmEmail,
+	addStaffMember,
 	chooseLocation,
+	confirmEmail,
 	createOwner,
 	emailedLink,
 	expectNoViolations,
-	PASSWORD,
 	uniqueEmail
 } from './helpers';
 
@@ -33,11 +34,7 @@ async function addLocation(page: Page, name: string) {
 
 /** Adds a stylist at one location, and returns their staff page. */
 async function addStylist(page: Page, name: string, locationName: string) {
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill(name);
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	await page.getByRole('button', { name: `Add to ${locationName}` }).click();
+	await addStaffMember(page, name, { locations: [locationName] });
 	await expect(page.getByRole('button', { name: `Remove from ${locationName}` })).toBeVisible();
 	return page.url();
 }

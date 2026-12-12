@@ -98,11 +98,15 @@ test('every page in the app meets WCAG AA, with real data and error states', asy
 	await expectNoViolations(page, 'edit service');
 
 	await page.goto('/staff/new');
+	await expectNoViolations(page, 'new staff member');
 	await page.getByLabel('Name').fill('Sam Rivera');
+	await page.getByRole('checkbox', { name: 'Downtown', exact: true }).check();
 	await page.getByRole('button', { name: 'Create staff member' }).click();
 	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	await page.getByRole('button', { name: 'Add to Downtown' }).click();
 	await expect(page.getByRole('button', { name: 'Remove from Downtown' })).toBeVisible();
+	// No services chosen yet, so the page says what's missing.
+	await expect(page.getByText("Sam Rivera can't be booked yet.")).toBeVisible();
+	await expectNoViolations(page, 'staff member who cannot be booked yet');
 	await page.getByLabel('First day off').fill('2030-02-01');
 	await page.getByLabel('Last day off').fill('2030-02-02');
 	await page.getByLabel('Note (optional)').fill('Holiday');

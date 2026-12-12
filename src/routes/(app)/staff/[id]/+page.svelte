@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { CalendarOff, MapPin, Plus, Trash2, UserX, UserCheck } from '@lucide/svelte';
+	import { CalendarOff, CircleAlert, MapPin, Plus, Trash2, UserX, UserCheck } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import OpeningHoursEditor from '#lib/components/OpeningHoursEditor.svelte';
@@ -12,6 +15,7 @@
 	import { formatTimeOff } from '#lib/dates.ts';
 	import { keepValues } from '#lib/forms.ts';
 	import { ask } from '#lib/confirm.svelte.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -29,6 +33,28 @@
 			}))
 			.filter(({ location, assignment }) => location.isActive || assignment)
 	);
+
+	// Someone can be booked once they work somewhere and do at least one service.
+	const missingLocation = $derived(data.hours.length === 0);
+	const missingServices = $derived(data.serviceIds.length === 0);
+
+	// Straight after adding someone, say whether they can be booked, then tidy the address so a
+	// reload doesn't say it again.
+	onMount(() => {
+		if (!page.url.searchParams.has('added')) return;
+		const workplaces = data.allLocations
+			.filter((place) => data.hours.some((row) => row.locationId === place.id))
+			.map((place) => place.name);
+		showToast(
+			missingLocation || missingServices
+				? m.staff_added({ name: person.name })
+				: m.staff_bookable_now({
+						name: person.name,
+						locations: new Intl.ListFormat(locale, { type: 'conjunction' }).format(workplaces)
+					})
+		);
+		replaceState(resolve('/(app)/staff/[id]', { id: person.id }), page.state);
+	});
 </script>
 
 <svelte:head>
@@ -53,6 +79,22 @@
 		{/if}
 	{/snippet}
 </PageHeader>
+
+{#if person.isActive && (missingLocation || missingServices)}
+	<div
+		class="mb-6 flex items-start gap-3 rounded-xl border border-border bg-warning-soft p-4 text-sm"
+	>
+		<CircleAlert class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+		<p>
+			<span class="font-medium">{m.staff_not_bookable({ name: person.name })}</span>
+			{missingLocation && missingServices
+				? m.staff_not_bookable_both()
+				: missingLocation
+					? m.staff_not_bookable_location()
+					: m.staff_not_bookable_services()}
+		</p>
+	</div>
+{/if}
 
 <div class="grid gap-6 lg:grid-cols-2">
 	<section aria-labelledby="profile-heading" class="card">
@@ -114,7 +156,8 @@
 		<div class="card-header">
 			<h2 id="hours-heading" class="section-title">{m.staff_hours_title()}</h2>
 		</div>
-		<div class="card-body grid gap-4 xl:grid-cols-2">
+		<!-- The hours table needs about 30rem, so two locations sit side by side only on wide screens. -->
+		<div class="card-body grid gap-4 2xl:grid-cols-2">
 			{#each locationRows as { location, assignment } (location.id)}
 				<div class="rounded-lg border border-border p-4" role="group" aria-label={location.name}>
 					<h3 class="flex items-center gap-2 font-medium">

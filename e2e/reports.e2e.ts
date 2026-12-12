@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, chooseLocation, createOwner, signIn, signOut } from './helpers';
+import {
+	acceptConfirmations,
+	addStaffMember,
+	chooseLocation,
+	createOwner,
+	signIn,
+	signOut
+} from './helpers';
 
 async function addService(page: Page, name: string, price: string) {
 	await page.goto('/services/new');
@@ -11,12 +18,7 @@ async function addService(page: Page, name: string, price: string) {
 }
 
 async function addStylist(page: Page, name: string, location: string) {
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill(name);
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	await page.getByRole('button', { name: `Add to ${location}` }).click();
-	await expect(page.getByRole('button', { name: `Remove from ${location}` })).toBeVisible();
+	await addStaffMember(page, name, { locations: [location] });
 }
 
 /** Books, and completes with a payment when an amount is given. Returns the appointment page. */

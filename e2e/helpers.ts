@@ -42,6 +42,33 @@ export async function createOwner(page: Page, companyName: string, locationName 
 	return email;
 }
 
+/**
+ * Adds a staff member from the new staff form, at the given locations and doing the given
+ * services, and waits for their page. With no locations given, they're added to none, even in a
+ * salon with one location, where the form ticks it already.
+ */
+export async function addStaffMember(
+	page: Page,
+	name: string,
+	options: { locations?: string[]; services?: string[]; title?: string } = {}
+) {
+	await page.goto('/staff/new');
+	await page.getByLabel('Name').fill(name);
+	if (options.title) await page.getByLabel('Job title').fill(options.title);
+	const places = page.getByRole('group', { name: 'Works at' });
+	for (const box of await places.getByRole('checkbox').all()) await box.uncheck();
+	for (const place of options.locations ?? []) {
+		await places.getByRole('checkbox', { name: place, exact: true }).first().check();
+	}
+	const services = page.getByRole('group', { name: 'Services they do' });
+	for (const service of options.services ?? []) {
+		const escaped = service.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		await services.getByRole('checkbox', { name: new RegExp(`^${escaped}( |$)`) }).check();
+	}
+	await page.getByRole('button', { name: 'Create staff member' }).click();
+	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
+}
+
 export async function signIn(page: Page, email: string, password = PASSWORD) {
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);

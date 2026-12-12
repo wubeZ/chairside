@@ -1,10 +1,11 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+	PASSWORD,
 	acceptConfirmations,
+	addStaffMember,
 	confirmEmail,
 	createOwner,
 	emailedLink,
-	PASSWORD,
 	signOut,
 	uniqueEmail
 } from './helpers';
@@ -29,15 +30,7 @@ async function addPaidVisit(page: Page) {
 	await page.getByRole('button', { name: 'Create service' }).click();
 	await expect(page).toHaveURL('/services');
 
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill('Sam Rivera');
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	await page.getByRole('button', { name: 'Add to Downtown' }).click();
-	await expect(page.getByRole('button', { name: 'Remove from Downtown' })).toBeVisible();
-	await page.getByLabel('Dry cut').check();
-	await page.getByRole('button', { name: 'Save services' }).click();
-	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await addStaffMember(page, 'Sam Rivera', { locations: ['Downtown'], services: ['Dry cut'] });
 
 	await page.goto('/calendar/new?date=2026-02-02&time=10:00');
 	await page.waitForLoadState('networkidle');

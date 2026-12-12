@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+	PASSWORD,
 	acceptConfirmations,
+	addStaffMember,
 	confirmEmail,
 	createOwner,
 	emailedLink,
 	expectNoViolations,
-	PASSWORD,
 	uniqueEmail
 } from './helpers';
 
@@ -21,12 +22,7 @@ async function addService(page: Page, name: string) {
 }
 
 async function addStylist(page: Page, name: string) {
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill(name);
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	await page.getByRole('button', { name: 'Add to Downtown' }).click();
-	await expect(page.getByRole('button', { name: 'Remove from Downtown' })).toBeVisible();
+	await addStaffMember(page, name, { locations: ['Downtown'] });
 }
 
 /** Books a new client with a stylist, and returns the appointment's page. */
