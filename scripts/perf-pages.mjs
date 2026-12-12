@@ -2,7 +2,7 @@
 /**
  * Times the main pages for the large salon that scripts/seed-large.mjs creates. Each page is
  * loaded six times, and the first load is dropped. Pass "all" to time the all-locations view;
- * otherwise the owner switches to one location first. See "Checking performance" in the README.
+ * otherwise the owner switches to one location first. See docs/performance.md.
  *
  * Usage: node scripts/perf-pages.mjs [all]
  */
