@@ -58,6 +58,22 @@
 			services: data.services.filter((row) => row.category === category)
 		}))
 	);
+
+	// A day's times split into morning, afternoon and evening, so a long day is easier to scan.
+	const TIME_GROUPS = [
+		{ name: 'morning', label: () => m.booking_morning(), before: '12:00' },
+		{ name: 'afternoon', label: () => m.booking_afternoon(), before: '17:00' },
+		{ name: 'evening', label: () => m.booking_evening(), before: '24:00' }
+	] as const;
+	const timeGroups = $derived(
+		TIME_GROUPS.map((group, index) => ({
+			...group,
+			slots: (data.times ?? []).filter(
+				(slot) =>
+					slot.time < group.before && (index === 0 || slot.time >= TIME_GROUPS[index - 1]!.before)
+			)
+		})).filter((group) => group.slots.length > 0)
+	);
 </script>
 
 <svelte:head>
@@ -176,23 +192,28 @@
 			{#if choices.locationId && data.stylists.length > 0}
 				<fieldset class="space-y-3">
 					<legend class="section-title">{m.booking_choose_stylist()}</legend>
-					<div class="flex flex-wrap gap-x-6 gap-y-2">
-						<label class="flex items-center gap-2">
-							<input type="radio" name="stylist" value="" checked={!choices.staffId} />
-							{m.booking_anyone()}
-						</label>
-						{#each data.stylists as person (person.id)}
-							<label class="flex items-center gap-2">
-								<input
-									type="radio"
-									name="stylist"
-									value={person.id}
-									checked={person.id === choices.staffId}
-								/>
-								{person.name}
+					<!-- Full-width rows, like the services, so each choice is easy to tap on a phone. -->
+					<ul class="divide-y divide-border border-y border-border">
+						<li>
+							<label class="flex min-h-11 items-center gap-3 py-3">
+								<input type="radio" name="stylist" value="" checked={!choices.staffId} />
+								<span class="font-medium text-fg">{m.booking_anyone()}</span>
 							</label>
+						</li>
+						{#each data.stylists as person (person.id)}
+							<li>
+								<label class="flex min-h-11 items-center gap-3 py-3">
+									<input
+										type="radio"
+										name="stylist"
+										value={person.id}
+										checked={person.id === choices.staffId}
+									/>
+									<span class="font-medium text-fg">{person.name}</span>
+								</label>
+							</li>
 						{/each}
-					</div>
+					</ul>
 				</fieldset>
 			{/if}
 
@@ -247,22 +268,32 @@
 				{#if data.times.length === 0}
 					<p class="mt-4 text-fg-muted">{m.booking_no_times()}</p>
 				{:else}
-					<ul class="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
-						{#each data.times as slot (slot.time)}
-							<li>
-								<a
-									href={withChoice({ time: slot.time })}
-									aria-current={slot.time === data.chosen?.time ? 'true' : undefined}
-									class={[
-										'btn w-full',
-										slot.time === data.chosen?.time ? 'btn-primary' : 'btn-secondary'
-									]}
-								>
-									{slot.label}
-								</a>
-							</li>
-						{/each}
-					</ul>
+					{#each timeGroups as group (group.name)}
+						<div class="mt-5">
+							<h3 id="times-{group.name}" class="text-sm font-medium text-fg-muted">
+								{group.label()}
+							</h3>
+							<ul
+								aria-labelledby="times-{group.name}"
+								class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5"
+							>
+								{#each group.slots as slot (slot.time)}
+									<li>
+										<a
+											href={withChoice({ time: slot.time })}
+											aria-current={slot.time === data.chosen?.time ? 'true' : undefined}
+											class={[
+												'btn w-full',
+												slot.time === data.chosen?.time ? 'btn-primary' : 'btn-secondary'
+											]}
+										>
+											{slot.label}
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/each}
 				{/if}
 			</section>
 		{/if}
