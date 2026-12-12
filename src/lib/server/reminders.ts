@@ -1,9 +1,7 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { appointment, client, location, staff } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
-
-/** The appointment's calendar date at its own location. */
-const localDate = sql`(${appointment.startsAt} at time zone ${location.timeZone})::date`;
+import { onLocalDates } from '#lib/server/local-dates.ts';
 
 /** Booked appointments on a date, local to each location, for sending reminders. */
 export async function listReminders(companyId: string, date: string, locationId: string | null) {
@@ -29,7 +27,7 @@ export async function listReminders(companyId: string, date: string, locationId:
 			.where(
 				and(
 					eq(appointment.status, 'booked'),
-					sql`${localDate} = ${date}::date`,
+					onLocalDates(date, date),
 					isNull(client.deletedAt),
 					locationId ? eq(appointment.locationId, locationId) : undefined
 				)

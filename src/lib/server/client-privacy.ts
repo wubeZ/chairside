@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { recordEvent, type Actor } from '#lib/server/audit.ts';
 import {
 	appointment,
@@ -40,7 +40,7 @@ export async function buildClientExport(companyId: string, clientId: string, act
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
-			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
+			.leftJoinLateral(paid, sql`true`)
 			.where(eq(appointment.clientId, clientId))
 			.orderBy(desc(appointment.startsAt));
 
