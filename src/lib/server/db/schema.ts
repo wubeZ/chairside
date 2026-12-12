@@ -530,6 +530,10 @@ export const appointment = pgTable(
 		index('appointment_location_start_idx').on(t.locationId, t.startsAt),
 		// Reports and the dashboard across all of a company's locations.
 		index('appointment_company_start_idx').on(t.companyId, t.startsAt),
+		// For the hourly limit on online bookings.
+		index('appointment_online_created_idx')
+			.on(t.companyId, t.createdAt)
+			.where(sql`${t.source} = 'online'`),
 		index('appointment_client_start_idx').on(t.clientId, t.startsAt),
 		index('appointment_calendar_pending_idx')
 			.on(t.companyId)

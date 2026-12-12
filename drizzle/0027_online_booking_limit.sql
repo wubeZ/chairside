@@ -1,0 +1,1 @@
+CREATE INDEX "appointment_online_created_idx" ON "appointment" USING btree ("company_id","created_at") WHERE "appointment"."source" = 'online';

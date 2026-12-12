@@ -742,6 +742,8 @@
 	"booking_not_found": "This booking link doesn't work. Check it was copied in full, or contact the salon.",
 	"booking_too_many": "Too many requests from this connection. Wait a few minutes and try again.",
 	"booking_start_again": "Something in your choices changed. Choose your services and time again.",
+	"booking_busy": "This salon has had a lot of online bookings in the last hour. Try again later, or call the salon to book.",
+	"booking_trap_label": "Leave this empty",
 	"booking_taken": "Someone just booked that time. Choose another.",
 	"booking_too_late": "It's too close to the appointment to cancel online. Contact the salon instead.",
 	"booking_page_title": "Book at {salon}",
