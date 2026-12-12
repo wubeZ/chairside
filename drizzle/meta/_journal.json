@@ -183,6 +183,13 @@
       "when": 1797051666175,
       "tag": "0025_appointment_company_start",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797052180550,
+      "tag": "0026_automatic_email_limits",
+      "breakpoints": true
     }
   ]
 }

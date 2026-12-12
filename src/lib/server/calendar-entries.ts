@@ -12,6 +12,7 @@ import {
 	staff
 } from '#lib/server/db/schema.ts';
 import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
+import { logHeldBack, releaseEmail, takeEmail } from '#lib/server/email-limits.ts';
 import { senderAddress, sendEmail } from '#lib/server/email.ts';
 import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -220,15 +221,29 @@ async function sendCompanyUpdates(companyId: string, now: Date): Promise<number>
 	});
 
 	let sent = 0;
+	let held = 0;
 	for (const entry of claimed) {
 		const version = entryVersion(entry);
 		if (version === entry.version) continue;
 
+		// Left pending when it isn't sent, so the next run tries again.
+		const retry = () =>
+			withTenant(companyId, (tx) =>
+				tx.update(appointment).set({ calendarPending: true }).where(eq(appointment.id, entry.id))
+			);
+
 		// Past appointments, and clients whose details were erased, get no email.
 		const reachable = entry.email !== '' && !entry.clientDeleted && entry.startsAt > now;
+		const allowance = reachable ? await takeEmail(companyId, entry.email, now) : null;
+		if (reachable && !allowance) {
+			held += 1;
+			await retry();
+			continue;
+		}
+
 		const sequence = (entry.sequence ?? 0) + 1;
 		try {
-			if (reachable) {
+			if (allowance) {
 				await sendEmail(changeEmail(entry, sequence));
 				sent += 1;
 			}
@@ -240,10 +255,10 @@ async function sendCompanyUpdates(companyId: string, now: Date): Promise<number>
 			);
 		} catch {
 			console.error('Failed to send calendar update email');
-			await withTenant(companyId, (tx) =>
-				tx.update(appointment).set({ calendarPending: true }).where(eq(appointment.id, entry.id))
-			);
+			if (allowance) await releaseEmail(companyId, allowance);
+			await retry();
 		}
 	}
+	logHeldBack(companyId, held, 'calendar updates');
 	return sent;
 }

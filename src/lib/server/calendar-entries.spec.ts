@@ -14,6 +14,7 @@ import { appointment, company, location, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { createService, listServices } from '#lib/server/services.ts';
 import { addStaffToLocation, createStaff } from '#lib/server/staff.ts';
+import { RECIPIENT_DAILY_LIMIT, releaseEmail, takeEmail } from './email-limits';
 import { bookingInvite, markEntryAdded, sendCalendarUpdates } from './calendar-entries';
 
 type Email = {
@@ -231,6 +232,24 @@ describe('calendar entries', () => {
 
 		outbox.failFor = '';
 		// The failed run updated the row, so the retry waits another minute.
+		await sendCalendarUpdates(new Date(Date.now() + 4 * 60_000));
+		expect(emailsTo(email)).toHaveLength(1);
+		expect(await calendarState(id)).toEqual({ sequence: 1, pending: false });
+	});
+
+	it('holds back updates past the daily limit for one address, and sends them later', async () => {
+		const { id, input, email } = await bookWithEntry();
+		const taken = [];
+		for (let i = 0; i < RECIPIENT_DAILY_LIMIT; i += 1)
+			taken.push(await takeEmail(companyId, email));
+		await updateAppointment(companyId, id, { ...input, time: '11:00' });
+
+		await sendCalendarUpdates(later());
+		expect(emailsTo(email)).toEqual([]);
+		expect(await calendarState(id)).toEqual({ sequence: 0, pending: true });
+
+		// Once there's room again, the update goes out.
+		await releaseEmail(companyId, taken[0]!);
 		await sendCalendarUpdates(new Date(Date.now() + 4 * 60_000));
 		expect(emailsTo(email)).toHaveLength(1);
 		expect(await calendarState(id)).toEqual({ sequence: 1, pending: false });

@@ -14,6 +14,7 @@ import { appointment, company, location, user } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
 import { createService, listServices } from '#lib/server/services.ts';
 import { addStaffToLocation, createStaff } from '#lib/server/staff.ts';
+import { RECIPIENT_DAILY_LIMIT } from './email-limits';
 import { sendDueReminders } from './reminder-emails';
 
 type Email = { to: string; subject: string; text: string };
@@ -234,5 +235,19 @@ describe('reminder emails', () => {
 
 		expect(emailsTo(address)).toEqual([]);
 		expect(await emailedAt(quiet.companyId, id)).toBeNull();
+	});
+	it('holds back reminders past the daily limit for one address', async () => {
+		const busy = await createSalon('Busy', 24);
+		const address = `${randomUUID()}@example.test`;
+		const clientId = await busy.addClient({ email: address });
+		const ids = [];
+		for (let i = 0; i < RECIPIENT_DAILY_LIMIT + 1; i += 1) ids.push((await busy.book(clientId)).id);
+
+		await sendDueReminders(hoursBefore(20));
+
+		expect(emailsTo(address)).toHaveLength(RECIPIENT_DAILY_LIMIT);
+		// The one held back isn't marked emailed, so staff can still send it by hand.
+		const emailed = await Promise.all(ids.map((id) => emailedAt(busy.companyId, id)));
+		expect(emailed.filter((at) => at === null)).toHaveLength(1);
 	});
 });

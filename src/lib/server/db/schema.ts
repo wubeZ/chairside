@@ -598,6 +598,27 @@ export const payment = pgTable(
 	]
 );
 
+/**
+ * Reminder emails and calendar updates sent in the last two days, for the daily limits. The
+ * address is kept only as a keyed hash, so the table holds no contact details.
+ */
+export const automaticEmail = pgTable(
+	'automatic_email',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		companyId: uuid('company_id')
+			.notNull()
+			.references(() => company.id, { onDelete: 'cascade' }),
+		recipientKey: text('recipient_key').notNull(),
+		sentAt: timestamp('sent_at', { withTimezone: true }).notNull()
+	},
+	(t) => [
+		index('automatic_email_company_idx').on(t.companyId, t.sentAt),
+		index('automatic_email_recipient_idx').on(t.companyId, t.recipientKey, t.sentAt),
+		tenantPolicy('automatic_email')
+	]
+);
+
 export const auditAction = pgEnum('audit_action', [
 	'payment_recorded',
 	'payment_removed',

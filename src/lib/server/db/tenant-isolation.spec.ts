@@ -14,6 +14,7 @@ import { defaultOpeningHours } from '#lib/opening-hours.ts';
 import { removeMember } from '#lib/server/team.ts';
 import { listReminders, setReminderSent } from '#lib/server/reminders.ts';
 import { listAuditEvents } from '#lib/server/audit.ts';
+import { takeEmail } from '#lib/server/email-limits.ts';
 import { buildClientExport, deleteClientData } from '#lib/server/client-privacy.ts';
 import { getReport } from '#lib/server/reports.ts';
 import {
@@ -58,6 +59,7 @@ import {
 	appointment,
 	appointmentService,
 	auditEvent,
+	automaticEmail,
 	client,
 	company,
 	formulaNote,
@@ -1409,5 +1411,40 @@ describe('manager locations isolation', () => {
 				})
 			)
 		);
+	});
+});
+
+describe('email limits isolation', () => {
+	let a: Tenant;
+	let b: Tenant;
+
+	beforeAll(async () => {
+		a = await createTenant('Company A');
+		b = await createTenant('Company B');
+		await takeEmail(b.companyId, 'shared@example.test');
+	});
+
+	afterAll(async () => {
+		for (const { companyId } of [a, b]) {
+			await withTenant(companyId, (tx) => tx.delete(company).where(eq(company.id, companyId)));
+		}
+	});
+
+	it('returns no rows without a tenant context, or to another company', async () => {
+		expect(await db.select().from(automaticEmail)).toEqual([]);
+		expect(await withTenant(a.companyId, (tx) => tx.select().from(automaticEmail))).toEqual([]);
+		expect(await withTenant(b.companyId, (tx) => tx.select().from(automaticEmail))).toHaveLength(1);
+	});
+
+	it('cannot add to or clear another company’s count', async () => {
+		await expectRlsRejection(
+			withTenant(a.companyId, (tx) =>
+				tx
+					.insert(automaticEmail)
+					.values({ companyId: b.companyId, recipientKey: 'forged', sentAt: new Date() })
+			)
+		);
+		await withTenant(a.companyId, (tx) => tx.delete(automaticEmail));
+		expect(await withTenant(b.companyId, (tx) => tx.select().from(automaticEmail))).toHaveLength(1);
 	});
 });
