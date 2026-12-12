@@ -38,6 +38,18 @@ export const variables = defineEnvVars({
 			'The sender for every email, such as `Chairside <hello@example.com>`. Required with SMTP_URL. Use an address on a domain you have verified with the email provider.',
 		schema: (value) => value || undefined
 	},
+	EMAIL_DAILY_LIMIT: {
+		description:
+			'Optional: how many reminder emails and calendar updates one company can send in 24 hours. Defaults to 500. Raise it for a salon chain that books more than that in a day.',
+		schema: (value) => {
+			if (!value) return 500;
+			const limit = Number(value);
+			if (!Number.isInteger(limit) || limit < 1) {
+				throw new Error('EMAIL_DAILY_LIMIT must be a whole number above 0');
+			}
+			return limit;
+		}
+	},
 	EMAIL_DEV_OUTBOX: {
 		description:
 			'Development and tests only: append outgoing emails to this file instead of sending them.',

@@ -10,6 +10,7 @@ import {
 	staff
 } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { logHeldBack, releaseEmail, takeEmail } from '#lib/server/email-limits.ts';
 import { sendEmail } from '#lib/server/email.ts';
 import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -149,20 +150,33 @@ export function reminderEmail(reminder: Reminder) {
 
 async function sendCompanyReminders(companyId: string, now: Date): Promise<number> {
 	let sent = 0;
+	let held = 0;
 	for (const reminder of await claimDueReminders(companyId, now)) {
-		try {
-			await sendEmail(reminderEmail(reminder));
-			sent += 1;
-		} catch {
-			// Released, so the next run tries again while the appointment is still ahead.
-			console.error('Failed to send reminder email');
-			await withTenant(companyId, (tx) =>
+		// Released when it isn't sent, so the next run tries again while the appointment is still
+		// ahead, and the Reminders page doesn't mark it emailed.
+		const release = () =>
+			withTenant(companyId, (tx) =>
 				tx
 					.update(appointment)
 					.set({ reminderEmailedAt: null })
 					.where(eq(appointment.id, reminder.id))
 			);
+
+		const allowance = await takeEmail(companyId, reminder.email, now);
+		if (!allowance) {
+			held += 1;
+			await release();
+			continue;
+		}
+		try {
+			await sendEmail(reminderEmail(reminder));
+			sent += 1;
+		} catch {
+			console.error('Failed to send reminder email');
+			await releaseEmail(companyId, allowance);
+			await release();
 		}
 	}
+	logHeldBack(companyId, held, 'reminder emails');
 	return sent;
 }
