@@ -133,6 +133,15 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	const clientEmail = uniqueEmail('client');
 	await visitor.getByLabel('Email').fill(clientEmail);
 	await visitor.getByLabel('Phone').fill('555 0100');
+
+	// A bot that fills in the hidden field gets nowhere. People never see it.
+	const trap = visitor.locator('input[name="booking_note_2"]');
+	await expect(trap).toBeHidden();
+	await trap.evaluate((input: HTMLInputElement) => (input.value = 'https://spam.example'));
+	await visitor.getByRole('button', { name: 'Book appointment' }).click();
+	await expect(visitor.getByText('Choose your services and time again.')).toBeVisible();
+	await trap.evaluate((input: HTMLInputElement) => (input.value = ''));
+
 	await visitor.getByRole('button', { name: 'Book appointment' }).click();
 
 	await expect(visitor).toHaveURL(new RegExp(`/book/${slug}/booking/[0-9a-f-]{36}\\.`));

@@ -15,16 +15,17 @@ docker run -p 3000:3000 --env-file production.env chairside
 On start, the container applies any new database migrations, then serves the app on port 3000.
 It needs these environment variables:
 
-| Variable             | Purpose                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`       | The `salon_app` role's connection, used by the app                                                           |
-| `DATABASE_ADMIN_URL` | The database owner's connection, used only for migrations. Leave it out to run migrations as a separate step |
-| `ORIGIN`             | The public address, such as `https://app.example.com`                                                        |
-| `BETTER_AUTH_SECRET` | A unique secret: `openssl rand -base64 32`                                                                   |
-| `BODY_SIZE_LIMIT`    | `3M`, so CSV imports aren't rejected                                                                         |
-| `SMTP_URL`           | Optional: your email provider's SMTP server. See [Sending email](#sending-email)                             |
-| `EMAIL_FROM`         | The sender for every email, such as `Chairside <hello@example.com>`. Required with `SMTP_URL`                |
-| `EMAIL_DAILY_LIMIT`  | Optional: reminders and calendar updates one company can send in 24 hours. Defaults to 500                   |
+| Variable                      | Purpose                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                | The `salon_app` role's connection, used by the app                                                           |
+| `DATABASE_ADMIN_URL`          | The database owner's connection, used only for migrations. Leave it out to run migrations as a separate step |
+| `ORIGIN`                      | The public address, such as `https://app.example.com`                                                        |
+| `BETTER_AUTH_SECRET`          | A unique secret: `openssl rand -base64 32`                                                                   |
+| `BODY_SIZE_LIMIT`             | `3M`, so CSV imports aren't rejected                                                                         |
+| `SMTP_URL`                    | Optional: your email provider's SMTP server. See [Sending email](#sending-email)                             |
+| `EMAIL_FROM`                  | The sender for every email, such as `Chairside <hello@example.com>`. Required with `SMTP_URL`                |
+| `EMAIL_DAILY_LIMIT`           | Optional: automatic emails one company can send in 24 hours. Defaults to 500                                 |
+| `ONLINE_BOOKING_HOURLY_LIMIT` | Optional: online bookings one company can receive in an hour. Defaults to 30                                 |
 
 The host can watch `/health`, which returns 200 while the app can reach its database and 503
 when it can't. The image also has a Docker health check that uses it.
@@ -81,11 +82,12 @@ With email set up, Chairside:
 - emails clients an updated calendar invitation when the salon moves or cancels an online
   booking, from the same 5-minute check
 
-Reminders and calendar updates have daily limits, so an account can't use them to flood one
-person or send in bulk. One address gets at most 5 a day from a salon, and one company sends at
+Reminders, calendar updates and online booking confirmations have daily limits, so nobody can
+use them to flood one person or send in bulk. One address gets at most 5 a day from a salon, and one company sends at
 most `EMAIL_DAILY_LIMIT` (500 unless set). An email over a limit isn't sent: the next check
 tries again, and a held-back reminder stays unmarked on the Reminders page so staff can send it
-by hand. The log shows `Daily email limit:` with the company's ID and how many were held back,
+by hand. A booking still goes through when its confirmation is held back, because the
+confirmation page shows the same link. The log shows `Daily email limit:` with the company's ID and how many were held back,
 never addresses. Raise `EMAIL_DAILY_LIMIT` for a chain that books more than 500 appointments a
 day.
 

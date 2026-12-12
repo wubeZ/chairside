@@ -50,6 +50,18 @@ export const variables = defineEnvVars({
 			return limit;
 		}
 	},
+	ONLINE_BOOKING_HOURLY_LIMIT: {
+		description:
+			'Optional: how many online bookings one company can receive in an hour. Defaults to 30. Past it, the booking page asks clients to try again later or call. Bookings made by staff are not limited.',
+		schema: (value) => {
+			if (!value) return 30;
+			const limit = Number(value);
+			if (!Number.isInteger(limit) || limit < 1) {
+				throw new Error('ONLINE_BOOKING_HOURLY_LIMIT must be a whole number above 0');
+			}
+			return limit;
+		}
+	},
 	EMAIL_DEV_OUTBOX: {
 		description:
 			'Development and tests only: append outgoing emails to this file instead of sending them.',

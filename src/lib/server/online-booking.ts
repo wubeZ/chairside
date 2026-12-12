@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, asc, eq, inArray, isNull, not, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, not, sql } from 'drizzle-orm';
+import { ONLINE_BOOKING_HOURLY_LIMIT } from '$app/env/private';
 import { createAppointment, setAppointmentStatus } from '#lib/server/appointments.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
@@ -277,7 +278,31 @@ export type OnlineBookingInput = FreeTimeQuery & {
 };
 
 export type OnlineBookingResult =
-	{ status: 'saved'; token: string } | { status: 'taken' } | { status: 'invalid' };
+	| { status: 'saved'; token: string }
+	| { status: 'taken' }
+	| { status: 'busy' }
+	| { status: 'invalid' };
+
+/**
+ * Online bookings this salon received in the last hour. Anyone can book without an account, so
+ * past the hourly limit the page asks clients to try later or call, and a flood of fake bookings
+ * can't fill the calendar. Two bookings at the same moment can both pass the check, which only
+ * matters at the limit. Bookings made by staff don't count.
+ */
+async function bookedOnlineLastHour(companyId: string) {
+	const [row] = await withTenant(companyId, (tx) =>
+		tx
+			.select({ total: count() })
+			.from(appointment)
+			.where(
+				and(
+					eq(appointment.source, 'online'),
+					sql`${appointment.createdAt} > now() - interval '1 hour'`
+				)
+			)
+	);
+	return row?.total ?? 0;
+}
 
 const hashSecret = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
@@ -291,6 +316,9 @@ export async function bookOnline(
 	input: OnlineBookingInput,
 	now: Date = new Date()
 ): Promise<OnlineBookingResult> {
+	if ((await bookedOnlineLastHour(companyId)) >= ONLINE_BOOKING_HOURLY_LIMIT) {
+		return { status: 'busy' };
+	}
 	const { times } = await getFreeTimes(companyId, input, now);
 	const slot = times.find((row) => row.time === input.time);
 	const staffId = input.staffId ?? slot?.staffIds[0];

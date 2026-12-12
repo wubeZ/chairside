@@ -8,7 +8,7 @@ import {
 import { googleCalendarLink } from '#lib/server/calendar-file.ts';
 import { downloadableEntry } from '#lib/server/calendar-entries.ts';
 import { canSendEmail } from '#lib/server/email.ts';
-import { createRateLimit } from '#lib/server/rate-limit.ts';
+import { clientKey, createRateLimit } from '#lib/server/rate-limit.ts';
 import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -17,7 +17,7 @@ import type { Actions, PageServerLoad } from './$types';
 const attempts = createRateLimit({ max: 30, windowMs: 10 * 60_000 });
 
 export const load: PageServerLoad = async ({ params, url, getClientAddress }) => {
-	if (!attempts.take(getClientAddress())) error(429, m.booking_too_many());
+	if (!attempts.take(clientKey(getClientAddress()))) error(429, m.booking_too_many());
 	const companyId = await findBookingCompany(params.slug);
 	const booking = companyId ? await getOnlineBooking(companyId, params.token) : null;
 	const salon = companyId ? await getPublicSalon(companyId) : null;
@@ -49,7 +49,8 @@ export const load: PageServerLoad = async ({ params, url, getClientAddress }) =>
 
 export const actions: Actions = {
 	cancel: async ({ params, getClientAddress }) => {
-		if (!attempts.take(getClientAddress())) return fail(429, { message: m.booking_too_many() });
+		if (!attempts.take(clientKey(getClientAddress())))
+			return fail(429, { message: m.booking_too_many() });
 		const companyId = await findBookingCompany(params.slug);
 		if (!companyId) error(404, m.booking_not_found());
 

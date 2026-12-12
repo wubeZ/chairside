@@ -1,10 +1,12 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { BOOKING_TRAP_FIELD } from '#lib/booking-options.ts';
 import { isValidDate } from '#lib/dates.ts';
 import { formatMoney } from '#lib/money.ts';
 import { weekHours } from '#lib/opening-hours.ts';
 import { ORIGIN } from '$app/env/private';
 import { bookingInvite, markEntryAdded } from '#lib/server/calendar-entries.ts';
 import { canSendEmail, sendEmail } from '#lib/server/email.ts';
+import { logHeldBack, releaseEmail, takeEmail } from '#lib/server/email-limits.ts';
 import {
 	bookOnline,
 	findBookingCompany,
@@ -12,7 +14,7 @@ import {
 	getOnlineBooking,
 	getPublicSalon
 } from '#lib/server/online-booking.ts';
-import { createRateLimit } from '#lib/server/rate-limit.ts';
+import { clientKey, createRateLimit } from '#lib/server/rate-limit.ts';
 import { addDays, formatLongDate, formatTime, toLocal, todayIn } from '#lib/server/time.ts';
 import {
 	fieldErrors,
@@ -59,6 +61,7 @@ function readChoices(url: URL, salon: NonNullable<Awaited<ReturnType<typeof getP
 /**
  * Emails the client their booking, with the private link for seeing or cancelling it. The
  * booking stands even if the email fails, because the confirmation page shows the same link.
+ * The address comes from a public form, so it counts against the daily email limits.
  */
 async function emailConfirmation(
 	companyId: string,
@@ -68,7 +71,13 @@ async function emailConfirmation(
 	token: string
 ) {
 	if (!canSendEmail()) return;
+	let taken: string | null = null;
 	try {
+		taken = await takeEmail(companyId, to);
+		if (!taken) {
+			logHeldBack(companyId, 1, 'booking confirmations');
+			return;
+		}
 		const booking = await getOnlineBooking(companyId, token);
 		if (!booking) return;
 		const where = [booking.locationName, booking.address].filter(Boolean).join(', ');
@@ -91,6 +100,7 @@ async function emailConfirmation(
 		if (invite) await markEntryAdded(companyId, booking.id, invite.version);
 	} catch {
 		console.error('Failed to send booking confirmation email');
+		if (taken) await releaseEmail(companyId, taken).catch(() => undefined);
 	}
 }
 
@@ -111,7 +121,7 @@ export const load: PageServerLoad = async ({ params, url, getClientAddress }) =>
 	let times: { time: string; label: string }[] | null = null;
 	let tooMany = false;
 	if (choices.place && choices.serviceIds.length > 0 && choices.date) {
-		if (lookups.take(getClientAddress())) {
+		if (lookups.take(clientKey(getClientAddress()))) {
 			const zone = choices.place.timeZone;
 			const result = await getFreeTimes(companyId, {
 				locationId: choices.place.id,
@@ -187,11 +197,12 @@ export const actions: Actions = {
 		if (!found) error(404, m.booking_closed());
 		const { companyId, salon } = found;
 
-		if (!bookings.take(getClientAddress())) {
+		if (!bookings.take(clientKey(getClientAddress()))) {
 			return fail(429, { message: m.booking_too_many() });
 		}
 
 		const data = await request.formData();
+		if (data.get(BOOKING_TRAP_FIELD)) return fail(400, { message: m.booking_start_again() });
 		const parsed = publicBookingSchema.safeParse(Object.fromEntries(data));
 		if (!parsed.success) {
 			return fail(400, { errors: fieldErrors(parsed.error), values: formValues(data) });
@@ -213,6 +224,9 @@ export const actions: Actions = {
 		if (result.status === 'saved') {
 			await emailConfirmation(companyId, salon, parsed.data.email, params.slug, result.token);
 			redirect(303, `/book/${params.slug}/booking/${result.token}`);
+		}
+		if (result.status === 'busy') {
+			return fail(429, { message: m.booking_busy(), values: formValues(data) });
 		}
 		if (result.status === 'taken') {
 			return fail(409, { message: m.booking_taken(), values: formValues(data) });

@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import Field from '#lib/components/Field.svelte';
+	import { BOOKING_TRAP_FIELD } from '#lib/booking-options.ts';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import DemoNotice from '#lib/components/ui/DemoNotice.svelte';
 	import { formatMoney } from '#lib/money.ts';
@@ -324,6 +325,12 @@
 						value={values?.phone ?? ''}
 						error={errors?.phone}
 					/>
+					<div hidden aria-hidden="true">
+						<label>
+							{m.booking_trap_label()}
+							<input type="text" name={BOOKING_TRAP_FIELD} tabindex="-1" autocomplete="off" />
+						</label>
+					</div>
 					<button type="submit" class="btn btn-primary h-12 w-full px-6 text-base sm:w-auto">
 						{m.booking_confirm()}
 					</button>
