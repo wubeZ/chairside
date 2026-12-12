@@ -4,10 +4,13 @@ import { activeScope } from '#lib/server/access.ts';
 import { requireManager } from '#lib/server/guards.ts';
 import { getDashboard } from '#lib/server/reports.ts';
 import { getSetupProgress } from '#lib/server/setup-progress.ts';
-import { formatLongDate, formatTime, toLocal } from '#lib/server/time.ts';
+import { formatLongDate, formatShortDay, formatTime, toLocal } from '#lib/server/time.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, parent }) => {
+/** Set once the owner has seen that setup is finished, so the message shows only once. */
+const SETUP_DONE_COOKIE = 'setup-done-seen';
+
+export const load: PageServerLoad = async ({ locals, parent, cookies }) => {
 	const member = requireManager(locals);
 	const { companyId } = member;
 	const { activeLocationId, company } = await parent();
@@ -32,9 +35,16 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 	// The "now" line goes before the first appointment that isn't over yet.
 	const firstNotOver = dashboard.today.findIndex((row) => row.endsAt > instant);
 
+	// The checklist goes once every step is done, with a word to say so the first time.
+	const setupDone = Boolean(setup?.complete) && !cookies.get(SETUP_DONE_COOKIE);
+	if (setupDone) {
+		cookies.set(SETUP_DONE_COOKIE, '1', { path: '/', maxAge: 60 * 60 * 24 * 365 });
+	}
+
 	return {
 		// Only shown until every step is done.
 		setup: !setup || setup.complete ? null : setup.steps,
+		setupDone,
 		greeting: {
 			partOfDay: partOfDay(now.minutes),
 			date: formatLongDate(now.date, company.locale)
@@ -42,9 +52,21 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 		dashboard: {
 			...dashboard,
 			nowIndex: firstNotOver === -1 ? dashboard.today.length : firstNotOver,
+			comingUp: dashboard.comingUp.map((row) => ({
+				id: row.id,
+				online: row.source === 'online',
+				day: formatShortDay(toLocal(row.startsAt, row.timeZone).date, company.locale),
+				time: formatTime(row.startsAt, company.locale, row.timeZone),
+				clientName: `${row.clientFirstName} ${row.clientLastName}`.trim(),
+				serviceNames: row.serviceNames,
+				staffName: row.staffName,
+				staffColor: row.staffColor,
+				locationName: row.locationName
+			})),
 			today: dashboard.today.map((row) => ({
 				id: row.id,
 				status: row.status,
+				online: row.source === 'online',
 				isOver: row.endsAt <= instant,
 				time: formatTime(row.startsAt, company.locale, row.timeZone),
 				clientName: `${row.clientFirstName} ${row.clientLastName}`.trim(),
