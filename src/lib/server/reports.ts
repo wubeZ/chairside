@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, not, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
 	appointment,
@@ -230,6 +230,7 @@ export async function getDashboard(
 			.select({
 				id: appointment.id,
 				status: appointment.status,
+				source: appointment.source,
 				startsAt: appointment.startsAt,
 				endsAt: appointment.endsAt,
 				timeZone: location.timeZone,
@@ -255,6 +256,43 @@ export async function getDashboard(
 			.orderBy(appointment.startsAt, appointment.id)
 			.limit(100);
 
+		// A day with nothing booked shows what's next instead, such as a first online booking.
+		const comingUp =
+			today.length > 0
+				? []
+				: await tx
+						.select({
+							id: appointment.id,
+							source: appointment.source,
+							startsAt: appointment.startsAt,
+							timeZone: location.timeZone,
+							locationName: location.name,
+							staffName: staff.name,
+							staffColor: staff.colorIndex,
+							clientFirstName: client.firstName,
+							clientLastName: client.lastName,
+							serviceNames: sql<string>`(
+								select coalesce(string_agg(${service.name}, ', ' order by ${service.name}), '')
+								from ${appointmentService}
+								join ${service} on ${service.id} = ${appointmentService.serviceId}
+								where ${appointmentService.appointmentId} = ${appointment.id}
+							)`
+						})
+						.from(appointment)
+						.innerJoin(location, eq(location.id, appointment.locationId))
+						.innerJoin(staff, eq(staff.id, appointment.staffId))
+						.innerJoin(client, eq(client.id, appointment.clientId))
+						.where(
+							and(
+								gt(appointment.startsAt, now),
+								not(onLocalToday(now)),
+								eq(appointment.status, 'booked'),
+								locationId ? eq(appointment.locationId, locationId) : undefined
+							)
+						)
+						.orderBy(appointment.startsAt, appointment.id)
+						.limit(5);
+
 		const statusCount = (status: string) =>
 			statusRows.find((row) => row.status === status)?.total ?? 0;
 
@@ -266,7 +304,8 @@ export async function getDashboard(
 			// if nobody has marked it complete.
 			stillToCome: today.filter((row) => row.status === 'booked' && row.endsAt > now).length,
 			completed: statusCount('completed'),
-			today
+			today,
+			comingUp
 		};
 	});
 }

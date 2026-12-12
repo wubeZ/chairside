@@ -397,6 +397,53 @@ describe('getDashboard', () => {
 			['Nia', 'Cut', true]
 		]);
 	});
+
+	it('shows what’s coming up when nothing is booked today', async () => {
+		const chain = await createChain();
+		const jane = await chain.person('Jane');
+		// 14 March in Honolulu, 15 March in Tokyo.
+		const now = new Date('2026-03-14T20:00:00Z');
+		const later = await visit(chain, {
+			locationId: chain.honolulu,
+			clientId: jane,
+			date: '2026-03-20',
+			time: '11:00',
+			staffId: chain.alex
+		});
+		const sooner = await visit(chain, {
+			locationId: chain.honolulu,
+			clientId: jane,
+			date: '2026-03-16',
+			time: '09:00',
+			staffId: chain.alex
+		});
+		// In the past, so not coming up.
+		await visit(chain, {
+			locationId: chain.honolulu,
+			clientId: jane,
+			date: '2026-03-10',
+			time: '09:00',
+			staffId: chain.alex
+		});
+
+		const honolulu = await getDashboard(chain.companyId, chain.honolulu, now);
+		expect(honolulu.today).toEqual([]);
+		expect(honolulu.comingUp.map((row) => row.id)).toEqual([sooner, later]);
+		expect(honolulu.comingUp[0]).toMatchObject({ source: 'staff', serviceNames: 'Cut' });
+
+		// Tokyo has nothing coming up at all, because the bookings are elsewhere.
+		expect((await getDashboard(chain.companyId, chain.tokyo, now)).comingUp).toEqual([]);
+
+		// Once something is booked today, the day's list is enough.
+		await visit(chain, {
+			locationId: chain.honolulu,
+			clientId: jane,
+			date: '2026-03-14',
+			time: '15:00',
+			staffId: chain.alex
+		});
+		expect((await getDashboard(chain.companyId, chain.honolulu, now)).comingUp).toEqual([]);
+	});
 });
 
 describe('revenueSeries', () => {

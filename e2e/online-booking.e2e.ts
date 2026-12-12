@@ -193,6 +193,18 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	expect(file.headers()['content-type']).toContain('text/calendar');
 	expect(await file.text()).toContain('DTSTART:');
 
+	// Nothing is booked today, so the dashboard shows it under "Coming up". It's the salon's first
+	// booking, which finishes the setup checklist, and that's said once.
+	await page.goto('/dashboard');
+	await expect(page.getByRole('heading', { name: 'Your salon is set up' })).toBeVisible();
+	const comingUp = page.getByRole('region', { name: 'Coming up' });
+	await expect(comingUp.getByRole('listitem').filter({ hasText: 'Jane' })).toContainText(
+		'Booked online'
+	);
+	await expectNoViolations(page, 'dashboard with bookings coming up');
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Your salon is set up' })).toBeHidden();
+
 	// The salon sees it on the calendar, with the client created from the details.
 	await page.goto(`/calendar?date=${date}&view=day`);
 	const card = page.getByRole('link', { name: /9:00 AM, Jane, Dry cut/ });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CalendarCheck, CalendarDays, CalendarPlus } from '@lucide/svelte';
+	import { CalendarCheck, CalendarDays, CalendarPlus, CircleCheck } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import SetupChecklist from '#lib/components/SetupChecklist.svelte';
 	import Avatar from '#lib/components/ui/Avatar.svelte';
@@ -68,6 +68,17 @@
 <div class="space-y-6">
 	{#if data.setup}
 		<SetupChecklist steps={data.setup} />
+	{:else if data.setupDone}
+		<section
+			aria-labelledby="setup-done-heading"
+			class="flex items-start gap-3 rounded-xl border border-border bg-surface p-5"
+		>
+			<CircleCheck class="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+			<div>
+				<h2 id="setup-done-heading" class="font-medium text-fg">{m.dashboard_setup_done()}</h2>
+				<p class="mt-0.5 text-sm text-fg-muted">{m.dashboard_setup_done_hint()}</p>
+			</div>
+		</section>
 	{/if}
 
 	<section aria-labelledby="today-heading" class="card overflow-hidden">
@@ -77,7 +88,9 @@
 				{m.dashboard_view_reports()}
 			</a>
 		</div>
-		{#if dashboard.today.length === 0}
+		{#if dashboard.today.length === 0 && dashboard.comingUp.length > 0}
+			<p class="card-body text-sm text-fg-muted">{m.dashboard_nothing_today()}</p>
+		{:else if dashboard.today.length === 0}
 			<EmptyState icon={CalendarCheck} title={m.dashboard_nothing_today()} />
 		{:else}
 			<div class="overflow-x-auto">
@@ -148,11 +161,16 @@
 									<td class="hidden text-fg-muted md:table-cell">{row.locationName}</td>
 								{/if}
 								<td class="text-right">
-									{#if row.status === 'completed'}
-										<StatusBadge status="completed" />
-									{:else if nextIds.has(row.id)}
-										<Badge tone="info">{m.dashboard_next()}</Badge>
-									{/if}
+									<span class="inline-flex flex-wrap justify-end gap-1.5">
+										{#if row.online}
+											<Badge>{m.booking_online_badge()}</Badge>
+										{/if}
+										{#if row.status === 'completed'}
+											<StatusBadge status="completed" />
+										{:else if nextIds.has(row.id)}
+											<Badge tone="info">{m.dashboard_next()}</Badge>
+										{/if}
+									</span>
 								</td>
 							</tr>
 						{/each}
@@ -168,4 +186,46 @@
 			</div>
 		{/if}
 	</section>
+
+	{#if dashboard.comingUp.length > 0}
+		<section aria-labelledby="coming-up-heading" class="card overflow-hidden">
+			<div class="card-header">
+				<h2 id="coming-up-heading" class="section-title">{m.dashboard_coming_up()}</h2>
+			</div>
+			<ul class="divide-y divide-border">
+				{#each dashboard.comingUp as row (row.id)}
+					<!-- The client's name is the link, stretched over the whole row. -->
+					<li class="relative flex items-center gap-4 px-5 py-3.5 hover:bg-canvas">
+						<span class="w-28 shrink-0 text-sm">
+							<span class="block font-medium text-fg">{row.day}</span>
+							<span class="block text-fg-muted">{row.time}</span>
+						</span>
+						<span class="min-w-0 flex-1">
+							<a
+								class="block truncate font-medium text-fg after:absolute after:inset-0 hover:underline"
+								href={resolve('/(app)/calendar/[id]', { id: row.id })}
+							>
+								{row.clientName}
+							</a>
+							<span class="block truncate text-sm text-fg-muted">{row.serviceNames}</span>
+						</span>
+						<span
+							class={[
+								'hidden items-center gap-2 text-sm text-fg-muted sm:flex',
+								stylistClass(row.staffColor)
+							]}
+						>
+							<span class="size-2.5 shrink-0 rounded-full bg-(--stylist)" aria-hidden="true"></span>
+							{activeLocation
+								? row.staffName
+								: m.staff_at_location({ staff: row.staffName, location: row.locationName })}
+						</span>
+						{#if row.online}
+							<Badge>{m.booking_online_badge()}</Badge>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 </div>
