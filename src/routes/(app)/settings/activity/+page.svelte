@@ -29,6 +29,10 @@
 				return m.audit_clients_exported({ actor });
 			case 'two_factor_reset':
 				return m.audit_two_factor_reset({ actor, name: event.memberName });
+			case 'two_factor_disabled':
+				return m.audit_two_factor_disabled({ actor });
+			case 'backup_codes_generated':
+				return m.audit_backup_codes_generated({ actor });
 		}
 	}
 </script>

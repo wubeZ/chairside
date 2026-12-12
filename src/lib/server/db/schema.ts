@@ -602,7 +602,9 @@ export const auditAction = pgEnum('audit_action', [
 	'client_exported',
 	'client_deleted',
 	'clients_exported',
-	'two_factor_reset'
+	'two_factor_reset',
+	'two_factor_disabled',
+	'backup_codes_generated'
 ]);
 
 export type AuditDetails = {

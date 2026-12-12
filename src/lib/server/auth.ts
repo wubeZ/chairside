@@ -1,5 +1,6 @@
 import { hash, verify } from '@node-rs/argon2';
 import { betterAuth } from 'better-auth/minimal';
+import { createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
@@ -7,6 +8,7 @@ import { BETTER_AUTH_SECRET, DEMO_MODE, ORIGIN, RATE_LIMIT_DISABLED } from '$app
 import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
 import { canSendEmail, sendEmail } from '#lib/server/email.ts';
+import { noteTwoFactorChange, TWO_FACTOR_CHANGES } from '#lib/server/two-factor-events.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /**
@@ -78,6 +80,30 @@ export const auth = betterAuth({
 				'verification'
 			);
 		}
+	},
+	databaseHooks: {
+		user: {
+			create: {
+				// Without an email provider, nobody can confirm their address, so new accounts count
+				// as confirmed, as accounts from before email did. An unconfirmed account's
+				// confirmation link signs it in without asking for the second factor, so every
+				// account that can sign in has to be confirmed already.
+				before: async (user) => ({
+					data: { ...user, emailVerified: user.emailVerified || !VERIFY_EMAILS }
+				})
+			}
+		}
+	},
+	hooks: {
+		after: createAuthMiddleware(async (ctx) => {
+			const change = TWO_FACTOR_CHANGES[ctx.path];
+			const user = ctx.context.session?.user;
+			if (!change || !user || isAPIError(ctx.context.returned)) return;
+			// The change is saved by now, so a failure here mustn't turn its response into an error.
+			await noteTwoFactorChange(user, change).catch(() =>
+				console.error('Failed to record a two-factor change')
+			);
+		})
 	},
 	advanced: {
 		ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] }

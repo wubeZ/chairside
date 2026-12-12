@@ -169,6 +169,13 @@
       "when": 1797023763431,
       "tag": "0023_calendar_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797050466202,
+      "tag": "0024_two_factor_changes",
+      "breakpoints": true
     }
   ]
 }
