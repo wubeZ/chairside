@@ -147,6 +147,26 @@ on the runner. On CI, a browser test that fails runs once more with a trace. If 
 second time, the run passes and the report marks the test flaky. The run's summary page has a
 `playwright-results` download with the traces and screenshots of any test that failed.
 
+### Checking performance
+
+To time the main pages against a large salon (5 locations, 40 stylists, 8,000 clients and two
+years of appointments, next to 30 small salons), fill a separate local database and serve a
+production build from it:
+
+```sh
+docker compose exec db psql -U root -d local -c 'create database salon_perf'
+export DATABASE_ADMIN_URL=postgres://root:mysecretpassword@localhost:5432/salon_perf
+npx drizzle-kit migrate && node scripts/seed-large.mjs
+npm run build
+DATABASE_URL=postgres://salon_app:salon_app_dev@localhost:5432/salon_perf \
+  ORIGIN=http://localhost:4400 PORT=4400 RATE_LIMIT_DISABLED=true SMTP_URL= \
+  node --env-file=.env build
+node scripts/perf-pages.mjs      # one location; add "all" for every location
+```
+
+On 2026-12-12, every page took under 60 ms except reports over a year or more, which took up
+to 0.7 seconds across all locations.
+
 To run Chairside on a server, see [docs/deploying.md](docs/deploying.md). It covers the Docker
 image, the checklist before deploying, the public demo mode and the support commands.
 

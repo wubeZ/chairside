@@ -528,6 +528,8 @@ export const appointment = pgTable(
 			foreignColumns: [staff.companyId, staff.id]
 		}).onDelete('cascade'),
 		index('appointment_location_start_idx').on(t.locationId, t.startsAt),
+		// Reports and the dashboard across all of a company's locations.
+		index('appointment_company_start_idx').on(t.companyId, t.startsAt),
 		index('appointment_client_start_idx').on(t.clientId, t.startsAt),
 		index('appointment_calendar_pending_idx')
 			.on(t.companyId)

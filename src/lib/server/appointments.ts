@@ -629,7 +629,7 @@ export async function listClientAppointments(companyId: string, clientId: string
 			.from(appointment)
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.innerJoin(location, eq(location.id, appointment.locationId))
-			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
+			.leftJoinLateral(paid, sql`true`)
 			.where(eq(appointment.clientId, clientId))
 			.orderBy(desc(appointment.startsAt))
 			.limit(limit);
@@ -698,7 +698,7 @@ export async function getClientSummary(companyId: string, clientId: string, now 
 				spentMinor: sql<number>`coalesce(sum(${paid.amountMinor}), 0)`.mapWith(Number)
 			})
 			.from(appointment)
-			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
+			.leftJoinLateral(paid, sql`true`)
 			.where(and(eq(appointment.clientId, clientId), eq(appointment.status, 'completed')));
 
 		const [last] = await tx

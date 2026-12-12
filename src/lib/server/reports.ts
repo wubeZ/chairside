@@ -10,19 +10,19 @@ import {
 	staff
 } from '#lib/server/db/schema.ts';
 import { withTenant } from '#lib/server/db/tenant.ts';
+import { localDate, onLocalDates, onLocalToday } from '#lib/server/local-dates.ts';
 import { paid } from '#lib/server/payments.ts';
 import { addDays, weekDates } from '#lib/server/time.ts';
 
 export type ReportFilter = { from: string; to: string; locationId: string | null };
 
-/** The appointment's calendar date at its own location, so each branch uses its own "today". */
-const localDate = sql`(${appointment.startsAt} at time zone ${location.timeZone})::date`;
+const visitCount = sql<number>`count(distinct ${appointment.id})`.mapWith(Number);
 
 const sumOf = (column: SQL.Aliased<number | null> | AnyPgColumn) =>
 	sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
 
 export async function getReport(companyId: string, filter: ReportFilter) {
-	const inPeriod = sql`${localDate} between ${filter.from}::date and ${filter.to}::date`;
+	const inPeriod = onLocalDates(filter.from, filter.to);
 	const inScope = (...more: (SQL | undefined)[]) =>
 		and(
 			inPeriod,
@@ -56,15 +56,17 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 			.select({ id: location.id, name: location.name, isActive: location.isActive })
 			.from(location)
 			.orderBy(location.name, location.id);
+		// These totals join payment rows directly, which is faster over long periods than `paid`.
+		// An appointment paid two ways has two rows, so visits count distinct appointments.
 		const locationRows = await tx
 			.select({
 				id: appointment.locationId,
-				completed: count(),
-				revenueMinor: sumOf(paid.amountMinor)
+				completed: visitCount,
+				revenueMinor: sumOf(payment.amountMinor)
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
-			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
 			.where(and(inPeriod, isCompleted))
 			.groupBy(appointment.locationId);
 
@@ -73,18 +75,18 @@ export async function getReport(companyId: string, filter: ReportFilter) {
 				id: staff.id,
 				name: staff.name,
 				colorIndex: staff.colorIndex,
-				completed: count(),
-				revenueMinor: sumOf(paid.amountMinor),
+				completed: visitCount,
+				revenueMinor: sumOf(payment.amountMinor),
 				// Tips go to the stylist who did the work, so they're kept out of revenue.
-				tipsMinor: sumOf(paid.tipMinor)
+				tipsMinor: sumOf(payment.tipMinor)
 			})
 			.from(appointment)
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
-			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
+			.leftJoin(payment, eq(payment.appointmentId, appointment.id))
 			.where(inScope(isCompleted))
 			.groupBy(staff.id, staff.name, staff.colorIndex)
-			.orderBy(desc(sumOf(paid.amountMinor)), staff.name);
+			.orderBy(desc(sumOf(payment.amountMinor)), staff.name);
 
 		const topServices = await tx
 			.select({
@@ -203,9 +205,10 @@ export async function getDashboard(
 	locationId: string | null,
 	now: Date = new Date()
 ) {
-	const nowText = now.toISOString();
-	const isToday = sql`${localDate} = (${nowText}::timestamptz at time zone ${location.timeZone})::date`;
-	const where = and(isToday, locationId ? eq(appointment.locationId, locationId) : undefined);
+	const where = and(
+		onLocalToday(now),
+		locationId ? eq(appointment.locationId, locationId) : undefined
+	);
 
 	return withTenant(companyId, async (tx) => {
 		const statusRows = await tx
@@ -289,11 +292,11 @@ export async function listCompletedVisits(companyId: string, filter: ReportFilte
 			.innerJoin(location, eq(location.id, appointment.locationId))
 			.innerJoin(staff, eq(staff.id, appointment.staffId))
 			.innerJoin(client, eq(client.id, appointment.clientId))
-			.leftJoin(paid, eq(paid.appointmentId, appointment.id))
+			.leftJoinLateral(paid, sql`true`)
 			.where(
 				and(
 					eq(appointment.status, 'completed'),
-					sql`${localDate} between ${filter.from}::date and ${filter.to}::date`,
+					onLocalDates(filter.from, filter.to),
 					filter.locationId ? eq(appointment.locationId, filter.locationId) : undefined
 				)
 			)

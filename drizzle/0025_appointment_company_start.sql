@@ -1,0 +1,1 @@
+CREATE INDEX "appointment_company_start_idx" ON "appointment" USING btree ("company_id","starts_at");
