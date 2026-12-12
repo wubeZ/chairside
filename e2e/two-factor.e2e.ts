@@ -8,6 +8,7 @@ import {
 	emailedLink,
 	expectNoViolations,
 	invite,
+	lastEmail,
 	PASSWORD,
 	signIn,
 	signOut,
@@ -167,6 +168,17 @@ test('two-factor sign-in asks for a code, and each backup code works once', asyn
 		page.getByRole('status').filter({ hasText: 'Two-factor authentication is off.' })
 	).toBeVisible();
 	await expect(twoFactorSection(page).getByRole('button', { name: 'Set up' })).toBeVisible();
+
+	// Both changes are in the activity log, and the account's owner is told by email.
+	await page.goto('/settings/activity');
+	await expect(
+		page.getByText('Test Owner got new backup codes for two-factor authentication')
+	).toBeVisible();
+	await expect(page.getByText('Test Owner turned off two-factor authentication')).toBeVisible();
+	expect((await lastEmail(email, 'You have new backup codes')).text).toContain('/account');
+	expect((await lastEmail(email, 'Two-factor authentication was turned off')).text).toContain(
+		'change your password'
+	);
 
 	await signOut(page);
 	await signIn(page, email);
