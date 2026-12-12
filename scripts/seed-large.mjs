@@ -4,7 +4,7 @@
  * the app performs with realistic amounts of data. Local databases only.
  *
  * Usage: DATABASE_ADMIN_URL=postgres://root:...@localhost:5432/salon_perf node scripts/seed-large.mjs
- * Sign in as large-owner@example.com with the password below.
+ * Sign in as large-owner@example.com with the password below. See docs/performance.md.
  */
 import { randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
