@@ -12,7 +12,7 @@ import {
 	staffService,
 	staffTimeOff
 } from '#lib/server/db/schema.ts';
-import { withTenant } from '#lib/server/db/tenant.ts';
+import { withTenant, type Tx } from '#lib/server/db/tenant.ts';
 import type { OpeningHours } from '#lib/opening-hours.ts';
 
 export type StaffInput = { name: string; title: string; email: string; phone: string };
@@ -76,14 +76,62 @@ export async function getStaffDetail(companyId: string, staffId: string) {
 
 /** Returns the new staff member's ID. */
 export async function createStaff(companyId: string, input: StaffInput): Promise<string> {
+	return withTenant(companyId, (tx) => insertStaff(tx, companyId, input));
+}
+
+async function insertStaff(tx: Tx, companyId: string, input: StaffInput): Promise<string> {
+	// Hand out the eight colours in order, so a salon's first eight stylists all differ.
+	const [existing] = await tx.select({ total: count() }).from(staff);
+	const [row] = await tx
+		.insert(staff)
+		.values({ companyId, ...input, colorIndex: (existing?.total ?? 0) % STYLIST_COLORS })
+		.returning({ id: staff.id });
+	return (row as { id: string }).id;
+}
+
+/**
+ * Adds a staff member with the locations they work at, on each location's opening hours, and the
+ * services they do, so they can be booked straight away. Returns null, and adds nothing, if a
+ * location isn't this company's and active, or a service isn't this company's.
+ */
+export async function addStaffMember(
+	companyId: string,
+	input: StaffInput,
+	setup: { locationIds: string[]; serviceIds: string[] }
+): Promise<string | null> {
+	const locationIds = [...new Set(setup.locationIds)];
+	const serviceIds = [...new Set(setup.serviceIds)];
+
 	return withTenant(companyId, async (tx) => {
-		// Hand out the eight colours in order, so a salon's first eight stylists all differ.
-		const [existing] = await tx.select({ total: count() }).from(staff);
-		const [row] = await tx
-			.insert(staff)
-			.values({ companyId, ...input, colorIndex: (existing?.total ?? 0) % STYLIST_COLORS })
-			.returning({ id: staff.id });
-		return (row as { id: string }).id;
+		const places =
+			locationIds.length > 0
+				? await tx
+						.select({ id: location.id, hours: location.openingHours })
+						.from(location)
+						.where(and(inArray(location.id, locationIds), eq(location.isActive, true)))
+				: [];
+		const services =
+			serviceIds.length > 0
+				? await tx.select({ id: service.id }).from(service).where(inArray(service.id, serviceIds))
+				: [];
+		if (places.length !== locationIds.length || services.length !== serviceIds.length) {
+			return null;
+		}
+
+		const staffId = await insertStaff(tx, companyId, input);
+		if (places.length > 0) {
+			await tx
+				.insert(staffLocationHours)
+				.values(
+					places.map((place) => ({ companyId, staffId, locationId: place.id, hours: place.hours }))
+				);
+		}
+		if (services.length > 0) {
+			await tx
+				.insert(staffService)
+				.values(services.map((row) => ({ companyId, staffId, serviceId: row.id })));
+		}
+		return staffId;
 	});
 }
 

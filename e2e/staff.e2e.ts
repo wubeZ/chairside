@@ -1,12 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptConfirmations, createOwner, signOut } from './helpers';
+import { acceptConfirmations, addStaffMember, createOwner, signOut } from './helpers';
 
 async function addStaff(page: Page, name: string, title = 'Stylist') {
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill(name);
-	await page.getByLabel('Job title').fill(title);
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
+	await addStaffMember(page, name, { title });
 }
 
 async function addService(page: Page, name: string) {

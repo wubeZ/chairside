@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
 	acceptConfirmations,
+	addStaffMember,
 	chooseLocation,
 	createOwner,
 	expectNoViolations,
@@ -21,19 +22,7 @@ async function addService(page: Page, name: string, price = '40', minutes = '30'
 }
 
 async function addStylist(page: Page, name: string, locations: string[], services: string[] = []) {
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill(name);
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	for (const location of locations) {
-		await page.getByRole('button', { name: `Add to ${location}` }).click();
-		await expect(page.getByRole('button', { name: `Remove from ${location}` })).toBeVisible();
-	}
-	for (const service of services) await page.getByLabel(service).check();
-	if (services.length > 0) {
-		await page.getByRole('button', { name: 'Save services' }).click();
-		await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
-	}
+	await addStaffMember(page, name, { locations, services });
 }
 
 async function addClient(page: Page, firstName: string, lastName: string, allergies = '') {
@@ -443,11 +432,7 @@ test('stylists are matched by location, even when two locations share a name', a
 	await expect(page).toHaveURL('/settings/locations');
 
 	// Assign the stylist to the first of the two only.
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill('Sam Rivera');
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await expect(page).toHaveURL(/\/staff\/[0-9a-f-]{36}$/);
-	await page.getByRole('button', { name: 'Add to Branch' }).first().click();
+	await addStaffMember(page, 'Sam Rivera', { locations: ['Branch'] });
 	await expect(page.getByRole('button', { name: 'Remove from Branch' })).toHaveCount(1);
 
 	const switcher = page.getByLabel('Location', { exact: true });

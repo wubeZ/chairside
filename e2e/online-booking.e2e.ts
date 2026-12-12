@@ -81,14 +81,14 @@ test('a client books online, gets a private link, and cancels with it', async ({
 	await page.getByRole('button', { name: 'Create service' }).click();
 	await expect(page).toHaveURL('/services');
 
+	// One location, so the form ticks it already. The service is the only step.
 	await page.goto('/staff/new');
 	await page.getByLabel('Name').fill('Sam Rivera');
+	await expect(page.getByRole('checkbox', { name: 'Downtown' })).toBeChecked();
+	await page.getByRole('checkbox', { name: /Dry cut/ }).check();
 	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await page.getByRole('button', { name: 'Add to Downtown' }).click();
-	await expect(page.getByRole('button', { name: 'Remove from Downtown' })).toBeVisible();
-	await page.getByLabel('Dry cut').check();
-	await page.getByRole('button', { name: 'Save services' }).click();
-	await expect(page.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+	await expect(page.getByText('Sam Rivera can now be booked at Downtown.')).toBeVisible();
+	await expect(page.getByText("can't be booked yet")).toBeHidden();
 
 	await page.goto('/settings/online-booking');
 	await page.getByLabel('Take bookings online').check();

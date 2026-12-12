@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Field from '#lib/components/Field.svelte';
 	import { keepValues } from '#lib/forms.ts';
@@ -10,9 +11,11 @@
 		initial: { name: string; title: string; email: string; phone: string };
 		values?: Record<string, string>;
 		errors?: Record<string, string>;
+		/** More fields, after the profile and before the button. */
+		children?: Snippet;
 	};
 
-	let { action, submitLabel, initial, values, errors }: Props = $props();
+	let { action, submitLabel, initial, values, errors, children }: Props = $props();
 </script>
 
 <form method="POST" {action} use:enhance={keepValues} class="max-w-lg space-y-4">
@@ -47,5 +50,6 @@
 		value={values?.phone ?? initial.phone}
 		error={errors?.phone}
 	/>
+	{@render children?.()}
 	<button type="submit" class="btn btn-primary">{submitLabel}</button>
 </form>

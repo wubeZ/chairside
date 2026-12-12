@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signOut } from './helpers';
+import { addStaffMember, createOwner, signOut } from './helpers';
 
 async function download(page: Page, name: string) {
 	const downloading = page.waitForEvent('download');
@@ -51,11 +51,7 @@ test('reports download every completed visit in the period', async ({ page }) =>
 	await page.getByLabel('Category').fill('Cuts');
 	await page.getByLabel(/^Price/).fill('40');
 	await page.getByRole('button', { name: 'Create service' }).click();
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill('Sam Rivera');
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await page.getByRole('button', { name: 'Add to Downtown' }).click();
-	await expect(page.getByRole('button', { name: 'Remove from Downtown' })).toBeVisible();
+	await addStaffMember(page, 'Sam Rivera', { locations: ['Downtown'] });
 
 	await page.goto('/calendar/new?date=2026-02-02&time=10:00');
 	await page.waitForLoadState('networkidle');

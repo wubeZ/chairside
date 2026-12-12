@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner } from './helpers';
+import { addStaffMember, createOwner } from './helpers';
 
 const DATE = '2030-01-08';
 
@@ -33,11 +33,7 @@ test('reminders open WhatsApp or text messaging, and can be marked sent', async 
 	await page.getByLabel('Category').fill('Cuts');
 	await page.getByLabel(/^Price/).fill('40');
 	await page.getByRole('button', { name: 'Create service' }).click();
-	await page.goto('/staff/new');
-	await page.getByLabel('Name').fill('Sam Rivera');
-	await page.getByRole('button', { name: 'Create staff member' }).click();
-	await page.getByRole('button', { name: 'Add to Downtown' }).click();
-	await expect(page.getByRole('button', { name: 'Remove from Downtown' })).toBeVisible();
+	await addStaffMember(page, 'Sam Rivera', { locations: ['Downtown'] });
 
 	await addClient(page, 'Jane', '+1 555 010 0100');
 	await addClient(page, 'Sam', '555 0199');
